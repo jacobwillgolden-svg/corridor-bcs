@@ -223,7 +223,7 @@ export default function App() {
   const caption = useMemo(() => {
     if (said) return { who: "Clerk", text: said };
     if (heard) return { who: "You", text: heard };
-    if (onCall) return { who: "", text: micAsked ? "Allow the microphone, and he picks up." : "Calling the desk…" };
+    if (onCall) return { who: "", text: micAsked ? "Allow the microphone, or tap a line below." : "Calling the desk…" };
     return { who: "", text: "" };
   }, [heard, micAsked, onCall, said]);
 

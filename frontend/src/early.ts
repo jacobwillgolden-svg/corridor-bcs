@@ -40,6 +40,7 @@ export function begin(sound: AudioContext, line: WebSocket, { words, end, here, 
       if (name === "micLevel" || name === "voiceLevel") return; // Many times a second, and only for the picture.
       one.kept.push([name, given]);
       if (name === "mic") words.textContent = given[0] === "asking" ? "Allow the microphone, and he picks up." : "Calling the desk…";
+      if (given[0] === "asking") window.setTimeout(() => one.kept[1] || here(), ALL_SAID_MS); // Nothing since: the question is still open, so the page comes with lines to tap.
       if (name === "agent" || name === "denied") words.textContent = String(given[0]);
       if (name === "agent") window.setTimeout(here, ALL_SAID_MS);
       if (name === "denied") refused = String(given[0]);

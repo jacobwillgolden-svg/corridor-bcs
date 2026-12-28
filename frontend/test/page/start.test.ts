@@ -62,6 +62,26 @@ inBrowser("a call can be started before the page around it is here, and goes on 
   assert.equal(await page.evaluate(() => (window as any).desk.sent.filter((message: any) => message.type === "start").length), 1, "one call, not two");
 });
 
+inBrowser("the page comes with its lines to tap while the browser still asks for the microphone, and one of them starts the early call", async (open) => {
+  let arrives = () => {};
+  const page = await open({ hold: /assets\/(react|page)-/, until: new Promise((done) => (arrives = done)) });
+  try {
+    await settles(page, () => (document.querySelector(".start-row .primary") ? "" : "there is no button to start a call"));
+    await page.evaluate(() => ((window as any).desk.microphone = "asking"));
+    await page.click(".start-row .primary");
+    await settles(page, () => (/Allow the microphone/.test(document.querySelector("#calling")?.textContent ?? "") ? "" : "the card doesn't ask for the microphone"));
+  } finally {
+    arrives();
+  }
+  await settles(page, () => (/tap a line below/.test(document.querySelector(".caption-text")?.textContent ?? "") ? "" : "there is nothing to tap yet"), undefined, 3);
+  await pause(600); // Any sooner, and it's the second half of a double tap.
+  await page.click(".suggest button");
+  await settles(page, () => ((window as any).desk.sent[0]?.type === "start" ? "" : "he doesn't pick up"), undefined, 2);
+  await says(page, [{ type: "ready", mode: "live", mic: true, closed: "", opens: "" }, ...part(0)]);
+  await settles(page, () => ((window as any).desk.sent.length > 1 ? "" : "the line isn't sent"));
+  assert.deepEqual(await page.evaluate(() => (window as any).desk.sent.map((one: any) => one.text ?? one.type).slice(0, 2)), ["start", "My customer ID is CUST-1001 and the last four is 4412."]);
+});
+
 inBrowser("a call that is started early can be ended before the page is here", async (open) => {
   let arrives = () => {};
   const page = await open({ hold: /assets\/(react|page)-/, until: new Promise((done) => (arrives = done)) });

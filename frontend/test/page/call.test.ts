@@ -18,6 +18,7 @@ const tap = async (page: Page, label: string) => {
 const lines = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).desk.sent.filter((one: any) => one.type === "text").map((one: any) => one.text));
 const cuts = (page: Page) => page.evaluate(() => (window as any).desk.sent.filter((one: any) => one.type === "barge_in").length);
 const ID = "My customer ID is CUST-1001 and the last four is 4412.";
+const READY = { type: "ready", seconds: 300, quote_seconds: 90, mode: "live", mic: true, closed: "", opens: "" };
 /** Whether the button for the ID can be seen, and so be pressed. */
 const offersId = (on: boolean) => {
   const button = [...document.querySelectorAll(".suggest button")].find((one) => one.textContent === "Give my ID");
@@ -149,7 +150,7 @@ inBrowser("the page asks for the microphone only until it has an answer, and giv
   await settles(page, () => (document.querySelector(".start-row .primary") ? "" : "there is no button to start a call"));
   await page.evaluate(() => ((window as any).desk.microphone = "asking"));
   await page.click(".start-row .primary");
-  await settles(page, shows, ["Allow the microphone, and he picks up.", "Waiting"]);
+  await settles(page, shows, ["Allow the microphone, or tap a line below.", "Waiting"]);
   await page.evaluate(() => (window as any).desk.allow());
   await settles(page, shows, ["Calling the desk…", "Waiting"]);
   await rings(page);
@@ -158,6 +159,62 @@ inBrowser("the page asks for the microphone only until it has an answer, and giv
   await settles(page, shows, ["Calling the desk…", "Waiting"]);
   await says(page, part(0));
   await settles(page, () => (document.querySelector(".state")?.textContent === "Your turn" ? "" : "it isn't the caller's turn after the greeting"));
+});
+
+for (const how of ["tapped", "typed"]) {
+  inBrowser(`a line that is ${how} while the browser asks for the microphone makes him pick up, and he gets it once`, async (open) => {
+    const page = await open();
+    await asks(page);
+    await page.click(".start-row .primary");
+    await settles(page, () => (/tap a line below/.test(document.querySelector(".caption-text")?.textContent ?? "") ? "" : "nothing says what else they can do"));
+    await pause(600); // Sooner, it would be the second half of a double tap.
+    assert.equal(await page.evaluate(() => (window as any).desk.sent.length), 0, "he isn't called before that");
+    if (how === "tapped") await tap(page, "Give my ID");
+    else {
+      await page.fill("#caller-text", ID);
+      await page.keyboard.press("Enter");
+    }
+    await settles(page, () => ((window as any).desk.sent[0]?.type === "start" ? "" : "he doesn't pick up"), undefined, 2);
+    await settles(page, () => (document.querySelector(".caption-text")?.textContent === "Calling the desk…" ? "" : "the page doesn't say that he is being called"));
+    await says(page, [READY, ...part(0), ...part(1)]);
+    await settles(page, () => (/^Thank you/.test(document.querySelector(".caption-text")?.textContent ?? "") ? "" : "his answer isn't there"));
+    assert.deepEqual(await lines(page), [ID]);
+    await page.evaluate(() => (window as any).desk.allow());
+    await settles(page, () => (document.querySelector("#caller-text")?.getAttribute("placeholder") === "Or type to him" ? "" : "the microphone doesn't open in the middle of the call"));
+    assert.deepEqual(await page.evaluate(() => [(window as any).desk.asked, (window as any).desk.sent.filter((one: any) => one.type === "start").length]), [1, 1], "asked for once, and called once");
+    assert.deepEqual(await lines(page), [ID]);
+  });
+}
+
+inBrowser("a slip that is tried on a call from further down makes him pick up at once too", async (open) => {
+  const page = await open();
+  await asks(page);
+  await page.click(".to-record");
+  await settles(page, () => (document.querySelector(".slip button") ? "" : "there is no slip to try"), undefined, 8);
+  await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>(".slip button")!;
+    button.click();
+    setTimeout(() => button.click(), 100);
+  });
+  await settles(page, () => ((window as any).desk.sent[0]?.type === "start" ? "" : "he doesn't pick up"), undefined, 2);
+  await pause(200);
+  await says(page, [READY]);
+  await settles(page, () => ((window as any).desk.sent.length > 1 ? "" : "the line isn't sent"));
+  assert.deepEqual(await lines(page), [`${ID} Send 2,500 dollars to Maria Gonzalez in Panama.`]);
+  await settles(page, offersId, false);
+});
+
+inBrowser("he picks up after ten seconds when nobody answers the question about the microphone", async (open) => {
+  const page = await open();
+  await asks(page);
+  await page.evaluate(() => {
+    const later = window.setTimeout;
+    window.setTimeout = ((act: () => void, ms = 0, ...given: unknown[]) => later(act, ms / 10, ...given)) as typeof window.setTimeout; // Ten times as fast.
+  });
+  await page.click(".start-row .primary");
+  await pause(500);
+  assert.equal(await page.evaluate(() => (window as any).desk.sent.length), 0, "he waits a little, or he would greet a phone that is silent");
+  await settles(page, () => ((window as any).desk.sent[0]?.type === "start" ? "" : "he doesn't pick up"), undefined, 1);
 });
 
 inBrowser("a line that is tapped again and again is sent once until he has answered it, and cuts him off once", async (open) => {

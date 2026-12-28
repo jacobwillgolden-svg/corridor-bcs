@@ -87,7 +87,7 @@ const HOLD_MS = 6_000; // No answer on who has the floor, so he goes on.
 const LONGEST_FRAMES = Math.round(18_000 / FRAME_MS); // A little under the 20 seconds the server takes.
 const SETTLE_MS = 400; // A phone moves the sound over when the microphone opens, and what plays meanwhile is lost.
 const HELD_BACK_MS = 1_000; // He should be heard by now.
-const ASK_MS = 25_000; // Nobody answered the question about the microphone, so he picks up without it.
+const ASK_MS = 10_000; // Nobody answered the question about the microphone, so he picks up without it.
 const READY_MS = 20_000;
 const PING_MS = 4_000;
 const BACK_MS = 5_000;
@@ -153,7 +153,8 @@ export function startCall(events: CallEvents, talk = true): Call {
   let talking = false; // The caller, by the microphone.
   const record = callRecord(() => performance.now() / 1000, (line) => send({ type: "record", ...line }));
   record.record.device = deviceOf(navigator.userAgent);
-  const early: string[] = []; // Typed before he picked up.
+  const early: string[] = []; // Typed or tapped before he picked up.
+  let pickUp = (_: null) => {}; // Without an answer about the microphone.
   let keptYes = "";
   let typedYes = false;
   let passing = 0;
@@ -540,12 +541,10 @@ export function startCall(events: CallEvents, talk = true): Call {
   async function micThenDial() {
     events.mic("asking");
     warmLine();
-    const unasked = window.setTimeout(dial, ASK_MS);
     opened = (async () => askForMic())().catch(() => null);
-    const stream = await opened;
-    window.clearTimeout(unasked);
-    if (over || socket) return;
-    events.mic("off"); // Answered. It opens once he has picked up.
+    const stream = await Promise.race([opened, new Promise<null>((done) => window.setTimeout((pickUp = done), ASK_MS, null))]);
+    if (over) return;
+    events.mic("off"); // It opens once he has picked up, or whenever they allow it.
     if (stream) {
       void sound.resume().catch(() => undefined); // Not waited for: there may be no answer before the next touch, and he was never called.
       await new Promise((done) => window.setTimeout(done, SETTLE_MS));
@@ -772,6 +771,7 @@ export function startCall(events: CallEvents, talk = true): Call {
     sendText: (text) => {
       if (!ready) {
         early.push(text);
+        pickUp(null); // They would rather not talk.
         return;
       }
       if (A_YES.test(text) && sound.state === "running" && (speaking || voice.busy() || awaitingPlayed)) {
