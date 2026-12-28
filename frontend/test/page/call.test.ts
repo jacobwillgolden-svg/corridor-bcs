@@ -276,6 +276,32 @@ inBrowser("the button for the ID is gone once it is tapped, and is back only if 
   await settles(page, offersId, false);
 });
 
+inBrowser("somebody who only taps gets from the ID to a transfer that is sent, on a live call", async (open) => {
+  const page = await open();
+  const offers = (labels: string[]) => settles(page, (labels) => {
+    const now = [...document.querySelectorAll(".suggest button")].map((one) => one.textContent).join(", ");
+    return now === labels.join(", ") ? "" : `the buttons are ${now}`;
+  }, labels);
+  const who = ["Give my ID", "Ask the price", "Break the rules"];
+  await asks(page);
+  await page.click(".start-row .primary");
+  await offers(who);
+  await pause(600);
+  await tap(page, "Give my ID");
+  await settles(page, () => ((window as any).desk.sent[0]?.type === "start" ? "" : "he doesn't pick up"), undefined, 2);
+  await says(page, [READY, ...part(0)]);
+  await offers(who); // The same as before he picked up.
+  await says(page, part(1));
+  await offers(["Send $250 to Maria", "Send 500 USDT to Maria", "Add a zero by mistake", "What do I have?"]);
+  await tap(page, "Add a zero by mistake");
+  await says(page, part(2));
+  await offers(["Yes, send it", "Change something", "Why this way?", "Trick him"]);
+  await tap(page, "Yes, send it");
+  await says(page, part(3));
+  await offers(["What do I have now?", "Goodbye"]);
+  assert.deepEqual(await lines(page), [ID, "Send 2,500 dollars to Maria Gonzalez in Panama.", "Yes, send it."]);
+});
+
 inBrowser("a new row of buttons begins at its first one, also after the last row was moved to its end", async (open) => {
   const page = await open();
   await startCall(page);
