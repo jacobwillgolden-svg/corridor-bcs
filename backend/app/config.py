@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from pathlib import Path
@@ -36,6 +37,14 @@ def _float(name: str, default: float) -> float:
         return default
 
 
+def _second_voice(name: str) -> str:
+    """The one other voice model he may go on with. What was written there instead isn't logged: it may be a key in the wrong place."""
+    if name in ("", "gemini-3.8-flash-lite-tts"):
+        return name
+    logging.getLogger("corridor.config").warning("TTS_SECOND isn't a voice model we know, so there's no second voice")
+    return ""
+
+
 GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
 TEXT_MODEL = "gemini-3.8-flash"
 # The least thinking the model takes. It refuses "minimal", and Hermes then asked again without a level: it thought at medium,
@@ -64,6 +73,7 @@ STT_VOCABULARY = [
     "PAY-24019",
 ]
 TTS_MODEL = "gemini-3.8-flash-tts"
+TTS_SECOND = _second_voice(os.getenv("TTS_SECOND", "").strip())  # Goes on when the first is used up, in the same voice. Empty: nobody does.
 PREBUILT_VOICE = "Umbriel"
 _STYLE = "corporate, brisk pace, read exactly as written"  # Without the last part, the voice once said other words than the text.
 TTS_STYLE = os.getenv("TTS_STYLE", _STYLE).strip() or _STYLE

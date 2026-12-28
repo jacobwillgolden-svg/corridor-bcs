@@ -2,6 +2,7 @@
 
 Google makes 100 lines a day for each voice model. These are asked for one at a time while nobody is calling, and only on a day that has
 hardly begun, so a caller never goes without because of them. Once kept (SAID_DIR), they cost nothing and are heard on a day that is used up.
+Only the first model makes them: its lines may be played on every call.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ import logging
 import time
 from collections.abc import Callable
 
-from app import config, limits, loud, said_before, script
+from app import config, lead, limits, loud, said_before, script
 from app.gemini import speak_stream
 from app.guard import FIXED_LINE
 from app.seed import CORRIDORS
@@ -22,7 +23,7 @@ EVERY = 60.0
 LOOK_AGAIN = 1800.0
 
 LINES = (
-    config.HELLO,
+    lead.HELLO if lead.ON else config.HELLO,
     # Who is calling.
     f"{script.ASK_ID} {script.ON_SCREEN}",
     script.ASK_PHONE,

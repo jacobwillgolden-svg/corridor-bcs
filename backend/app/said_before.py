@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path
 
-from app.config import SAID_DIR, STT_VOCABULARY, TTS_STYLE, PREBUILT_VOICE
+from app.config import SAID_DIR, STT_VOCABULARY, TTS_MODEL, TTS_STYLE, PREBUILT_VOICE
 from app.seed import COINS, CONTACTS
 
 log = logging.getLogger("corridor.said")
@@ -19,14 +19,15 @@ _OURS = {
     word.lower()
     for text in (*STT_VOCABULARY, str(COINS), *(one["name"] for saved in CONTACTS.values() for one in saved))
     for word in re.findall(r"[^\W\d_]+", text)
-} | {"i", "us", "usd", "btc", "eth", "id", "ai", "english"}
-_OPENERS = {"sure", "okay", "ok", "yes", "no", "thanks", "well", "right", "so", "then", "sorry"}
+} | {"i", "us", "usd", "btc", "eth", "id", "ai", "english", "corridor"}
+_OPENERS = {"sure", "okay", "ok", "yes", "no", "thanks", "well", "right", "so", "then", "sorry", "hmm"}
 
 
-def _file(line: str) -> Path | None:
+def _file(line: str, model: str) -> Path | None:
     if _ROOT is None:
         return None
-    voice = hashlib.sha256(f"{PREBUILT_VOICE}\n{TTS_STYLE}".encode()).hexdigest()[:12]
+    made_by = "" if model == TTS_MODEL else f"\n{model}"  # The first one's folder is from before there was a second.
+    voice = hashlib.sha256(f"{PREBUILT_VOICE}\n{TTS_STYLE}{made_by}".encode()).hexdigest()[:12]
     return _ROOT / voice / f"{hashlib.sha256(line.encode()).hexdigest()[:32]}.pcm"
 
 
@@ -43,8 +44,8 @@ def keeps() -> bool:
     return _ROOT is not None
 
 
-def find(line: str) -> bytes | None:
-    file = _file(line)
+def find(line: str, model: str = TTS_MODEL) -> bytes | None:
+    file = _file(line, model)
     try:
         if file is None or not file.exists():
             return None
@@ -54,8 +55,8 @@ def find(line: str) -> bytes | None:
         return None
 
 
-def keep(line: str, pcm: bytes) -> None:
-    file = _file(line)
+def keep(line: str, pcm: bytes, model: str = TTS_MODEL) -> None:
+    file = _file(line, model)
     if file is None or not pcm or _names_somebody(line):
         return
     try:
