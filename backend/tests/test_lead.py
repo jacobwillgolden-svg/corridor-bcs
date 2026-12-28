@@ -478,3 +478,17 @@ async def test_a_question_about_bitcoin_isnt_answered_with_the_read_back(model):
     await caller.says("Yes, send it.")
     assert len(sent(caller)) == 1
     await caller.hang_up()
+
+
+async def test_the_page_is_told_when_the_money_runs_out(google):  # noqa: F811
+    """In the middle of a call the script goes on, and nobody asks Google again."""
+    caller = Caller()
+    await caller.turn()
+    assert caller.session.leads and caller.seen("ready")[0]["live"] is True
+    google.fail = BROKE
+    await caller.says("Quote 250 dollars to Panama for Maria Gonzalez.")
+    assert caller.seen("mode") == [{"type": "mode", "mode": "backup"}] and not caller.session.live
+    hits = google.hits
+    await caller.says("My customer id is CUST-1001 and the last four is 4412.")
+    assert google.hits == hits and caller.seen("agent")
+    await caller.hang_up()

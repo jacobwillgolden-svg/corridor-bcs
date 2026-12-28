@@ -8,14 +8,14 @@ from urllib.parse import urlparse
 
 from app import config
 from app.backup import gemini_out
-from app.config import DAILY_CAPS_FILE, FREE_TALK_SECONDS_EACH, FREE_TALK_SECONDS_PER_DAY, LIVE_MINUTES_PER_DAY, MAX_CALLS, MAX_CALLS_EACH, MAX_LIVE_CALLS
+from app.config import DAILY_CAPS_FILE, FREE_TALK_SECONDS_EACH, FREE_TALK_SECONDS_PER_DAY, LIVE_MINUTES_PER_DAY, MAX_CALLS, MAX_CALLS_EACH, MAX_LIVE_CALLS, TTS_LINES_PER_DAY, TTS_LINES_PER_MINUTE
 from app.daily import DailyCap, Store, VoiceBudget
 
 _LOCK = threading.Lock()
 _LIVE: dict[str, object] = {}  # Who is on a live call: address and call. One each.
 _CALLS: dict[str, int] = defaultdict(int)
 _STORE = Store(DAILY_CAPS_FILE)
-tts = VoiceBudget(_STORE)
+tts = VoiceBudget(_STORE, daily=TTS_LINES_PER_DAY, minute=TTS_LINES_PER_MINUTE)
 _LIVE_CAP = DailyCap("live", LIVE_MINUTES_PER_DAY * 60, float("inf"), _STORE)
 _TALK_CAP = DailyCap("free_talk", FREE_TALK_SECONDS_PER_DAY, FREE_TALK_SECONDS_EACH, _STORE)
 

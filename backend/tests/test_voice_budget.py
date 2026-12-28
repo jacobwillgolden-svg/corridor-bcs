@@ -1,5 +1,7 @@
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -61,3 +63,23 @@ def test_unreliable_count_blocks_only_until_pacific_midnight(tmp_path, broken):
     assert not restarted.take("lite")
     now += 1
     assert budget.available("lite") and restarted.take("lite")
+
+
+def test_an_account_with_more_lines_can_use_them(tmp_path):
+    now = 1800000000
+    budget = VoiceBudget(Store(tmp_path / "caps.json"), lambda: now, daily=150, minute=50)
+    for _ in range(3):
+        assert all(budget.take("lite") for _ in range(50)) and not budget.take("lite")
+        now += 60
+    assert not budget.take("lite")
+
+
+def test_the_two_limits_are_settings():
+    import subprocess
+    import sys
+
+    show = "from app import limits; print(limits.tts.DAILY, limits.tts.MINUTE)"
+    for day, minute, found in (("", "", "100 10"), ("1000", "20", "1000 20"), ("many", "0", "100 1")):
+        env = os.environ | {"TTS_LINES_PER_DAY": day, "TTS_LINES_PER_MINUTE": minute}
+        ran = subprocess.run([sys.executable, "-c", show], env=env, cwd=Path(__file__).parents[1], capture_output=True, text=True, check=True)
+        assert ran.stdout.split() == found.split()

@@ -94,12 +94,11 @@ class Store:
 class VoiceBudget:
     """One server process. Only dispatches and refusals outlive a call."""
 
-    DAILY = 100
-    MINUTE = 10
     HEADROOM = 5
 
-    def __init__(self, store: Store, clock=time.time) -> None:
+    def __init__(self, store: Store, clock=time.time, daily: int = 100, minute: int = 10) -> None:
         self.store, self.clock = store, clock
+        self.DAILY, self.MINUTE = daily, minute
         self._calls: dict[str, str] = {}
         if not store.readable:
             # A later UTC cap write can replace a broken file. Keep the uncertain day across that restart.

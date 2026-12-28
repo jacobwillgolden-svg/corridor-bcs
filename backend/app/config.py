@@ -74,6 +74,8 @@ STT_VOCABULARY = [
 ]
 TTS_MODEL = "gemini-3.8-flash-tts"
 TTS_SECOND = _second_voice(os.getenv("TTS_SECOND", "").strip())  # Goes on when the first is used up, in the same voice. Empty: nobody does.
+TTS_LINES_PER_DAY = max(1, _int("TTS_LINES_PER_DAY", 100))  # What Google allows each voice model. Too high a number only costs a refusal.
+TTS_LINES_PER_MINUTE = max(1, _int("TTS_LINES_PER_MINUTE", 10))
 PREBUILT_VOICE = "Umbriel"
 _STYLE = "corporate, brisk pace, read exactly as written"  # Without the last part, the voice once said other words than the text.
 TTS_STYLE = os.getenv("TTS_STYLE", _STYLE).strip() or _STYLE

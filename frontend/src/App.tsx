@@ -352,7 +352,7 @@ export default function App() {
           closed: (why, opens) => setNotice(closedNotice(why, opens)),
           mode: (next) => {
             setMode(next);
-            setNotice({ text: "A script is answering now. You can read the replies here.", next: "Type your lines, or tap one. The rules are the same." });
+            setNotice({ text: "Live AI is unavailable. A script answers now.", next: "Type your lines, or tap one, and read his answers here. The rules are the same." });
           },
           noVoice: (back) => setNotice((now) => (now?.micAgain ? now : noVoiceNotice(back))),
           heldBack: (on) => passes(HELD_BACK, on),
