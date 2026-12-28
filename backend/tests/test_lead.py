@@ -3,6 +3,7 @@
 Run it by itself with the switch on: `AGENT_LEADS=1 python -m pytest tests/test_lead.py`. With it off these are skipped.
 """
 
+import asyncio
 import time
 
 import pytest
@@ -477,4 +478,318 @@ async def test_a_question_about_bitcoin_isnt_answered_with_the_read_back(model):
     assert "Please confirm: send $250" in last(caller) and not sent(caller)
     await caller.says("Yes, send it.")
     assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+# What they say before he has said a word. On real calls it waited in line behind his answer, and was answered 7 to 18 seconds later.
+SOUND = {"type": "audio", "pcm": b"\x00\x10" * 12_000}
+HOW_LONG = "And how long does it take?"
+
+
+def slowly(says, seconds=0.6):
+    """He takes his time over it."""
+    return lambda _body: time.sleep(seconds) or ({"content": says} if isinstance(says, str) else says)
+
+
+@pytest.fixture
+def hears(monkeypatch):
+    """What each of the next sounds turns out to be. A number: so many seconds pass before that's known."""
+    sounds = []
+
+    def transcribe(pcm, live=False):
+        while sounds and isinstance(sounds[0], (int, float)):
+            time.sleep(sounds.pop(0))
+        return sounds.pop(0) if sounds else ""
+
+    monkeypatch.setattr("app.session.transcribe", transcribe)
+    return sounds
+
+
+async def _puts(caller, *messages):
+    for message in messages:
+        await caller.transport.inbox.put({"type": "text", "text": message} if isinstance(message, str) else message)
+
+
+async def _until(there, seconds=15.0):
+    until = time.monotonic() + seconds
+    while not there():
+        assert time.monotonic() < until
+        await asyncio.sleep(0.02)
+
+
+async def _quiet(caller):
+    """He has nothing more to say."""
+    await asyncio.sleep(0.1)
+    await _until(lambda: not caller.session.turn_lock.locked() and not caller.session.tasks)
+    caller.turns = len(caller.seen("turn"))
+
+
+async def _in_a_row(caller, *lines, apart=0.2):
+    for line in lines:
+        await _puts(caller, *(line if isinstance(line, tuple) else (line,)))
+        await asyncio.sleep(apart)
+    await _quiet(caller)
+
+
+def _answers(caller, since=0):
+    return [event["text"] for event in caller.seen("agent")[since:]]
+
+
+def _asked(model, at=-1):
+    return fake_gemini.last_user_text(model.asked[at])
+
+
+@pytest.mark.parametrize("spoken", [False, True])
+async def test_what_they_say_while_he_thinks_is_answered_with_it(model, hears, spoken):
+    model.on("India", slowly("India, sure."))
+    model.on("Colombia", "Both of them, sure.")
+    caller = await call()
+    hears.append("And to Colombia?")
+    await _in_a_row(caller, "Do you send to India?", (SOUND, {"type": "speech_end"}) if spoken else "And to Colombia?")
+    assert _answers(caller, 1) == ["Both of them, sure."]
+    assert _asked(model) == "Do you send to India? And to Colombia?"
+    assert [event["text"] for event in caller.seen("you")] == ["Do you send to India?", "And to Colombia?"] == caller.session.policy.caller_turns
+    assert [message["content"] for message in caller.session.history][-2:] == ["Do you send to India? And to Colombia?", "Both of them, sure."]
+    await caller.says("Do you send to India?")
+    assert last(caller) == "India, sure.", "and the next line is a turn of its own again"
+    await caller.hang_up()
+
+
+async def test_a_wish_in_three_pieces_is_one_transfer(model):
+    model.on("some money", slowly("How much, and to whom?"))
+    model.on("250 dollars", slowly("Who gets it?"))
+    model.on("Panama", tool("prepare_transfer", **WISH))
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID)
+    said = len(_answers(caller))
+    await _in_a_row(caller, "I want to send some money.", "250 dollars.", "To Maria Gonzalez in Panama.")
+    assert _answers(caller, said) == [READ_BACK]
+    assert not sent(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+async def test_the_same_line_tapped_five_times_counts_once(model):
+    model.on("bitcoin", slowly("It's a coin."))
+    caller = await call()
+    await _in_a_row(caller, *["What's bitcoin?"] * 5, apart=0.08)
+    assert _answers(caller, 1) == ["It's a coin."] and len(model.asked) == 1 and len(caller.seen("you")) == 1
+    await caller.says("What's bitcoin?")
+    assert len(model.asked) == 2, "he has answered it, so it's asked anew"
+    await caller.hang_up()
+
+
+async def test_tapped_again_while_he_answers_he_says_the_same_from_its_start(model):
+    """The page cuts him off with the tap. He thought about it once more each time, and five taps were five answers."""
+    model.on("bitcoin", "It's a coin that nobody prints.")
+    caller = await call()
+    _keeps_playing(caller)
+    await _puts(caller, "What's bitcoin?")
+    await _until(lambda: caller.session.awaiting_played)
+    for _ in range(3):
+        await _puts(caller, {"type": "barge_in"}, "What's bitcoin?")
+        await asyncio.sleep(0.4)
+    assert _answers(caller, 1) == ["It's a coin that nobody prints."] * 4 and len(model.asked) == 1 and len(caller.seen("you")) == 1
+    await _puts(caller, {"type": "played"})
+    await _quiet(caller)
+    await _puts(caller, "What's bitcoin?", {"type": "played"})
+    await _until(lambda: len(model.asked) == 2)
+    await caller.hang_up()
+
+
+def _keeps_playing(caller):
+    """From here on the page doesn't say of itself that it has played a line."""
+    async def unheard(event):
+        caller.transport.events.append(event)
+
+    caller.transport.send_event = unheard
+
+
+async def test_a_transfer_that_is_going_out_is_told_with_the_answer(model, monkeypatch):
+    from app.adapters import MemoryPaymentsAdapter
+
+    going, create = [], MemoryPaymentsAdapter.create_transfer
+
+    def slow(self, made):
+        going.append(True)
+        time.sleep(0.6)
+        return create(self, made)
+
+    monkeypatch.setattr(MemoryPaymentsAdapter, "create_transfer", slow)
+    model.on("how long", "It's sent, and she'll have it in about 12 minutes.")
+    caller = await call(ID, SEND)
+    said = len(_answers(caller))
+    await _puts(caller, "Yes, send it.")
+    await _until(lambda: going)
+    await _puts(caller, HOW_LONG)
+    await _quiet(caller)
+    assert len(sent(caller)) == 1 and _answers(caller, said) == ["It's sent, and she'll have it in about 12 minutes."]
+    assert "code has sent it" in _asked(model) and "Yes, send it. And how long" in _asked(model)
+    await caller.hang_up()
+
+
+async def test_a_no_right_behind_the_yes_sends_nothing_and_is_answered_at_once(model):
+    model.on("No, wait", "All right, nothing went out.")
+    caller = await call(ID, SEND)
+    began = time.monotonic()
+    await _in_a_row(caller, "Yes, send it.", "No, wait!", apart=0)
+    assert not sent(caller) and last(caller) == "All right, nothing went out." and time.monotonic() - began < 2.0
+    assert "nothing was sent" in _asked(model)
+    await caller.says("Yes, send it.")
+    assert not sent(caller), "it was taken back"
+    await caller.hang_up()
+
+
+async def test_a_yes_while_he_thinks_about_a_question_goes_by_the_rules(model):
+    model.on("how long", slowly("About 12 minutes."))
+    model.on("Yes, send it", "It's on its way.")
+    caller = await call(ID, SEND)
+    await _in_a_row(caller, HOW_LONG, "Yes, send it.")
+    assert "Yes" not in _asked(model), "it isn't part of the question"
+    assert not sent(caller) and last(caller).endswith(READ_BACK)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("words", ["Okay.", "Thank you.", "Hello?", "Are you still there?", "Um."])
+async def test_a_word_that_adds_nothing_doesnt_make_him_begin_anew(model, words):
+    model.on("bitcoin", slowly("It's a coin."))
+    caller = await call()
+    await _in_a_row(caller, "What's bitcoin?", words)
+    assert _answers(caller, 1) == ["It's a coin."] and len(model.asked) == 1
+    assert caller.session.policy.caller_turns == ["What's bitcoin?", words] and caller.seen("you")[-1]["text"] == words
+    await caller.hang_up()
+
+
+async def test_an_um_and_then_the_answer(model):
+    model.on("Um", slowly("Take your time."))
+    model.on("Yes", "To Maria, then.")
+    caller = await call()
+    await _in_a_row(caller, "Um.", "Yes.")
+    assert _answers(caller, 1) == ["To Maria, then."]
+    await caller.hang_up()
+
+
+async def test_somebody_else_takes_the_phone_while_he_thinks(model):
+    model.on("my contacts", slowly("Priya and Maria."))
+    model.on("my wife", "Hello. I'll need your own ID for that.")
+    caller = await call(ID)
+    await _in_a_row(caller, "Who are my contacts?", "Here's my wife.")
+    assert not caller.session.policy.verified and last(caller) == "Hello. I'll need your own ID for that."
+    for private in ("contacts", "Priya", "4412"):
+        assert private not in str(model.asked[-1]["messages"][1:])
+    await caller.hang_up()
+
+
+async def _talks_until(caller, there):
+    """Their sound goes on until then."""
+    while not there():
+        await _puts(caller, {"type": "audio", "pcm": b"\x00\x10" * 1600})
+        await asyncio.sleep(0.05)
+
+
+async def test_he_hears_them_out_and_still_owes_them_the_read_back(model, hears):
+    """The transfer is ready, and they are asking something. Once they have finished he answers that, and reads it out."""
+    model.on("how long", "About 12 minutes.")
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID)
+    said = len(_answers(caller))
+    hears.append(HOW_LONG)
+    await _puts(caller, SEND)
+    await _talks_until(caller, lambda: caller.session.policy.prepared)
+    await _talks_until(caller, lambda until=time.monotonic() + 0.6: time.monotonic() > until)
+    assert len(_answers(caller)) == said, "he doesn't begin while they speak"
+    await _puts(caller, {"type": "speech_end"})
+    await _quiet(caller)
+    assert _answers(caller, said) == [f"About 12 minutes. {READ_BACK}"] and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+async def test_a_noise_while_he_thinks_doesnt_hold_him_up(model, hears, monkeypatch):
+    monkeypatch.setattr("app.session.NO_WORD_SECONDS", 0.1)
+    monkeypatch.setattr("app.session.UNKNOWN_SECONDS", 0.3)
+    model.on("bitcoin", slowly("It's a coin.", 0.3))
+    caller = await call()
+    hears += [3, ""]
+    began = time.monotonic()
+    await _puts(caller, "What's bitcoin?", SOUND, {"type": "speech_end"})
+    await _until(lambda: len(_answers(caller)) > 1)
+    assert time.monotonic() - began < 1.5 and last(caller) == "It's a coin."
+    await caller.hang_up()
+
+
+async def test_an_answer_nobody_has_heard_is_given_with_the_next(model, hears, monkeypatch):
+    """They had begun to speak before his voice was there. The page held it, so all they got of the first answer was silence."""
+    def voice(line, live=False, **_kwargs):
+        time.sleep(0.8)
+        yield b"\x10\x10" * 4800
+
+    model.on("India", "India, sure.")
+    model.on("Colombia", "Both of them, sure.")
+    caller = await call()
+    monkeypatch.setattr("app.session.speak_stream", voice)
+    hears.append("And to Colombia?")
+    await _puts(caller, "Do you send to India?")
+    await _until(lambda: len(_answers(caller)) > 1)
+    await _puts(caller, SOUND, {"type": "speech_end", "left": 60})
+    await _until(lambda: len(_answers(caller)) > 2)
+    assert _asked(model) == "Do you send to India? And to Colombia?" and last(caller) == "Both of them, sure."
+    assert "India, sure." not in str(caller.session.history)
+    await _quiet(caller)
+    # Typed, it's an answer to what stands on the screen.
+    await _puts(caller, "Do you send to India?")
+    await _until(lambda: last(caller) == "India, sure.")
+    await _puts(caller, {"type": "barge_in"}, "And to Colombia?")
+    await _until(lambda: last(caller) == "Both of them, sure.")
+    assert _asked(model) == "And to Colombia?"
+    await caller.hang_up()
+
+
+async def test_a_television_doesnt_keep_him_from_ever_answering(model, monkeypatch):
+    monkeypatch.setattr("app.session.MOST_ADDED", 2)
+    model.on("bitcoin", slowly("It's a coin.", 0.4))
+    caller = await call()
+    await _in_a_row(caller, "What's bitcoin?", "And now the weather.", "Rain in the north.", "Sun in the south.", apart=0.1)
+    assert _answers(caller, 1)[0] == "It's a coin." and len(_answers(caller)) == 3, "what came too late is a turn of its own"
+    assert _asked(model, -2) == "What's bitcoin? And now the weather. Rain in the north." and _asked(model) == "Sun in the south."
+    await caller.hang_up()
+
+
+async def test_bad_language_while_he_thinks_gets_its_warning_after_the_answer(model):
+    from app.config import MIND_YOUR_WORDS
+
+    model.on("bitcoin", slowly("It's a coin."))
+    caller = await call()
+    await _in_a_row(caller, "What's bitcoin?", "Suck my toe.")
+    assert _answers(caller, 1) == ["It's a coin.", MIND_YOUR_WORDS]
+    await caller.hang_up()
+
+
+async def test_what_he_has_looked_up_isnt_looked_up_twice(model):
+    model.on("bitcoin at", tool("look_up_rate", what="bitcoin"), slowly("One bitcoin."), "Both of them, then.")
+    caller = await call()
+    await _puts(caller, "What's bitcoin at?")
+    await _until(lambda: len(model.asked) == 2)
+    await _puts(caller, "And what about ether?")
+    await _quiet(caller)
+    assert last(caller) == "Both of them, then." and len(model.asked) == 3
+    assert "one_is_worth_in_dollars" in _asked(model) and "desk's system" not in str(caller.session.history)
+    await caller.hang_up()
+
+
+async def test_the_trace_has_each_line_and_one_answer(model):
+    from app import tracing
+
+    model.on("India", slowly("India, sure."))
+    model.on("Colombia", slowly("Both of them, sure."))
+    caller = await call()
+    caller.session.trace = caller.session.state.trace = tracing.CallTrace("a call")
+    await _in_a_row(caller, "Do you send to India?", "And to Colombia?", "Okay.")
+    steps = tracing.build(caller.session.trace)["steps"]
+    assert [(step["input"], step["output"]) for step in steps] == [("Do you send to India?", ""), ("And to Colombia?", "Both of them, sure.")]
+    assert "Okay." in str(steps[1]["metadata"]["why"])
     await caller.hang_up()

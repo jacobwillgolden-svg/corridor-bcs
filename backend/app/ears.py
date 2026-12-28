@@ -20,6 +20,7 @@ log = logging.getLogger("corridor.ears")
 LATE_SECONDS = 0.15
 LATE_YES_SECONDS = 0.4
 REOPEN_SECONDS = 4
+ASKED = "waiting for Google"
 
 
 class Ears:
@@ -35,7 +36,8 @@ class Ears:
         self._reopening: asyncio.Task[None] | None = None
         self._closed = False
         self._steps: list[tuple[str, float]] = []  # What the line was doing, and since when. For the log.
-        self._some = False  # Whether any of his words had come.
+        self._some = False  # Whether any of his words had come,
+        self._hint = False  # or something that may become one.
 
     def _at(self, step: str) -> None:
         self._steps.append((step, time.monotonic()))
@@ -53,11 +55,17 @@ class Ears:
             if self._timeouts >= 2:
                 return
             self._sound = asyncio.Queue()
-            self._closed = self._some = False
+            self._closed = self._some = self._hint = False
             if self._reopening is None or self._reopening.done():
                 self._steps = []
             self._words = asyncio.create_task(self._listen(self._sound, self._before))
         self._sound.put_nowait(pcm)
+
+    def came(self) -> bool | None:
+        """Whether a word has come of what was said last. None: nobody can tell, because Google hasn't had all of it."""
+        if self._some or self._hint:
+            return True
+        return False if self._steps and self._steps[-1][0] == ASKED else None
 
     async def words(self, may_send_money: bool = False) -> str | None:
         """What he said, now that he has stopped. None when it isn't known, and the recording has to be sent."""
@@ -118,7 +126,7 @@ class Ears:
                 audio = {"data": base64.b64encode(pcm).decode("ascii"), "mimeType": "audio/pcm;rate=16000"}
                 await line.send(json.dumps({"realtimeInput": {"audio": audio}}))
             await line.send(json.dumps({"realtimeInput": {"activityEnd": {}}}))
-            self._at("waiting for Google")
+            self._at(ASKED)
             return await heard
         except BaseException:
             if heard:
@@ -165,5 +173,6 @@ class Ears:
             said = json.loads(message).get("serverContent") or {}
             words += str((said.get("inputTranscription") or {}).get("text") or "")
             self._some = bool(words)
+            self._hint = self._hint or bool((said.get("interimInputTranscription") or {}).get("text"))
             if until is None and (said.get("generationComplete") or said.get("turnComplete")):
                 until = now() + self._late

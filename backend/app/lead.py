@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import time
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from app import backup, coins, explainers, lead_guard
@@ -256,38 +257,83 @@ def prompt(session: CallSession, caller_text: str, news: str = "") -> str:
 # ---- One turn ----
 
 
-async def answer(session: CallSession, caller_text: str, before: list[dict[str, Any]], stranger: bool) -> str:
-    """What he says to this. The money rules, the tools and the check of each sentence are the same as on every call."""
+class SaidMore(Exception):
+    """They said more before he had an answer."""
+
+
+@dataclass
+class Turn:
+    """All they said that he answers now, and what code has done about it."""
+
+    text: str
+    before: list[dict[str, Any]]  # The talk until then.
+    line: str = ""  # What he had said last,
+    asked: str = ""  # and asked.
+    tools_from: int = 0  # The first tool of this turn.
+    stranger: bool = False  # Somebody else has the phone now.
+    checked: tuple[str, str] = ("", "")  # The two numbers of an ID, so that wrong ones count once.
+    news: str = ""  # What code did, for him to know.
+    added: int = 0  # How often they said more before they had heard a word of his.
+    cut: bool = False  # He didn't get to the end of his answer.
+
+
+async def answer(session: CallSession, turn: Turn) -> str:
+    """What he says to all of it, once. What they say before they have heard a word belongs to it as well: on real calls it waited in line, and was
+    answered 7 to 18 seconds later. The money rules, the tools and the check of each sentence are the same as on every call."""
+    while True:
+        try:
+            line = await _answer(session, turn)
+            if not await session.let_them_finish():
+                await session.take_in_more(turn)  # An "okay", at most. The rules hear that too.
+                return line
+        except SaidMore:
+            session._replace_agent()  # It's still at the first half, so it loses the call's tools for good.
+        await session._emit_tools()  # What it has done comes before what they said since.
+        await session.take_in_more(turn)
+        log.info("turn %s: they said more, so he thinks about all of it", session.turn_index)
+        session.history = list(turn.before)
+
+
+async def _by_code(session: CallSession, turn: Turn) -> str:
+    """What code settles before he is asked. The line, if that's all there is to say."""
     from app.calls import _ASK_AGAIN
 
-    news = ""
-    if stranger:
+    if turn.stranger:
         session._replace_agent()  # Nothing of the last account may be left with it.
         session.history = []
         lead_guard.forget(session.state)
-        news = "Somebody else has the phone. The account from before is closed, and you say nothing about it. To do anything on an account you need this caller's own ID and last four."
-    elif session._sends_it(caller_text):
+        turn.news = "Somebody else has the phone. The account from before is closed, and you say nothing about it. To do anything on an account you need this caller's own ID and last four."
+    elif session._sends_it(turn.text):
         result = await asyncio.to_thread(_confirm, session)
         if result.get("allowed"):
-            news = f"The caller said a clear yes, and code has sent it: {_brief(result)} {result.get('next') or ''} Tell them it's sent, in your own words, and how long it takes."
+            turn.news = ""  # `_sent` tells him.
+        elif session.said_more.is_set():
+            turn.news = "The caller said yes and went on talking, so nothing was sent."
         elif session.policy.prepared and result.get("reason") in _ASK_AGAIN and (again := await asyncio.to_thread(_ready_again, session)):
             session._because("the code", "a yes that came too late for the read-back, so he reads it out again")
-            return session._note_turn(caller_text, f"Let me read that once more, so we both mean the same thing. {again}")
+            return session._note_turn(turn.text, f"Let me read that once more, so we both mean the same thing. {again}")
         else:
-            news = f"The caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
-    elif session.policy.prepared and _the_same_id(session, caller_text) and (again := await asyncio.to_thread(_ready_again, session)):
+            turn.news = f"The caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
+    elif session.policy.prepared and _the_same_id(session, turn.text) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "the same two numbers once more, so he goes on with the read-back")
-        return session._note_turn(caller_text, f"Got those already. {again}")
-    elif (desk := session._identity_turn(caller_text)) and desk.phone:
-        news = await asyncio.to_thread(_check_the_id, session, desk)
-    said = await _ask(session, caller_text, news)
+        return session._note_turn(turn.text, f"Got those already. {again}")
+    elif (desk := session._identity_turn(turn.text)) and desk.phone and turn.checked != (desk.customer, desk.phone):
+        turn.checked = (desk.customer, desk.phone)
+        turn.news = await asyncio.to_thread(_check_the_id, session, desk)
+    return ""
+
+
+async def _answer(session: CallSession, turn: Turn) -> str:
+    if settled := await _by_code(session, turn):
+        return settled
+    said = await _ask(session, turn)
     if said is None:
-        return await _without_him(session, caller_text, before)
+        return await _without_him(session, turn.text, turn.before)
     kept, wrong = _true_ones(session, said)
     if wrong and len(kept) * 2 <= len(sentences(said)) and not session._just_sent():
         log.info("turn %s: asked again, %s", session.turn_index, wrong)
         first = said
-        said = await _ask(session, caller_text, news, wrong) or ""
+        said = await _ask(session, turn, wrong) or ""
         kept, _ = _true_ones(session, said)
         session._replaced("The model", f"asked again: {wrong}", first, " ".join(kept))
     elif wrong:
@@ -300,6 +346,25 @@ async def answer(session: CallSession, caller_text: str, before: list[dict[str, 
     session._because("the model", "it leads the call")
     session.misses = 0
     return line
+
+
+def _this_turn(session: CallSession, *names: str) -> list[dict[str, Any]]:
+    """What these tools did for what he is answering now, wherever they were allowed."""
+    return [one for one in session.state.tool_events[session.turns_tools :] if one["name"] in names and one["result"].get("allowed")]
+
+
+def _sent(session: CallSession) -> str:
+    """Money that has moved is told, whatever they said since."""
+    sent = [one["result"] for one in _this_turn(session, "confirm_transfer") if not one["result"].get("idempotent")]
+    if not sent:
+        return ""
+    return f"The caller said a clear yes, and code has sent it: {_brief(sent[-1])} {sent[-1].get('next') or ''} Tell them it's sent, in your own words, and how long it takes."
+
+
+def _looked_up(session: CallSession, turn: Turn) -> str:
+    """Before they said more. He needn't do it twice."""
+    found = _this_turn(session, "look_up_rate", "compare_ways", "get_payment_status") if turn.added else []
+    return f"You have looked this up for them just now: {json.dumps([{one['name']: one['result']} for one in found])}" if found else ""
 
 
 def _confirm(session: CallSession) -> dict[str, Any]:
@@ -352,28 +417,46 @@ def _sent_plainly(session: CallSession) -> str:
     return (SWAPPED if session._was_a_swap() else SENT_PLAINLY) if session._just_sent() else ""
 
 
-async def _ask(session: CallSession, caller_text: str, news: str, wrong: str = "") -> str | None:
+async def _there(session: CallSession, task: asyncio.Task, seconds: float) -> bool:
+    """Whether his answer is there in time. If they say more, nobody waits for it: it would be about half of what they said."""
+    more = asyncio.create_task(session.said_more.wait())
+    await asyncio.wait({task, more}, timeout=max(0.0, seconds), return_when=asyncio.FIRST_COMPLETED)
+    more.cancel()
+    if session.said_more.is_set() and not task.done():
+        raise SaidMore
+    return task.done()
+
+
+async def _ask(session: CallSession, turn: Turn, wrong: str = "") -> str | None:
     """His answer, or None. When it takes long he says so, once, and goes on."""
+    if session.words_are_coming():
+        await session.let_them_finish()
+    if session.said_more.is_set():
+        raise SaidMore
     began, bridged = time.monotonic(), session.bridged_turn == session.turn_index
-    told = news
+    told = " ".join(part for part in (turn.news, _sent(session), _looked_up(session, turn)) if part)
     if wrong:
         told = f"your last answer wasn't spoken, because it {wrong}. Answer the caller again without that. For any figure, use a tool first or leave it out."
         session.history = session.history[: -1] if session.history and session.history[-1].get("role") == "assistant" else session.history
     note = f"{NOTE}{told}]" if told else ""
-    text = f"{'' if wrong else caller_text.replace('[', '(')}{note}"  # Nobody can write such a note but the desk.
+    text = f"{'' if wrong else turn.text.replace('[', '(')}{note}"  # Nobody can write such a note but the desk.
     while True:
         started = time.monotonic()
         task = asyncio.create_task(asyncio.to_thread(session._run_hermes, text, True))
         try:
-            if not bridged:
-                done, _ = await asyncio.wait({task}, timeout=max(0.0, BRIDGE_SECONDS - (time.monotonic() - began)))
-                if not done and not session.muted:
-                    bridged, session.bridged_turn = True, session.turn_index
-                    await session._say_line(bridge(session), fixed=True)
-                    await session._state("thinking")
+            if not bridged and not await _there(session, task, BRIDGE_SECONDS - (time.monotonic() - began)) and not session.they_speak():
+                bridged, session.bridged_turn = True, session.turn_index
+                await session._say_line(bridge(session), fixed=True)
+                await session._state("thinking")
             most = min(ONE_TRY_SECONDS - (time.monotonic() - started), WAIT_SECONDS - (time.monotonic() - began))
-            result = await asyncio.wait_for(task, timeout=max(0.5, most))
+            if not await _there(session, task, max(0.5, most)):
+                raise TimeoutError
+            result = task.result()
+        except SaidMore:
+            task.cancel()
+            raise
         except Exception as exc:
+            task.cancel()
             session._replace_agent()  # It may still be running, so it loses the call's tools for good.
             session.trace.note("failed", what="the model", error=str(exc)[:300] or type(exc).__name__)
             log.warning("turn %s failed after %.1f s: %s", session.turn_index, time.monotonic() - started, str(exc)[:300] or type(exc).__name__)
@@ -436,12 +519,19 @@ def with_read_back(session: CallSession, answer: str) -> str:
     before, ours, after = answer.partition(prepared.readback)
     if ours and not after.strip():
         return answer
-    if not ours and not _ASKS_TO_SEND.search(answer) and "Please confirm" not in answer:
+    owed = not ours and "?" not in answer and _never_read_out(session, prepared)
+    if not ours and not owed and not _ASKS_TO_SEND.search(answer) and "Please confirm" not in answer:
         return answer
     rest = [part for part in sentences(before) if not _ASKS_TO_SEND.search(part) and not part.startswith("Please confirm")]
-    if rest and _looked_up_a_rate(session.history):
+    if rest and not owed and _looked_up_a_rate(session.history):
         return " ".join(rest)  # They asked about something else. A yes after it gets the read-back first.
     return " ".join([*(part for part in rest if not _says_it_too(part, prepared)), prepared.readback])
+
+
+def _never_read_out(session: CallSession, prepared: Any) -> bool:
+    """It was made ready for what they said first, and then they said more. He still owes them the read-back."""
+    made = _this_turn(session, "prepare_transfer") if session.turn and session.turn.added else []
+    return any(one["result"].get("transfer_id") == prepared.transfer_id for one in made)
 
 
 def _says_it_too(sentence: str, prepared: Any) -> bool:

@@ -1,0 +1,167 @@
+"""Whoever speaks up doesn't wait for him. What holds with the model in the lead, and without."""
+
+import asyncio
+import time
+
+import pytest
+
+from app import gemini, limits
+from app.db import EventLog
+from app.session import CallSession
+from tests.test_backup import Caller, google  # noqa: F401
+from tests.test_noise import ID, SEND, hears  # noqa: F401
+from tests.test_over_him import _at_the_read_back, _speaking
+from tests.test_session import MemoryTransport
+from tests.test_whole_lines import SCRAP, _speaks_on, _until
+
+
+async def _asked_what():
+    caller = Caller()
+    await caller.turn()
+    await _speaking(caller, "How long does it take to Panama?")
+    return caller
+
+
+async def test_who_cuts_him_off_doesnt_wait_for_the_next_piece_of_his_voice(google, monkeypatch):  # noqa: F811
+    """It was made until its next piece was there, up to six seconds, and their line stood in the queue behind it."""
+    def stuck(line, live=False, **_kwargs):
+        yield b"\x10\x10" * 2400
+        time.sleep(3)
+        yield b"\x10\x10" * 2400
+
+    caller = Caller()
+    await caller.turn()
+    monkeypatch.setattr("app.session.speak_stream", stuck)
+    sounds = len(caller.transport.audio)
+    await caller.transport.inbox.put({"type": "text", "text": "How long does it take?"})
+    await _until(lambda: len(caller.transport.audio) > sounds)
+    began = time.monotonic()
+    for message in ({"type": "barge_in"}, {"type": "text", "text": "And what does it cost?"}):
+        await caller.transport.inbox.put(message)
+    await _until(lambda: caller.seen("you")[-1]["text"] == "And what does it cost?")
+    assert time.monotonic() - began < 1 and len(caller.transport.audio) == sounds + 1, "and none of the old line goes out any more"
+    monkeypatch.setattr("app.session.speak_stream", lambda *args, **more: iter([b"\x10\x10" * 2400]))
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("hangs_up", [False, True])
+async def test_a_line_he_was_cut_off_in_is_free_for_the_next_caller(monkeypatch, tmp_path, hangs_up):
+    """While one is being made everybody else who needs it waits. Nobody closed it, and it stayed "busy" until Python cleared it away."""
+    line = "It takes about twelve minutes. Nothing moves before you say so."
+
+    def stream(line, live, model):
+        for _ in range(3):
+            yield b"\x10\x10" * 4000
+            time.sleep(0.5)
+
+    monkeypatch.setattr(gemini, "use_fake_for", lambda live: False)
+    monkeypatch.setattr(gemini, "_spoken", gemini.OrderedDict())
+    monkeypatch.setattr(gemini, "_resting", {})
+    monkeypatch.setattr(gemini, "_stream_pcm", stream)
+    session = CallSession(MemoryTransport(), log=EventLog(tmp_path / "c.db"))
+    session.live = session.google_voice = session._may_ask = True
+    session.turn_index = 1
+    limits.tts.admit(gemini.TTS_MODEL, session.call_id)
+    saying = asyncio.create_task(session._say_line(line, fixed=False))
+    await _until(lambda: session.transport.audio)
+    if hangs_up:
+        saying.cancel()
+    else:
+        await session._barge_in()
+    await _until(lambda: (lock := gemini._lines.get(line)) is None or not lock.locked(), 1.5)
+    assert (lock := gemini._lines.get(line)) is None or not lock.locked()
+    assert saying.done()
+    session.log.close()
+
+
+@pytest.fixture
+def quickly(monkeypatch):
+    monkeypatch.setattr("app.session.NO_WORD_SECONDS", 0.2)
+    monkeypatch.setattr("app.session.UNKNOWN_SECONDS", 0.5)
+
+
+@pytest.mark.parametrize("known, after", [(False, 0.2), (None, 0.5)])
+async def test_he_goes_on_after_a_noise_before_it_is_known_to_be_one(google, hears, quickly, known, after):  # noqa: F811
+    """He was silent for up to 3.8 s. `known`: whether a word has come of it, as far as can be told."""
+    caller = await _asked_what()
+    caller.session.ears.came = lambda: known
+    hears.update(text="", seconds=1.5)
+    began = time.monotonic()
+    for message in (SCRAP, {"type": "speech_end", "left": 6.0, "k": 3}):
+        await caller.transport.inbox.put(message)
+    await _until(lambda: caller.seen("carry_on"))
+    assert after <= time.monotonic() - began < after + 0.6
+    assert caller.seen("carry_on") == [{"type": "carry_on", "nobody": False, "yes": "", "k": -1}], "the page learns nothing from it yet"
+    assert caller.seen("state")[-1]["state"] == "speaking"
+    await _until(lambda: len(caller.seen("carry_on")) == 2)
+    assert caller.seen("carry_on")[-1] == {"type": "carry_on", "nobody": True, "yes": "", "k": 3}
+    await caller.hang_up()
+
+
+async def test_a_word_that_comes_after_that_still_stops_him(google, hears, quickly):  # noqa: F811
+    caller = await _asked_what()
+    hears.update(text="What does it cost?", seconds=1.0)
+    flushed = len(caller.seen("flush"))
+    for message in (SCRAP, {"type": "speech_end", "left": 6.0}):
+        await caller.transport.inbox.put(message)
+    await _until(lambda: caller.seen("carry_on"))
+    await _until(lambda: len(caller.seen("flush")) > flushed)
+    await _until(lambda: caller.seen("you")[-1]["text"] == "What does it cost?")
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("came", [True, None])
+async def test_he_waits_for_words_and_for_all_that_is_said_to_a_read_back(google, hears, quickly, came):  # noqa: F811
+    """If a word has come, there'll be more to hear. And with a transfer waiting he'd be at its end before a "yes" from its middle is written down."""
+    caller = await _asked_what() if came else await _at_the_read_back()
+    _speaks_on(caller)
+    caller.session.ears.came = lambda: came
+    hears.update(text="Yes.", seconds=1.0)
+    for message in (SCRAP, {"type": "speech_end", "left": 6.0}):
+        await caller.transport.inbox.put(message)
+    await asyncio.sleep(0.8)
+    assert not caller.seen("carry_on")
+    await _until(lambda: caller.seen("carry_on"))
+    assert len(caller.seen("carry_on")) == 1 and not caller.session.state.transfers()
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("live", [True, False])
+async def test_the_same_line_twice_before_he_answers_counts_once(google, live):  # noqa: F811
+    caller = Caller(live=live)
+    await caller.turn()
+    think = caller.session._run_hermes
+
+    def slowly(text, live):
+        time.sleep(0.5)
+        return think(text, live)
+
+    caller.session._run_hermes = slowly
+    for _ in range(4):
+        await caller.transport.inbox.put({"type": "text", "text": "How long does it take?"})
+        await asyncio.sleep(0.05)
+    await _until(lambda: len(caller.seen("turn")) == 2)
+    await asyncio.sleep(0.3)
+    assert len(caller.seen("you")) == 1 and len(caller.seen("turn")) == 2
+    await caller.hang_up()
+
+
+async def test_two_different_lines_are_still_two(google):  # noqa: F811
+    caller = Caller()
+    await caller.turn()
+    for words in ("How long does it take?", "How long does it take to India?"):
+        await caller.transport.inbox.put({"type": "text", "text": words})
+    await _until(lambda: len(caller.seen("you")) == 2)
+    assert len(caller.seen("you")) == 2
+    await caller.hang_up()
+
+
+async def test_a_yes_that_is_typed_twice_is_left_to_the_rules(google):  # noqa: F811
+    """The first one is taken back by the "no", and the second is no answer to anything."""
+    caller = await _at_the_read_back()
+    for message in ({"type": "played"}, *({"type": "text", "text": words} for words in ("Yes, send it.", "No, don't.", "Yes, send it."))):
+        await caller.transport.inbox.put(message)
+    await _until(lambda: [event["text"] for event in caller.seen("you")][-3:] == ["Yes, send it.", "No, don't.", "Yes, send it."], 12)
+    await asyncio.sleep(0.5)
+    assert not caller.session.state.transfers()
+    await caller.hang_up()

@@ -92,6 +92,7 @@ class CallState:
     caller_turns: list[str] = field(default_factory=list)
     agent_id: str = ""
     talking: Callable[[], bool] = lambda: False  # "Yes. No, wait!": nothing is sent while the caller says more.
+    said_more: Callable[[], bool] = lambda: False  # And it was words. Then nobody has to wait for them any longer.
     ending: Ending | None = None  # Of the live model's turn. The script ends its own.
     lock: threading.RLock = field(default_factory=threading.RLock)
     figures: list[float] = field(default_factory=list)  # Every number a tool gave this caller, and the fees among them. For `lead_guard`.
@@ -260,7 +261,7 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         }
     if name == "confirm_transfer":
         until = time.monotonic() + SETTLE_SECONDS
-        while state.talking() and time.monotonic() < until:
+        while state.talking() and not state.said_more() and time.monotonic() < until:
             time.sleep(0.05)  # In the turn's own thread, and before the lock, so the call goes on hearing.
     if name in ("get_quote", *lead.NEW_TOOLS) or state.leading and name == "prepare_transfer":
         get_ticker().refresh()  # Before the lock too, so that nothing waits for a rate provider.
