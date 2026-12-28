@@ -215,7 +215,8 @@ export default function App() {
   const voiceName = mode ? VOICES[mode] : "";
   const waits = stage === "readback" || stage === "awaiting_yes";
   const swap = isSwap(quote?.kind);
-  const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[offered ? "offer" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who"];
+  const row = offered ? "offer" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
+  const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row];
   const shownTrip = useMemo<Trip>(() => (waits && trip.state === "quoted" ? { ...trip, state: "ready" } : trip), [trip, waits]);
   const quoteState: QuoteState =
     quoteLife !== "live" ? quoteLife : trip.state === "held" ? "held" : waits && ready ? "ready" : "open";
@@ -655,7 +656,8 @@ export default function App() {
               </div>
               {/* A sentence at a time, or a screen reader starts his answer over with each one. */}
               <p className="sr-only" aria-live="polite">{spoken}</p>
-              <div className="suggest">
+              {/* A new one each time, or it would stay scrolled to where the last one was. */}
+              <div className="suggest" key={row}>
                 {toSay.map(({ label, text }) => {
                   const waits = tapped.some((line) => line.startsWith(text)); // The ID can have a wish behind it.
                   return (

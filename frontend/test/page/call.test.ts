@@ -276,6 +276,23 @@ inBrowser("the button for the ID is gone once it is tapped, and is back only if 
   await settles(page, offersId, false);
 });
 
+inBrowser("a new row of buttons begins at its first one, also after the last row was moved to its end", async (open) => {
+  const page = await open();
+  await startCall(page);
+  await says(page, [...part(0), ...part(1)]);
+  await settles(page, () => {
+    const row = document.querySelector(".suggest")!;
+    row.scrollLeft = 1000;
+    return row.scrollLeft > 0 ? "" : "the row fits on the screen";
+  });
+  await says(page, part(2));
+  await settles(page, () => {
+    const [row, yes] = [".suggest", ".suggest button"].map((what) => document.querySelector(what)!);
+    if (yes.textContent !== "Yes, send it") return "there is no yes to tap";
+    return yes.getBoundingClientRect().left >= row.getBoundingClientRect().left ? "" : "the yes is out of sight";
+  });
+});
+
 inBrowser("the second half of a double tap on the start button says nothing for the caller", async (open) => {
   const page = await open();
   await asks(page);
