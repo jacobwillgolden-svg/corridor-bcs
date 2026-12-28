@@ -54,6 +54,7 @@ export function Footer() {
         </a>
         .
       </p>
+      <p>Made by Jacob Golden.</p>
       <p>
         <a href="#call">Back to the call</a>
       </p>
