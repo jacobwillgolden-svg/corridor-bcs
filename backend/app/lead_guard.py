@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
-from app.guard import sentences
+from app.guard import FIXED_LINE, sentences
 from app.numbers import extract_numbers
 
 if TYPE_CHECKING:
@@ -19,6 +19,9 @@ if TYPE_CHECKING:
 
 _MONEY_ADVICE = re.compile(r"\b(?:buy|sell|selling|invest\w*|hold on to|tax\w*|deduct\w*|sue|illegal|legally|go(?:es|ing)? (?:up|down)|rise|crash|good time)\b", re.IGNORECASE)
 _ACCOUNT = re.compile(r"\b(?:balance|account|you(?:'ve| have)(?: got)?|you hold|today|limit)\b", re.IGNORECASE)
+_GOOD_FOR_IT = re.compile(  # Before the ID he can't know that.
+    r"\byou(?:'re| are) (?:good|fine|covered|clear|okay|ok) for\b|\b(?:under|over|within|above|below) (?:your|the) limit\b|\byou (?:can|could) (?:easily )?afford\b", re.IGNORECASE
+)
 _FEE = re.compile(r"\b(?:fees?|costs?|charges?)\b", re.IGNORECASE)
 _SAVES = re.compile(r"\b(?:sav(?:e|es|ing)|cheaper|less|more|difference|extra)\b", re.IGNORECASE)
 _IN_GENERAL = re.compile(r"\b(?:usually|mostly|depends?|normally|as a rule)\b", re.IGNORECASE)
@@ -99,6 +102,8 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
     text = _A_DOLLAR.sub("$1.00", text)
     text = _QUARTER_HOUR.sub("15 minutes", _HALF_HOUR.sub("30 minutes", text))
     wrong = claims.problem(text)
+    if not wrong and not state.policy.verified and _GOOD_FOR_IT.search(text):
+        return "spoke of an account before he knew whose it is", FIXED_LINE
     if not wrong:
         return None
     why = wrong[0]
@@ -109,6 +114,8 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
         return None if told else wrong
     if "arrival time" in why and not _claimed(text):
         return None if _IN_GENERAL.search(text) else wrong
+    if re.match(r"said [\d.]+,", why) and not _claimed(text):
+        return None  # "Those two don't go together."
     if "does not match" in why and "recipient" not in why and "status" not in why and "balance" not in why:
         return None if _claimed(text) and _all_known(state, text) and not _ACCOUNT.search(text) else wrong
     return wrong
@@ -116,7 +123,6 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
 
 def checked(state: CallState, text: str) -> tuple[list[str], tuple[str, str] | None]:
     """What may be said of it, up to the first sentence that may not, and why."""
-    from app.guard import FIXED_LINE
     from app.hermes_runtime import echoes_prompt
 
     passed: list[str] = []

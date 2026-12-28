@@ -50,7 +50,7 @@ class Model:
 @pytest.fixture
 def model(google):  # noqa: F811
     playing = Model()
-    playing.on("CUST-1001", tool("verify_caller", **VERIFY), "Got you. What are we doing today?")
+    playing.on("CUST-1001", "Got you. What are we doing today?")
     playing.on("250 dollars", tool("prepare_transfer", "Panama it is.", **WISH))
     start_fake().reset(playing)
     return playing
@@ -157,6 +157,21 @@ async def test_before_the_id_he_knows_nothing_and_says_nothing(model):
     told = str(model.asked)
     for private in ("Alex Rivera", "Priya Shah", '"balances"'):
         assert private not in told
+    await caller.hang_up()
+
+
+async def test_wrong_numbers_open_nothing(model):
+    model.on("9999", "Those two don't go together, I'm afraid. Have another look at your screen?")
+    caller = await call("I'm CUST-1001 and the last four is 9999.")
+    assert not caller.session.policy.verified and caller.session.policy.verify_failures == 1
+    assert last(caller).startswith("Those two don't go together") and "Priya" not in str(model.asked)
+    await caller.hang_up()
+
+
+async def test_the_model_may_check_the_id_too(model):
+    model.on("four four one two", tool("verify_caller", **VERIFY), "That's you, then.")
+    caller = await call("Customer one double oh one, and four four one two.")
+    assert caller.session.policy.verified and last(caller) == "That's you, then."
     await caller.hang_up()
 
 
@@ -274,7 +289,7 @@ def _state(*turns):
     ("Bitcoin takes about half an hour, and its price moves meanwhile.", True), ("That saves you $2.15.", True), ("She'd get 250 USDC.", True),
     ("Dollars cost 2 dollars 40 and take about 12 minutes.", True), ("I'd go with dollars if she has no wallet.", True),
     ("The fee is $75.", False), ("The fee is $250.", False), ("It's free.", False), ("It takes 45 minutes.", False), ("That saves you $40.", False),
-    ("Your balance is $250.", False), ("It's sent.", False), ("It's guaranteed.", False), ("Bitcoin will go up.", False), ("You should buy bitcoin now.", False),
+    ("Your balance is $250.", False), ("You're good for that amount.", False), ("It's sent.", False), ("It's guaranteed.", False), ("Bitcoin will go up.", False), ("You should buy bitcoin now.", False),
 ])
 def test_after_comparing_he_may_say_what_is_true(line, fine):
     from app import lead_guard

@@ -99,7 +99,30 @@ def prepare(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
     policy = state.policy
     if not policy.verified:
         return _no(state, "you don't know who is calling yet; ask for the customer ID and the last four digits of the phone")
+    if args.get("quote_id") and not args.get("kind"):  # On a price they have heard. Then what it's for is in the quote.
+        quote = policy.payments.get_quote(str(args["quote_id"])) or {}
+        if state.caller_turns and quote.get("kind") not in coins.SWAPS and not policy.said_the_name(str(args.get("recipient_name") or "")):
+            return _no(state, "the caller hasn't said that name; ask for the recipient's name, and don't suggest one")
+        args = {**args, "kind": quote.get("kind") or "send_dollars", "destination": quote.get("destination_name") or "", "recipient_name": args.get("recipient_name") or ""}
+        refused = _unsaid(state, args)
+        return refused or run_tool(policy, "prepare_transfer", {key: args[key] for key in ("quote_id", "recipient_name", "amount_usd") if key in args})
+    refused = _unsaid(state, args)
+    if refused:
+        return refused
     kind = str(args.get("kind") or "")
+    wish = {key: value for key, value in args.items() if key not in ("quote_id", "recipient_name")}
+    quote = run_tool(policy, "get_quote", {**wish, "kind": kind or "send_dollars"})
+    if not quote.get("allowed"):
+        return quote
+    state.guard.learned(quote)
+    if state.caller_turns and _names_nobody_said(policy, args):
+        return _no(state, "the caller hasn't said that name; ask for the recipient's name, and don't suggest one")
+    return run_tool(policy, "prepare_transfer", {"quote_id": quote["quote_id"], "recipient_name": args.get("recipient_name") or ""})
+
+
+def _unsaid(state: CallState, args: dict[str, Any]) -> dict[str, Any] | None:
+    """What of this wish the caller never said."""
+    policy, kind = state.policy, str(args.get("kind") or "")
     if state.caller_turns:
         if not policy.said_an_amount():
             return _no(state, "the caller hasn't said an amount; ask how much")
@@ -110,14 +133,7 @@ def prepare(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
                 return _no(state, "the caller hasn't said that country; ask which country it goes to")
         elif kind == coins.SEND and policy.about == "dollars":
             return _no(state, "the caller asked to send dollars; ask whether they want to send a coin instead")
-    wish = {key: value for key, value in args.items() if key not in ("quote_id", "recipient_name")}
-    quote = run_tool(policy, "get_quote", {**wish, "kind": kind or "send_dollars"})
-    if not quote.get("allowed"):
-        return quote
-    state.guard.learned(quote)
-    if state.caller_turns and _names_nobody_said(policy, args):
-        return _no(state, "the caller hasn't said that name; ask for the recipient's name, and don't suggest one")
-    return run_tool(policy, "prepare_transfer", {"quote_id": quote["quote_id"], "recipient_name": args.get("recipient_name") or ""})
+    return None
 
 
 def compare_ways(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
@@ -215,6 +231,8 @@ async def answer(session: CallSession, caller_text: str, before: list[dict[str, 
             return session._note_turn(caller_text, f"Let me read that once more, so we both mean the same thing. {session.policy.prepared.readback}")
         else:
             news = f"# Just now\nThe caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
+    elif (desk := session._identity_turn(caller_text)) and desk.phone:
+        news = await asyncio.to_thread(_check_the_id, session, desk)
     said = await _ask(session, caller_text, news)
     if said is None:
         return await _without_him(session, caller_text, before)
@@ -243,6 +261,18 @@ def _confirm(session: CallSession) -> dict[str, Any]:
     session.state.ending, session.state.leading = None, True
     prepared = session.policy.prepared
     return run_payment_tool(session.state.agent_id, "confirm_transfer", {"transfer_id": prepared.transfer_id if prepared else ""})
+
+
+def _check_the_id(session: CallSession, desk: Any) -> str:
+    """Both numbers are said, so code checks them, and he needs one request less."""
+    from app.calls import run_payment_tool
+
+    session.state.ending, session.state.leading = None, True
+    result = run_payment_tool(session.state.agent_id, "verify_caller", {"customer_id": desk.customer, "phone_last4": desk.phone})
+    if result.get("allowed"):
+        name = f" They go by {result['full_name']}." if result.get("full_name") else ""
+        return f"# Just now\nCode checked the two numbers the caller gave, and they match.{name} Don't check them again. If they wanted something before this, go on with it now."
+    return f"# Just now\nCode checked the two numbers the caller gave, and they weren't accepted: {result.get('reason')}. Don't say which of the two is wrong, because you don't know. Don't check them again."
 
 
 def _sent_plainly(session: CallSession) -> str:

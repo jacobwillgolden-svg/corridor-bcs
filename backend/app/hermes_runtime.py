@@ -405,7 +405,7 @@ def startup_check() -> tuple[bool, str, list[str]]:
         OFFERED_TOOLS = names
         if set(names) != set(lead.tools()) or len(names) != len(lead.tools()):
             CALLS_ALLOWED = False
-            STARTUP_ERROR = f"Hermes offered tools other than the six payment tools: {names}"
+            STARTUP_ERROR = f"Hermes offered tools other than ours: {names}"
             return False, STARTUP_ERROR, names
         CALLS_ALLOWED = True
         STARTUP_ERROR = ""
