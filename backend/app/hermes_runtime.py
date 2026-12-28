@@ -12,7 +12,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from app.calls import OUR_TOOLS
+from app import lead
+from app.lead_prompt import PROMPT as LEAD_PROMPT
 from app.funding import BY_BANK
 from app.seed import DESTINATION_LIST
 from app.config import (
@@ -156,7 +157,7 @@ def _runs(text: str, size: int = 10) -> set[tuple[str, ...]]:
 
 
 # The lines he is meant to say are in the prompt too, so only the rest of it is private.
-_PRIVATE = _runs(SYSTEM_PROMPT) - set().union(
+_PRIVATE = (_runs(SYSTEM_PROMPT) | _runs(LEAD_PROMPT.partition("# What you can do")[0]) | _runs(LEAD_PROMPT.partition("# How you talk")[2])) - set().union(
     _runs(f"We send dollars from the United States to {DESTINATION_LIST}, and nowhere else"),
     *(_runs(line) for line in (HELLO, RUSHED, FLATTERED, MISHEARD, AFTER_NO, GOODBYE, LIMITS, LIMITS_FIRST, ENGLISH, BY_BANK))
 )
@@ -346,8 +347,8 @@ def _keep_words_out(agent: Any) -> Any:
 
 def make_agent(session_id: str, stream_delta_callback=None, interim_assistant_callback=None, live: bool = False):
     AIAgent = import_hermes()
-    fake = use_fake_for(live)
-    model = "corridor-script" if fake else TEXT_MODEL
+    fake, leads = use_fake_for(live), lead.ON and live
+    model = "corridor-script" if fake else leads and lead.MODEL or TEXT_MODEL
     key = "local-fake" if fake else GEMINI_API_KEY
     return _keep_words_out(AIAgent(
         base_url=gemini_openai_base(live=live),
@@ -368,8 +369,8 @@ def make_agent(session_id: str, stream_delta_callback=None, interim_assistant_ca
         stream_delta_callback=stream_delta_callback,
         interim_assistant_callback=interim_assistant_callback,
         reasoning_config={"enabled": True, "effort": REASONING_EFFORT},
-        max_tokens=400,
-        run_budget_seconds=TURN_TIMEOUT_SECONDS,
+        max_tokens=lead.MOST_TOKENS if leads else 400,
+        run_budget_seconds=lead.WAIT_SECONDS if leads else TURN_TIMEOUT_SECONDS,
     ))
 
 
@@ -402,7 +403,7 @@ def startup_check() -> tuple[bool, str, list[str]]:
         agent = make_agent("corridor-startup-check")
         names = offered_tool_names(agent)
         OFFERED_TOOLS = names
-        if set(names) != set(OUR_TOOLS) or len(names) != 6:
+        if set(names) != set(lead.tools()) or len(names) != len(lead.tools()):
             CALLS_ALLOWED = False
             STARTUP_ERROR = f"Hermes offered tools other than the six payment tools: {names}"
             return False, STARTUP_ERROR, names

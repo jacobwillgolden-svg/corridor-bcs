@@ -275,6 +275,7 @@ class PolicyEngine:
         self.clock = clock or SystemClock()
         self.quote_ttl_seconds = quote_ttl_seconds
         self.stage = "greeting"
+        self.open_prices = False  # Anybody may hear a price, not only somebody who asks what it costs. Set while the model leads.
         self.verified = False
         self.customer: dict[str, Any] | None = None
         self.caller_turns: list[str] = []
@@ -570,7 +571,7 @@ class PolicyEngine:
         on this account"."""
         if self.verified and self.customer:
             return self._over_limit_already(amount_usd, kind)
-        if amount_usd <= MAX_USD and asks_what_it_costs(self.caller_turns[self.known_since :]):
+        if amount_usd <= MAX_USD and (self.open_prices or asks_what_it_costs(self.caller_turns[self.known_since :])):
             return None  # The price list is the same for everybody.
         self.asked_for = {"kind": kind or "send_dollars", **asked, "worth": amount_usd}
         self.stage = "verification"

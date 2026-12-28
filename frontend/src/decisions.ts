@@ -130,6 +130,7 @@ export function balancesFromTool(event: Record<string, unknown>): Balances | nul
 const STEPS: Record<string, string> = {
   verify_caller: "Check who is calling",
   get_quote: "Look up a quote",
+  compare_ways: "Compare the ways to send",
   prepare_transfer: "Prepare the transfer",
   confirm_transfer: "Send it",
   get_payment_status: "Look up a payment",

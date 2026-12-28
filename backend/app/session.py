@@ -9,7 +9,7 @@ import time
 import uuid
 from typing import Any
 
-from app import backup, explainers, handover, heard, hearing, limits, loud, shown, spoken, tracing, whole_voice
+from app import backup, explainers, handover, heard, hearing, lead, limits, loud, shown, spoken, tracing, whole_voice
 from app.calls import SETTLE_SECONDS, Ending, drop_call, register_call, replace_agent
 from app.config import (
     CALL_SECONDS,
@@ -229,6 +229,8 @@ class CallSession:
         self.closing = False
         self.tasks: set[asyncio.Task] = set()
         self.trace: tracing.CallTrace | tracing.NoTrace = tracing.OFF
+        self.bridges = self.misses = self.bridged_turn = 0  # For `lead`: his "one moment", and answers of the model's that never came.
+        self.bridge_from = int(self.call_id, 16) % len(lead.BRIDGES)  # Not the same first one on every call.
 
     async def run(self, live: bool = False, backup: bool = False) -> None:
         self.live = live and not use_fake_for(live)
@@ -297,6 +299,11 @@ class CallSession:
             self.log.close()
             await self.transport.send_event({"type": "ended", "why": why})
             await self.transport.close()
+
+    @property
+    def leads(self) -> bool:
+        """The model leads this call. Without it, the script does."""
+        return lead.ON and self.live
 
     def _start(self, work) -> None:
         task = asyncio.create_task(self._or_misheard(work))
@@ -752,7 +759,7 @@ class CallSession:
                 await self._tell_no_voice()  # Before he starts, or only his first words are heard and nobody knows why.
 
     async def _greeting_sound(self) -> bytes:
-        greeting = speak_stream(HELLO, True, greeting=True)
+        greeting = speak_stream(lead.HELLO if self.leads else HELLO, True, greeting=True)
         return await asyncio.wait_for(asyncio.to_thread(b"".join, greeting), VOICE_TIMEOUT_SECONDS)
 
     async def _tell_no_voice(self) -> None:
@@ -771,8 +778,9 @@ class CallSession:
             self.turn_index += 1
             self.trace.note("turn", by="greeting")
             await self._choose_voice()
-            await self._speak_checked(HELLO)
-            self.history.append({"role": "assistant", "content": HELLO})
+            hello = lead.HELLO if self.leads else HELLO
+            await self._speak_checked(hello)
+            self.history.append({"role": "assistant", "content": hello})
             await self._finish_turn()
 
     async def _say_fixed(self, line: str) -> None:
@@ -827,7 +835,10 @@ class CallSession:
                 return
             await self._state("thinking")
             before = list(self.history)
-            if self.policy.domestic:
+            leads = self.leads
+            if leads:
+                final = await lead.answer(self, caller_text, before, stranger)
+            elif self.policy.domestic:
                 self._because("a fixed line", "the desk sends no dollars inside the United States")
                 final = self._note_turn(caller_text, NO_DOMESTIC)
             elif self.policy.objection == "change":
@@ -866,7 +877,7 @@ class CallSession:
             sent = self._just_sent()
             await self._emit_tools()
             passed, wrong = self._checked(final)
-            if wrong and self.live:
+            if wrong and self.live and not leads:
                 # The model said something untrue, so the caller hears the script's answer to the same words instead.
                 was, final = final, (SWAPPED if self._was_a_swap() else SENT_PLAINLY) if sent else await self._from_the_script(caller_text, before)
                 await self._stopped(wrong[0], final, was)
@@ -876,7 +887,7 @@ class CallSession:
                 final = WHAT_NEXT
                 if self.history and self.history[-1].get("role") == "assistant":
                     self.history[-1]["content"] = final
-            if stranger:
+            if stranger and not leads:
                 self.history = self.history[len(before) :]  # The note was for the script.
             self.answer_ready_at = self.clock()
             noisy = self.how.noisy and stopped_at is not None
@@ -1005,7 +1016,9 @@ class CallSession:
         self.history += [{"role": "user", "content": caller_text}, {"role": "assistant", "content": line}]
         return line
 
-    def _run_hermes(self, caller_text: str, live: bool) -> dict[str, Any]:
+    def _run_hermes(self, caller_text: str, live: bool, news: str = "") -> dict[str, Any]:
+        leads = live and self.leads
+        self.state.leading = self.policy.open_prices = leads
         if self.agent is None:
             agents = self.agents
             agent = self._make_agent(live)
@@ -1017,9 +1030,13 @@ class CallSession:
         # A question about how coins work brings its reviewed note, for this turn only. Code picks it, not the model.
         notes = explainers.background(caller_text)
         self.agent.ephemeral_system_prompt = f"{SYSTEM_PROMPT}\n\n{notes}" if notes else SYSTEM_PROMPT
+        if leads:
+            self.agent.ephemeral_system_prompt = lead.prompt(self, caller_text, news)
         result = dict(self.agent.run_conversation(caller_text, conversation_history=list(self.history) or None))
         if ending and ending.line:
             messages = list(result.get("messages") or [])
+            if leads:
+                ending.line = f"{lead.lead_in(messages)} {ending.line}".lstrip()
             while messages and messages[-1].get("role") == "assistant" and not messages[-1].get("tool_calls"):
                 messages.pop()
             messages.append({"role": "assistant", "content": ending.line})
@@ -1141,8 +1158,8 @@ class CallSession:
         pieces = None
         try:
             greeting, self._greeting = self._greeting, b""
-            if greeting and sentence == HELLO:
-                pieces = whole_voice.Voice([HELLO], lambda _: iter([greeting]), VOICE_TIMEOUT_SECONDS)
+            if greeting and sentence in (HELLO, lead.HELLO):
+                pieces = whole_voice.Voice([sentence], lambda _: iter([greeting]), VOICE_TIMEOUT_SECONDS)
             else:
                 self._may_ask = self._may_ask or limits.tts.admit(TTS_MODEL, self.call_id)
                 pieces = whole_voice.Voice(sentences(sentence), lambda line: speak_stream(line, True, kept_only=not self._may_ask), VOICE_TIMEOUT_SECONDS)

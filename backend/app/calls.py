@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.adapters import MemoryCRMAdapter, MemoryPaymentsAdapter
-from app import countries, hearing, tracing
+from app import countries, hearing, lead, tracing
 from app.coins import ACTIONS, SEND, SWAPS
 from app.funding import how_long
 from app.config import CLEAR_YES, HANDED_OVER, LOCKED_SECONDS, OVER_LIMIT, OVER_LIMIT_SWAP, OVER_TODAY, OVER_TODAY_SWAP, PICKED, PICKED_TWO, SCAM, SCAM_STOP, SENT_BEFORE, SWAPPED, WHICH_COUNTRY
@@ -94,6 +94,7 @@ class CallState:
     talking: Callable[[], bool] = lambda: False  # "Yes. No, wait!": nothing is sent while the caller says more.
     ending: Ending | None = None  # Of the live model's turn. The script ends its own.
     lock: threading.RLock = field(default_factory=threading.RLock)
+    leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
     told_pick: bool = False  # He has said that he compared the ways.
     trace: tracing.CallTrace | tracing.NoTrace = tracing.OFF
 
@@ -258,7 +259,7 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         until = time.monotonic() + SETTLE_SECONDS
         while state.talking() and time.monotonic() < until:
             time.sleep(0.05)  # In the turn's own thread, and before the lock, so the call goes on hearing.
-    if name == "get_quote":
+    if name in ("get_quote", "compare_ways") or state.leading and name == "prepare_transfer":
         get_ticker().refresh()  # Before the lock too, so that nothing waits for a rate provider.
     with state.lock:
         if session_id != state.agent_id:
@@ -276,6 +277,12 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         before = state.policy.prepared
         if name == "confirm_transfer" and state.talking():
             result = {"allowed": False, "policy": "refused", "reason": STILL_TALKING, "stage": state.policy.stage}
+        elif name == "compare_ways":
+            result = lead.compare_ways(state, payload)
+        elif state.leading and name == "prepare_transfer":
+            result = lead.prepare(state, payload)
+        elif state.leading:
+            result = run_tool(state.policy, name, payload)  # A price moves nothing, so his ear for it is good enough.
         elif name == "get_quote" and state.caller_turns and not state.policy.said_an_amount():
             result = {"allowed": False, "policy": "refused", "reason": NO_AMOUNT, "stage": state.policy.stage}
         elif name == "get_quote" and (over := state.policy.too_much(payload.get("amount_usd"), str(payload.get("kind") or "") if payload.get("kind") in ACTIONS else "")):
@@ -317,7 +324,11 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
             state.guard.confirmed()
         dropped = quoted and not state.policy.open_quotes and name == "verify_caller"
         state.tool_events.append({"name": name, "args": payload, "result": result, "dropped": dropped, "switched": switched})
-        if state.ending:
+        if state.ending and state.leading:
+            state.ending.line = lead.last_word(state, name, result)
+            if state.ending.line:
+                state.ending.stop()
+        elif state.ending:
             # The same transfer again, after a question: the model answers it first, and the read-back comes after.
             asked = name == "prepare_transfer" and _same_transfer(before, state.policy.prepared) and not (
                 len(state.tool_events) > 1 and state.tool_events[-2]["name"] == "confirm_transfer"
