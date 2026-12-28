@@ -188,6 +188,7 @@ _VOICES = threading.Lock()
 # Keep a lock only while a line is being made or another caller is waiting for it.
 _lines = WeakValueDictionary()
 _resting: dict[str, float] = {}  # Voice models that had too many requests, and until when.
+_not_ours: set[str] = set()  # Voice models that Google said aren't open to this account, until one of them speaks after all.
 _spoken: OrderedDict[str, bytes] = OrderedDict()  # What he said lately. He repeats himself, and each request counts.
 _KEEP = 60
 
@@ -207,6 +208,11 @@ def voice_available(model: str = TTS_MODEL, *, new_call: bool = False) -> bool:
     return awake and limits.tts.available(model, new_call=new_call)
 
 
+def is_open(model: str) -> bool:
+    """Whether it's worth waiting for. One that isn't open to us is asked again now and then, but nobody is told to expect it."""
+    return model not in _not_ours
+
+
 def _rest(model: str, detail: str) -> None:
     retry = re.search(r"retry in (\d+(?:\.\d+)?)", detail)
     with _VOICES:
@@ -224,6 +230,7 @@ def _refused(model: str, exc: Exception) -> bool:
     elif re.search(r"429|quota|requests for the day|resource.exhausted|rate.?limit|per (minute|day)", detail):
         limits.tts.exhaust(model)
     elif model != TTS_MODEL and re.search(r"\b40[34]\b", detail):  # It may not be open to us. The answers don't need it, so they go on.
+        _not_ours.add(model)
         _rest(model, detail)
     elif re.search(r"401|402|403|api[ _]key|permission|billing|credit", detail):
         backup.failed(exc)
@@ -310,6 +317,7 @@ def _synthesize(line: str, greeting: bool, model: str) -> Iterator[bytes]:
         log.warning("the voice stopped after %.1f s of a line of %d letters, and said it was finished", whole_voice.seconds(audio), len(line))
         raise RuntimeError("voice broke off")
     said_before.keep(line, audio, model)
+    _not_ours.discard(model)
     with _VOICES:
         _spoken[_key(line, model)] = audio
         while len(_spoken) > _KEEP:

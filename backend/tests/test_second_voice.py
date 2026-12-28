@@ -51,6 +51,7 @@ def one_voice(google, monkeypatch):  # noqa: F811
 @pytest.fixture
 def two_voices(one_voice, monkeypatch):
     monkeypatch.setattr(gemini, "TTS_SECOND", SECOND)
+    monkeypatch.setattr(gemini, "_not_ours", set(), raising=False)
     return one_voice
 
 
@@ -221,6 +222,22 @@ async def test_the_page_is_told_only_when_both_are_used_up(two_voices):
     assert [one["back"] for one in caller.seen("no_voice")] == [limits.tts.back_at(SECOND)] == [limits.tts.back_at(TTS_MODEL)] != [""]
     assert len(caller.seen("voice")) == 2 and not caller.seen("mode")
     await caller.hang_up()
+
+
+@pytest.mark.parametrize("refusal, hour", [((403, "Permission denied."), True), ((404, "The model is not found."), True), (MINUTE, False)])
+async def test_the_page_hears_the_hour_if_the_second_isnt_open_to_us(two_voices, refusal, hour):
+    """Nobody goes on for the first then, today or ever. "For a moment" is true only of a minute that is full."""
+    two_voices.refuses[SECOND] = refusal
+    caller = await call(ID, SEND, before=lambda: use_up(TTS_MODEL))
+    assert [one["back"] for one in caller.seen("no_voice")] == [limits.tts.back_at(TTS_MODEL) if hour else ""]
+    await caller.hang_up()
+    if hour:  # Whoever calls next hears it before he starts, and the second is still asked now and then: it may be opened.
+        after = await call()
+        assert [one["back"] for one in after.seen("no_voice")] == [limits.tts.back_at(TTS_MODEL)]
+        await after.hang_up()
+        two_voices.refuses.clear()
+        gemini._resting.clear()
+        assert list(gemini.speak_stream("One.", True, model=SECOND)) == [SOUND[SECOND]] and gemini.is_open(SECOND)
 
 
 @pytest.mark.parametrize("left", [0, 1])

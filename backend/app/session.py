@@ -43,7 +43,7 @@ from app.config import (
 )
 from app.db import EventLog
 from app.ears import Ears
-from app.gemini import Refused, speak_stream, transcribe, transcribe_again, voice_available, voices
+from app.gemini import Refused, is_open, speak_stream, transcribe, transcribe_again, voice_available, voices
 from app.guard import FIXED_LINE, Guard, sentences
 from app.daily import opens_at
 from app.hermes_runtime import SYSTEM_PROMPT, echoes_prompt, make_agent
@@ -794,8 +794,9 @@ class CallSession:
         return True
 
     def _back_at(self) -> str:
-        """When his voice is back, if all its requests for today are used up. Both voices count anew at the same hour."""
-        hours = [limits.tts.back_at(model, new_call=not (self._may_ask and model == self.voice_model)) for model in voices()]
+        """When his voice is back, if all its requests for today are used up. Both voices count anew at the same hour, and one that isn't
+        open to us has none."""
+        hours = [limits.tts.back_at(model, new_call=not (self._may_ask and model == self.voice_model)) for model in voices() if is_open(model)]
         return hours[0] if all(hours) else ""
 
     async def _tell_no_voice(self) -> None:
