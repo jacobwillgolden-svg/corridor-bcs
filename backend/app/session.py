@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import itertools
 import logging
 import math
 import re
@@ -42,7 +43,7 @@ from app.config import (
 )
 from app.db import EventLog
 from app.ears import Ears
-from app.gemini import speak_stream, transcribe, transcribe_again
+from app.gemini import Refused, speak_stream, transcribe, transcribe_again, voice_available, voices
 from app.guard import FIXED_LINE, Guard, sentences
 from app.daily import opens_at
 from app.hermes_runtime import SYSTEM_PROMPT, echoes_prompt, make_agent
@@ -209,7 +210,9 @@ class CallSession:
         self.hears = False  # Whether what the microphone takes is written down: on live calls, and on free ones while there is some left today.
         self.unpaid = 0  # Bytes of a free caller's talking that aren't counted yet.
         self.sound = True  # Until the page says that its line is too weak for it.
+        self.hello = HELLO
         self.google_voice = False
+        self.voice_model = TTS_MODEL  # It only ever changes to the second one, and between two lines.
         self._may_ask = False  # Google for a new line. Without it, only lines that were made before are heard.
         self._no_voice: str | None = None  # What the page was told: when the voice is back, or "" if it's only for a moment.
         self._text_only = False
@@ -234,6 +237,8 @@ class CallSession:
 
     async def run(self, live: bool = False, backup: bool = False) -> None:
         self.live = live and not use_fake_for(live)
+        if self.leads:
+            self.hello = lead.HELLO
         closed = "" if self.live else talk_refused(self.address)
         self.hears = not closed
         self.log.start_call(self.call_id, "gemini" if self.live else "script", TEXT_MODEL if self.live else "script")
@@ -751,20 +756,51 @@ class CallSession:
             log.warning("Google greeting failed: %s", type(exc).__name__)
             if backup.gemini_out():
                 await self._go_to_backup()
+                self.hello = HELLO  # The script answers now.
             return
         if pcm:
             self.google_voice, self._greeting = True, pcm
-            self._may_ask = limits.tts.admit(TTS_MODEL, self.call_id)
-            if not self._may_ask and limits.tts.back_at(TTS_MODEL, new_call=True):
+            self._ask_for_a_place()
+            if not self._may_ask:
+                self._on_to_the_second()
+            if not self._may_ask and self._back_at():
                 await self._tell_no_voice()  # Before he starts, or only his first words are heard and nobody knows why.
 
     async def _greeting_sound(self) -> bytes:
-        greeting = speak_stream(lead.HELLO if self.leads else HELLO, True, greeting=True)
-        return await asyncio.wait_for(asyncio.to_thread(b"".join, greeting), VOICE_TIMEOUT_SECONDS)
+        greeting = speak_stream(self.hello, True, greeting=not self._may_ask, model=self.voice_model)
+        try:
+            return await asyncio.wait_for(asyncio.to_thread(b"".join, greeting), VOICE_TIMEOUT_SECONDS)
+        except Refused:
+            if not self._on_to_the_second():
+                raise
+            return await self._greeting_sound()
+
+    def _ask_for_a_place(self) -> None:
+        self._may_ask = self._may_ask or limits.tts.admit(self.voice_model, self.call_id)
+
+    def _on_to_the_second(self) -> bool:
+        """The first voice has no request left for him, so the second goes on, and stays for this call. False if it can't."""
+        second = voices()[-1]
+        if self.voice_model == second or backup.gemini_out():
+            return False
+        if voice_available(second) and limits.tts.admit(second, self.call_id):
+            self._may_ask = True
+        elif limits.tts.back_at(self.voice_model, new_call=not self._may_ask):
+            self._may_ask = False  # No room there either. But what it has made before is still heard, and the first won't be back on this call.
+        else:
+            return False
+        self.voice_model = second
+        log.info("turn %s: on to the second voice", self.turn_index)
+        return True
+
+    def _back_at(self) -> str:
+        """When his voice is back, if all its requests for today are used up. Both voices count anew at the same hour."""
+        hours = [limits.tts.back_at(model, new_call=not (self._may_ask and model == self.voice_model)) for model in voices()]
+        return hours[0] if all(hours) else ""
 
     async def _tell_no_voice(self) -> None:
         """His answers go on in writing, and the page says so in one line. It only went quiet before, and looked broken."""
-        back = limits.tts.back_at(TTS_MODEL, new_call=not self._may_ask)
+        back = self._back_at()
         if self._no_voice is None or back and not self._no_voice:
             self._no_voice = back
             log.info("turn %s: no voice, %s", self.turn_index, f"back at {back}" if back else "for a moment")
@@ -778,9 +814,8 @@ class CallSession:
             self.turn_index += 1
             self.trace.note("turn", by="greeting")
             await self._choose_voice()
-            hello = lead.HELLO if self.leads else HELLO
-            await self._speak_checked(hello)
-            self.history.append({"role": "assistant", "content": hello})
+            await self._speak_checked(self.hello)
+            self.history.append({"role": "assistant", "content": self.hello})
             await self._finish_turn()
 
     async def _say_fixed(self, line: str) -> None:
@@ -1154,19 +1189,33 @@ class CallSession:
             await self._report_latency()
             await self.transport.send_event({"type": "voice", "text": shown.words(self.unsaid)})
 
+    def _new_line(self, sentence: str) -> whole_voice.Voice:
+        self._ask_for_a_place()
+        asked = itertools.count()  # The second time it's for the rest of the line, and that has to be the same voice.
+        return whole_voice.Voice(
+            sentences(sentence),
+            lambda line: speak_stream(line, True, kept_only=not self._may_ask, model=self.voice_model, begun=next(asked) > 0),
+            VOICE_TIMEOUT_SECONDS,
+        )
+
     async def _speak_live(self, sentence: str) -> bool:
         """After the greeting, what is missing of a line that failed is shown and never replayed."""
         sounded = False
         pieces = None
         try:
             greeting, self._greeting = self._greeting, b""
-            if greeting and sentence in (HELLO, lead.HELLO):
+            if greeting and sentence == self.hello:
                 pieces = whole_voice.Voice([sentence], lambda _: iter([greeting]), VOICE_TIMEOUT_SECONDS)
             else:
-                self._may_ask = self._may_ask or limits.tts.admit(TTS_MODEL, self.call_id)
-                pieces = whole_voice.Voice(sentences(sentence), lambda line: speak_stream(line, True, kept_only=not self._may_ask), VOICE_TIMEOUT_SECONDS)
+                pieces = self._new_line(sentence)
             while not self.muted:
-                pcm = await pieces.next()
+                try:
+                    pcm = await pieces.next()
+                except Refused:
+                    if sounded or not self._on_to_the_second():
+                        raise
+                    pieces = self._new_line(sentence)
+                    continue
                 if pcm is None:
                     break
                 if self.muted:
