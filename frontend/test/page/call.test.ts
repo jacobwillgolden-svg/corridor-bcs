@@ -1,6 +1,6 @@
 // From frontend/: npm run test:page
 import assert from "node:assert/strict";
-import { inBrowser, part, pause, rings, says, settles, SIZES, startCall, type Size } from "./page.ts";
+import { inBrowser, part, pause, rings, says, settles, SIZES, startCall, type Page, type Size } from "./page.ts";
 
 /** What it takes to answer him, as far as it isn't whole on the screen. `besides`: something else that has to be there by now. */
 const offTheScreen = (besides?: string) =>
@@ -9,6 +9,26 @@ const offTheScreen = (besides?: string) =>
     .filter(({ top, bottom }) => top < 0 || bottom > innerHeight + 1)
     .map(({ what, top, bottom }) => `${what} is at ${Math.round(top)} to ${Math.round(bottom)} of ${innerHeight}`)
     .join(", ");
+
+/** Press one of the buttons that say a line for the caller. */
+const tap = async (page: Page, label: string) => {
+  await settles(page, (label) => ([...document.querySelectorAll(".suggest button")].some((one) => one.textContent === label) ? "" : `there is no button "${label}"`), label);
+  await page.evaluate((label) => ([...document.querySelectorAll(".suggest button")].find((one) => one.textContent === label) as HTMLElement).click(), label);
+};
+const lines = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).desk.sent.filter((one: any) => one.type === "text").map((one: any) => one.text));
+const cuts = (page: Page) => page.evaluate(() => (window as any).desk.sent.filter((one: any) => one.type === "barge_in").length);
+const ID = "My customer ID is CUST-1001 and the last four is 4412.";
+/** Whether the button for the ID can be seen, and so be pressed. */
+const offersId = (on: boolean) => {
+  const button = [...document.querySelectorAll(".suggest button")].find((one) => one.textContent === "Give my ID");
+  const there = !!button && getComputedStyle(button).visibility === "visible";
+  return there === on ? "" : there ? "he can still be given the ID" : "there is no way to give the ID";
+};
+/** The start page, with a browser that will ask for the microphone and wait. */
+const asks = async (page: Page) => {
+  await settles(page, () => (document.documentElement.dataset.up === "" && document.querySelector(".start-row .primary") ? "" : "there is no button to start a call"));
+  await page.evaluate(() => ((window as any).desk.microphone = "asking"));
+};
 
 inBrowser("a line that is typed is sent, and after hanging up he can be called again", async (open) => {
   const page = await open();
@@ -138,6 +158,74 @@ inBrowser("the page asks for the microphone only until it has an answer, and giv
   await settles(page, shows, ["Calling the desk…", "Waiting"]);
   await says(page, part(0));
   await settles(page, () => (document.querySelector(".state")?.textContent === "Your turn" ? "" : "it isn't the caller's turn after the greeting"));
+});
+
+inBrowser("a line that is tapped again and again is sent once until he has answered it, and cuts him off once", async (open) => {
+  const page = await open();
+  await startCall(page);
+  await says(page, part(0).slice(0, 2));
+  await page.evaluate(() => (window as any).desk.speaks(3)); // His greeting is still to be heard.
+  await pause(600);
+  for (let taps = 0; taps < 3; taps++) await tap(page, "Give my ID");
+  // What the cut brings is about his greeting: he hasn't answered anything yet.
+  await says(page, [{ type: "flush" }, { type: "state", state: "listening" }, { type: "turn", n: 0 }, { type: "state", state: "listening" }]);
+  await pause(100);
+  await tap(page, "Give my ID");
+  assert.deepEqual([await lines(page), await cuts(page)], [[ID], 1]);
+  await says(page, part(1));
+  const ask = { type: "you", text: "What's my balance?" }, thinks = { type: "state", state: "thinking" }, speaks = { type: "state", state: "speaking" };
+  await tap(page, "What do I have?");
+  await tap(page, "What do I have?");
+  await says(page, [ask, thinks]);
+  await pause(100);
+  await tap(page, "What do I have?");
+  await says(page, [{ type: "agent", text: "You have $3,000 in dollars." }, speaks]);
+  await page.evaluate(() => (window as any).desk.speaks(1.5));
+  await says(page, [{ type: "turn", n: 2 }]);
+  await pause(300);
+  await tap(page, "What do I have?");
+  assert.deepEqual([await lines(page), await cuts(page)], [[ID, ask.text], 1], "he is thinking or talking, and has it already");
+  await settles(page, () => ((window as any).desk.sent.at(-1).type === "played" ? "" : "he hasn't finished"));
+  await says(page, [{ type: "state", state: "listening" }]);
+  await pause(100);
+  await tap(page, "What do I have?");
+  assert.deepEqual(await lines(page), [ID, ask.text, ask.text], "once he has answered, it can be asked again");
+  const waits = (label: string) => page.evaluate((label) => [...document.querySelectorAll(".suggest button")].find((one) => one.textContent === label)!.getAttribute("aria-disabled"), label);
+  const other = await page.evaluate(() => [...document.querySelectorAll(".suggest button")].map((one) => one.textContent!).find((one) => one !== "What do I have?")!);
+  await says(page, [ask, thinks]);
+  await tap(page, other);
+  await says(page, [{ type: "agent", text: "You have $3,000 in dollars." }, speaks, { type: "turn", n: 3 }]);
+  await settles(page, () => ((window as any).desk.sent.at(-1).type === "played" ? "" : "he hasn't finished"));
+  await pause(100);
+  assert.deepEqual([await waits("What do I have?"), await waits(other)], ["false", "true"], "that was the answer to the first of two");
+});
+
+inBrowser("the button for the ID is gone once it is tapped, and is back only if he still doesn't know who is calling", async (open) => {
+  const page = await open();
+  await startCall(page);
+  await says(page, part(0));
+  await pause(600);
+  await settles(page, offersId, true);
+  await tap(page, "Give my ID");
+  await settles(page, offersId, false);
+  await says(page, [{ type: "you", text: ID }, { type: "state", state: "thinking" }, { type: "agent", text: "One second." }]);
+  await settles(page, offersId, false);
+  await says(page, [{ type: "agent", text: "I didn't get that." }, { type: "turn", n: 1 }, { type: "state", state: "listening" }]);
+  await settles(page, offersId, true);
+  await tap(page, "Give my ID");
+  await says(page, part(1).slice(0, 4)); // He has checked it, and hasn't said a word yet.
+  await settles(page, () => ([...document.querySelectorAll(".suggest button")].some((one) => one.textContent === "Give my ID") ? "it is still there" : ""));
+  await says(page, part(1).slice(4));
+  await settles(page, offersId, false);
+});
+
+inBrowser("the second half of a double tap on the start button says nothing for the caller", async (open) => {
+  const page = await open();
+  await asks(page);
+  await page.click(".start-row .primary");
+  await tap(page, "Ask the price");
+  await pause(300);
+  assert.equal(await page.evaluate(() => (window as any).desk.sent.length), 0);
 });
 
 inBrowser("the start of a long answer can be reached with the keyboard", async (open) => {

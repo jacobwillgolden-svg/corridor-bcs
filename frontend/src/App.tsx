@@ -88,6 +88,7 @@ const LIVE_TO_SAY: typeof TO_SAY = {
   ],
 };
 
+const A_YES = /^Yes\b/; // Of what can be tapped. While he talks it waits by rules of its own (live.ts).
 const DOUBLE_TAP_MS = 500;
 
 const SIMULATED =
@@ -188,6 +189,8 @@ export default function App() {
   const aYesSends = useRef(false); // It is read back, and he hasn't sent it as far as the page knows.
   const unanswered = useRef(false); // They have typed something since he spoke.
   const notSaid = useRef(false); // It was sent, and he hasn't finished saying so.
+  const [tapped, setTapped] = useState<string[]>([]); // Lines he has been sent by a tap, and hasn't answered to the end yet.
+  const taken = useRef<string[]>([]); // What he has heard of the caller since he last finished.
   const [maybeMoved, setMaybeMoved] = useState(false); // The call ended with a yes on its way.
   const micStopped = useRef(false);
   const [closedAt, setClosedAt] = useState(0); // When he stopped knowing. What was decided before stays in the record, and off the call screen.
@@ -307,6 +310,8 @@ export default function App() {
     setMode(null);
     setMicOn(false);
     setMicAsked(false);
+    setTapped([]);
+    taken.current = [];
     lastCaller.current = "";
     freshTurn.current = true;
     heroRef.current?.mood("waiting");
@@ -355,6 +360,7 @@ export default function App() {
             passes(KEPT, on);
           },
           you: (text) => {
+            taken.current.push(text);
             setOffered(false);
             setNotice((now) => (now?.typeInstead ? null : now));
             lastCaller.current = text;
@@ -383,6 +389,8 @@ export default function App() {
           turn: () => {
             freshTurn.current = true;
             notSaid.current = false;
+            const answered = taken.current.splice(0); // One that was tapped since is still on its way to him.
+            setTapped((before) => before.filter((line) => !answered.includes(line)));
           },
           stage: (next) => {
             setStage(next);
@@ -483,7 +491,7 @@ export default function App() {
         },
         !hours.closed, // Nobody is asked for a microphone he won't listen to. A live call asks once it starts.
       );
-      if (first) callRef.current.sendText(first); // It waits until he has picked up.
+      if (first) say(first, true);
     } catch {
       called(false);
       setOnCall(false);
@@ -509,13 +517,20 @@ export default function App() {
     if (!tappedTwice()) callRef.current?.end();
   }
 
-  function sendLine(text: string) {
+  /** Until he has picked up it waits, and he picks up for it. */
+  function say(line: string, tap: boolean) {
+    callRef.current?.sendText(line);
+    if (tap && !A_YES.test(line)) setTapped((before) => [...before, line]);
+  }
+
+  function sendLine(text: string, tap = false) {
     // On many phones the key for the cents is a comma: "Make it 1250,50 dollars."
     const cents = (_: string, make: string, whole: string, rest: string) => `${make}${whole.replace(/[.,]/g, "")}.${rest}`;
     const line = text.replace(/^(Make it )([\d.,]*\d)[.,](\d\d?)(?!\d)/, cents).trim();
     if (!line || !callRef.current) return;
+    if (tap && (tappedTwice() || tapped.includes(line))) return; // He has it already, and it would only cut him off.
     unanswered.current ||= !SENDS_NOTHING.test(line);
-    callRef.current.sendText(line);
+    say(line, tap);
     setDraft("");
     // The suggestion that was pressed is about to go. On a phone, focus would open the keyboard.
     if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus({ preventScroll: true });
@@ -536,7 +551,7 @@ export default function App() {
 
   function trySlip(text: string) {
     window.scrollTo({ top: 0, behavior: "instant" });
-    if (callRef.current) sendLine(text);
+    if (callRef.current) sendLine(text, true);
     else beginCall(`${MY_ID} ${text}`);
   }
 
@@ -641,11 +656,15 @@ export default function App() {
               {/* A sentence at a time, or a screen reader starts his answer over with each one. */}
               <p className="sr-only" aria-live="polite">{spoken}</p>
               <div className="suggest">
-                {toSay.map((item) => (
-                  <button key={item.label} type="button" onClick={() => sendLine(item.text)}>
-                    {item.label}
-                  </button>
-                ))}
+                {toSay.map(({ label, text }) => {
+                  const waits = tapped.some((line) => line.startsWith(text)); // The ID can have a wish behind it.
+                  return (
+                    // What waits for his answer keeps its place, or a second tap would land on the button beside it.
+                    <button key={label} type="button" aria-disabled={waits} style={!waits ? undefined : text === MY_ID ? { visibility: "hidden" } : { opacity: 0.5 }} onClick={() => sendLine(text, true)}>
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
               <form className="text-form" onSubmit={onSend}>
                 <input
