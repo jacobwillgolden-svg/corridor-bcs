@@ -124,10 +124,10 @@ async def test_he_prepares_only_what_was_said(model, wrong):
 
 
 async def test_an_amount_he_made_up_is_read_out_before_anything_moves(model):
-    model.on("250 dollars", tool("prepare_transfer", **{**WISH, "amount_usd": 2500}))
+    model.on("250 dollars", tool("prepare_transfer", **{**WISH, "amount_usd": 1200}))
     model.on("No, that", "Sorry, two hundred fifty. Let me fix that.")
     caller = await call(ID, "Send 250 dollars to Maria Gonzalez in Panama.")
-    assert "$2,500" in last(caller)
+    assert "$1,200" in last(caller)
     await caller.says("No, that's wrong.")
     assert not sent(caller)
     await caller.hang_up()
@@ -253,3 +253,47 @@ async def test_google_away_and_the_script_goes_on(model, google):  # noqa: F811
     await caller.says("Yes, send it.")
     assert len(sent(caller)) == 1
     await caller.hang_up()
+
+
+# What he may say in his own words, and what he may not, however he puts it.
+COMPARED = ("What's the cheapest way to get 250 dollars to Maria in Panama?", "compare_ways", {"amount_usd": 250, "destination": "Panama"})
+
+
+def _state(*turns):
+    from app.calls import register_call
+
+    state = register_call("one-line-each")
+    state.leading = state.policy.open_prices = True
+    for turn in turns:
+        state.record_caller(turn)
+    return state
+
+
+@pytest.mark.parametrize("line, fine", [
+    ("USDC on Solana is the cheapest, at 25 cents.", True), ("Tether costs a dollar and takes 2 minutes.", True),
+    ("Bitcoin takes about half an hour, and its price moves meanwhile.", True), ("That saves you $2.15.", True), ("She'd get 250 USDC.", True),
+    ("Dollars cost 2 dollars 40 and take about 12 minutes.", True), ("I'd go with dollars if she has no wallet.", True),
+    ("The fee is $75.", False), ("The fee is $250.", False), ("It's free.", False), ("It takes 45 minutes.", False), ("That saves you $40.", False),
+    ("Your balance is $250.", False), ("It's sent.", False), ("It's guaranteed.", False), ("Bitcoin will go up.", False), ("You should buy bitcoin now.", False),
+])
+def test_after_comparing_he_may_say_what_is_true(line, fine):
+    from app import lead_guard
+    from app.calls import run_payment_tool
+
+    turn, name, args = COMPARED
+    state = _state(turn)
+    assert run_payment_tool(state.session_id, name, args)["allowed"]
+    assert (lead_guard.problem(state, line) is None) is fine
+
+
+@pytest.mark.parametrize("line", ["It's sent.", "It's on its way.", "Maria has it in about 12 minutes.", "The fee is $250.", "It arrives in 3 minutes.",
+                                  "You have $250 left.", "You can send $3,000 more today.", "She gets 900 balboas."])
+def test_before_the_yes_nothing_untrue_passes(line):
+    from app import lead_guard
+    from app.calls import run_payment_tool
+
+    state = _state(ID)
+    assert run_payment_tool(state.session_id, "verify_caller", VERIFY)["allowed"]
+    state.record_caller("Send 250 dollars to Maria Gonzalez in Panama.")
+    assert run_payment_tool(state.session_id, "prepare_transfer", WISH)["allowed"]
+    assert lead_guard.problem(state, line)

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.adapters import MemoryCRMAdapter, MemoryPaymentsAdapter
-from app import countries, hearing, lead, tracing
+from app import countries, hearing, lead, lead_guard, tracing
 from app.coins import ACTIONS, SEND, SWAPS
 from app.funding import how_long
 from app.config import CLEAR_YES, HANDED_OVER, LOCKED_SECONDS, OVER_LIMIT, OVER_LIMIT_SWAP, OVER_TODAY, OVER_TODAY_SWAP, PICKED, PICKED_TWO, SCAM, SCAM_STOP, SENT_BEFORE, SWAPPED, WHICH_COUNTRY
@@ -94,6 +94,9 @@ class CallState:
     talking: Callable[[], bool] = lambda: False  # "Yes. No, wait!": nothing is sent while the caller says more.
     ending: Ending | None = None  # Of the live model's turn. The script ends its own.
     lock: threading.RLock = field(default_factory=threading.RLock)
+    figures: list[float] = field(default_factory=list)  # Every number a tool gave this caller, and the fees among them. For `lead_guard`.
+    fees: list[float] = field(default_factory=list)
+    minutes: list[float] = field(default_factory=list)
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
     told_pick: bool = False  # He has said that he compared the ways.
     trace: tracing.CallTrace | tracing.NoTrace = tracing.OFF
@@ -314,12 +317,15 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
                 result["full_name"] = given
         switched = bool(whose) and (state.policy.customer or {}).get("customer_id") != whose
         if switched:
+            lead_guard.forget(state)
             state.guard.knows_caller(False)  # Nothing of the one before is his to say to the next.
             state.guard.hear(state.caller_turns[-1] if state.caller_turns else "")
         state.guard.knows_caller(state.policy.verified)
         if name == "verify_caller" and result.get("allowed"):
             state.guard.claims.discard_quote()  # A price from before the ID isn't one to go on with.
         state.guard.learned(result)
+        if state.leading:
+            lead_guard.remember(state, result)
         if name == "confirm_transfer" and result.get("allowed"):
             state.guard.confirmed()
         dropped = quoted and not state.policy.open_quotes and name == "verify_caller"

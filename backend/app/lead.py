@@ -14,7 +14,7 @@ import re
 import time
 from typing import TYPE_CHECKING, Any
 
-from app import backup, coins, explainers
+from app import backup, coins, explainers, lead_guard
 from app.guard import sentences
 from app.lead_prompt import PROMPT
 from app.seed import COINS
@@ -137,19 +137,12 @@ def compare_ways(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
         "way": "dollars from the balance", "fee_usd": dollars["fee_usd"], "eta_minutes": dollars["eta_minutes"], "keeps_promise_in_100": dollars["keeps"],
         "they_receive": f"{dollars['receive_amount']:,.2f} {dollars['receive_currency']}",
     }]
-    facts = [dollars]
     for coin in ("USDC", "USDT", "BTC"):
         quote = policy.payments.create_coin_quote(coins.SEND, coin, amount, None, policy.quote_ttl_seconds)
         ways.append({
             "way": f"{COINS[coin]['spoken']} on {quote['network']}", "fee_usd": quote["fee_usd"], "eta_minutes": quote["eta_minutes"],
             "keeps_promise_in_100": quote["keeps"], "they_receive": f"{quote['coin_amount']:g} {COINS[coin]['spoken']}",
         })
-        facts.append(quote)
-    for quote in facts:
-        for kind, value in (("fee", quote["fee_usd"]), ("duration", quote["eta_minutes"]), ("total", amount + quote["fee_usd"]), ("percentage", quote["keeps"])):
-            state.guard.claims._add(kind, value, "USD" if kind in ("fee", "total") else None)
-    state.guard.claims._add("send_amount", amount, "USD")
-    state.guard.claims._add("receive_amount", dollars["receive_amount"], dollars["receive_currency"])
     return {
         "allowed": True, "policy": "allowed", "reason": "compared", "stage": policy.stage, "destination": corridor["destination_name"],
         "sending_usd": amount, "ways": ways,
@@ -211,6 +204,7 @@ async def answer(session: CallSession, caller_text: str, before: list[dict[str, 
     if stranger:
         session._replace_agent()  # Nothing of the last account may be left with it.
         session.history = []
+        lead_guard.forget(session.state)
         news = "# Just now\nSomebody else has the phone. The account from before is closed, and you say nothing about it. To do anything on an account you need this caller's own ID and last four."
     elif session._sends_it(caller_text):
         result = await asyncio.to_thread(_confirm, session)
@@ -246,7 +240,7 @@ async def answer(session: CallSession, caller_text: str, before: list[dict[str, 
 def _confirm(session: CallSession) -> dict[str, Any]:
     from app.calls import run_payment_tool
 
-    session.state.ending = None
+    session.state.ending, session.state.leading = None, True
     prepared = session.policy.prepared
     return run_payment_tool(session.state.agent_id, "confirm_transfer", {"transfer_id": prepared.transfer_id if prepared else ""})
 

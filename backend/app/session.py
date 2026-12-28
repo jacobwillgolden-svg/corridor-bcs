@@ -9,7 +9,7 @@ import time
 import uuid
 from typing import Any
 
-from app import backup, explainers, handover, heard, hearing, lead, limits, loud, shown, spoken, tracing, whole_voice
+from app import backup, explainers, handover, heard, hearing, lead, lead_guard, limits, loud, shown, spoken, tracing, whole_voice
 from app.calls import SETTLE_SECONDS, Ending, drop_call, register_call, replace_agent
 from app.config import (
     CALL_SECONDS,
@@ -1103,6 +1103,8 @@ class CallSession:
         await self.transport.send_event({"type": "stopped", "text": shown.words(line), "why": shown.stop(why)})
 
     def _checked(self, text: str) -> tuple[list[str], tuple[str, str] | None]:
+        if self.leads:
+            return lead_guard.checked(self.state, text)
         self.guard.new_turn()
         passed, wrong = self.guard.say(re.sub(r"(?<!\w)[*_]+|[*_]+(?!\w)", "", text).strip())  # "*Verified*, Alex."
         if not wrong:
