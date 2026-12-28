@@ -370,7 +370,7 @@ def make_agent(session_id: str, stream_delta_callback=None, interim_assistant_ca
         interim_assistant_callback=interim_assistant_callback,
         reasoning_config={"enabled": True, "effort": REASONING_EFFORT},
         max_tokens=lead.MOST_TOKENS if leads else 400,
-        run_budget_seconds=lead.WAIT_SECONDS if leads else TURN_TIMEOUT_SECONDS,
+        run_budget_seconds=lead.ONE_TRY_SECONDS if leads else TURN_TIMEOUT_SECONDS,
     ))
 
 

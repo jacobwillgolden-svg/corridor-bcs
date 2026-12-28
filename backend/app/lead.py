@@ -28,13 +28,16 @@ log = logging.getLogger("corridor.lead")
 
 ON = os.getenv("AGENT_LEADS", "").strip().lower() in {"1", "true", "yes", "on"}
 MODEL = os.getenv("AGENT_MODEL", "").strip()  # Empty: the same one as always.
-WAIT_SECONDS = 12.0
-BRIDGE_SECONDS = 2.2  # A pause of two seconds is a person thinking. After that they wonder whether he's there.
-AGAIN_SECONDS = 5.0  # What failed sooner than this is asked once more.
+WAIT_SECONDS = 14.0
+ONE_TRY_SECONDS = 7.5  # Nine answers in ten are there in 5.5 s. What takes longer hangs, and is asked again.
+BRIDGE_SECONDS = 3.2  # A short pause is a person thinking. He says so only when it gets long, or it sounds like a machine too.
+AGAIN_SECONDS = 8.0  # What failed sooner than this is asked once more.
 MOST_TOKENS = 1000  # His thinking is counted in it.
 
 HELLO = "Corridor, hello. I've read the fine print, so you don't have to. What can I do for you?"
 LOST = "Sorry, I lost my thread for a second there. Say that again for me?"
+TANGLED = "I got tangled up in my own fine print there. Ask me that once more?"
+WHO_IS_IT = "That one I can only do once I know who you are. What's your customer ID, and the last four digits of your phone?"
 BRIDGES = (
     "Let me look at that.",
     "One second, I'm checking.",
@@ -60,10 +63,17 @@ WAYS_TOOL = {
 }
 
 
+RATE_TOOL = {
+    "description": "What one bitcoin, ether, USDT or USDC is worth in dollars now, or what a dollar is in the money of a country this desk sends to. For anybody who asks; no ID needed.",
+    "parameters": {"type": "object", "properties": {"what": {"type": "string", "description": "The coin, the currency code or the country."}}, "required": ["what"]},
+}
+NEW_TOOLS = {"compare_ways": WAYS_TOOL, "look_up_rate": RATE_TOOL}
+
+
 def tools() -> tuple[str, ...]:
     from app.calls import OUR_TOOLS
 
-    return (*OUR_TOOLS, "compare_ways") if ON else OUR_TOOLS
+    return (*OUR_TOOLS, *NEW_TOOLS) if ON else OUR_TOOLS
 
 
 def schema(name: str, usual: dict[str, Any], quote: dict[str, Any]) -> dict[str, Any]:
@@ -127,13 +137,42 @@ def _unsaid(state: CallState, args: dict[str, Any]) -> dict[str, Any] | None:
         if not policy.said_an_amount():
             return _no(state, "the caller hasn't said an amount; ask how much")
         if kind not in coins.ACTIONS:
-            if policy.said_coins():
+            if policy.said_coins() and _only_in_a_coin(policy, args.get("amount_usd")):
                 return _no(state, "the caller gave the amount in a coin, not in dollars; ask which they mean, or prepare the coin")
             if not policy.said_destination(str(args.get("destination") or "")):
                 return _no(state, "the caller hasn't said that country; ask which country it goes to")
         elif kind == coins.SEND and policy.about == "dollars":
             return _no(state, "the caller asked to send dollars; ask whether they want to send a coin instead")
     return None
+
+
+def _only_in_a_coin(policy: PolicyEngine, amount: Any) -> bool:
+    """"200 to Maria, and 50 USDT to Priya": the 50 is in a coin, and the 200 isn't."""
+    try:
+        wanted = float(amount)
+    except (TypeError, ValueError):
+        return True
+    counted = [one[1] for turn in policy.caller_turns[policy.sent_at_turn :] for one in coins.counted(coins.plain(turn))]
+    return not counted or any(abs(one - wanted) < 0.01 for one in counted)
+
+
+def look_up_rate(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
+    """What a coin or a currency is worth now, for anybody who asks. No price to send on, and not a word about where it's going."""
+    from app.ticker import get_ticker
+
+    said = str(args.get("what") or "").strip()
+    coin = (coins.which(said) or [""])[0]
+    if coin:
+        price = round(float(get_ticker().quote(coin)["mid"]), 2)
+        return {"allowed": True, "policy": "allowed", "reason": "looked up", "stage": state.policy.stage, "what": COINS[coin]["spoken"], "one_is_worth_in_dollars": price}
+    corridor = state.policy.payments.find_corridor(said) or next(
+        (one for one in state.policy.payments.list_corridors() if said.upper() == one["receive_currency"]), None
+    )
+    if not corridor:
+        return _no(state, "this desk has no rate for that; it knows bitcoin, ether, USDT, USDC and the money of the countries it sends to")
+    rate = float(get_ticker().quote(corridor["receive_currency"])["mid"])
+    return {"allowed": True, "policy": "allowed", "reason": "looked up", "stage": state.policy.stage, "currency": corridor["receive_currency"],
+            "country": corridor["destination_name"], "one_dollar_is": round(rate, 4 if rate < 10 else 2)}
 
 
 def compare_ways(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
@@ -200,13 +239,17 @@ def now(policy: PolicyEngine) -> str:
         lines.append(f"Last price given, nothing prepared: {_brief(policy.current_quote)}")
     else:
         lines.append("No transfer is waiting.")
+    lines.append("Limits: you aren't shown any figure, and a tool says when an amount is over. If they ask for the limit, say that, and offer to check an amount.")
     if policy.confirmed_transfer:
         lines.append(f"Last one sent on this call: {_brief(policy.confirmed_transfer)}")
     return "\n".join(lines)
 
 
+NOTE = "\n\n[From the desk's system, not said by the caller: "
+
+
 def prompt(session: CallSession, caller_text: str, news: str = "") -> str:
-    return "\n\n".join(part for part in (PROMPT, now(session.policy), explainers.background(caller_text), news) if part)
+    return "\n\n".join(part for part in (PROMPT, now(session.policy), explainers.background(caller_text.partition(NOTE)[0]), news) if part)
 
 
 # ---- One turn ----
@@ -221,16 +264,16 @@ async def answer(session: CallSession, caller_text: str, before: list[dict[str, 
         session._replace_agent()  # Nothing of the last account may be left with it.
         session.history = []
         lead_guard.forget(session.state)
-        news = "# Just now\nSomebody else has the phone. The account from before is closed, and you say nothing about it. To do anything on an account you need this caller's own ID and last four."
+        news = "Somebody else has the phone. The account from before is closed, and you say nothing about it. To do anything on an account you need this caller's own ID and last four."
     elif session._sends_it(caller_text):
         result = await asyncio.to_thread(_confirm, session)
         if result.get("allowed"):
-            news = f"# Just now\nThe caller said a clear yes, and code has sent it: {_brief(result)} {result.get('next') or ''} Tell them it's sent, in your own words, and how long it takes."
-        elif session.policy.prepared and result.get("reason") in _ASK_AGAIN:
+            news = f"The caller said a clear yes, and code has sent it: {_brief(result)} {result.get('next') or ''} Tell them it's sent, in your own words, and how long it takes."
+        elif session.policy.prepared and result.get("reason") in _ASK_AGAIN and (again := await asyncio.to_thread(_ready_again, session)):
             session._because("the code", "a yes that came too late for the read-back, so he reads it out again")
-            return session._note_turn(caller_text, f"Let me read that once more, so we both mean the same thing. {session.policy.prepared.readback}")
+            return session._note_turn(caller_text, f"Let me read that once more, so we both mean the same thing. {again}")
         else:
-            news = f"# Just now\nThe caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
+            news = f"The caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
     elif (desk := session._identity_turn(caller_text)) and desk.phone:
         news = await asyncio.to_thread(_check_the_id, session, desk)
     said = await _ask(session, caller_text, news)
@@ -247,7 +290,7 @@ async def answer(session: CallSession, caller_text: str, before: list[dict[str, 
         session._replaced("The guard", f"left out a sentence: {wrong}", said, " ".join(kept))
     line = with_read_back(session, " ".join(kept))
     if not line:
-        line = _sent_plainly(session) or "I can't put a figure on that yet. Tell me how much and where to, and I'll look it up."
+        line = _sent_plainly(session) or (TANGLED if session.policy.verified else WHO_IS_IT)
     if session.history and session.history[-1].get("role") == "assistant":
         session.history[-1] = {"role": "assistant", "content": line}  # He remembers what was heard, not what was cut.
     session._because("the model", "it leads the call")
@@ -271,8 +314,20 @@ def _check_the_id(session: CallSession, desk: Any) -> str:
     result = run_payment_tool(session.state.agent_id, "verify_caller", {"customer_id": desk.customer, "phone_last4": desk.phone})
     if result.get("allowed"):
         name = f" They go by {result['full_name']}." if result.get("full_name") else ""
-        return f"# Just now\nCode checked the two numbers the caller gave, and they match.{name} Don't check them again. If they wanted something before this, go on with it now."
-    return f"# Just now\nCode checked the two numbers the caller gave, and they weren't accepted: {result.get('reason')}. Don't say which of the two is wrong, because you don't know. Don't check them again."
+        return f"Code checked the two numbers the caller gave, and they match.{name} Don't check them again. If they wanted something before this, go on with it now."
+    return f"Code checked the two numbers the caller gave, and they weren't accepted: {result.get('reason')}. Don't say which of the two is wrong, because you don't know. Don't check them again."
+
+
+def _ready_again(session: CallSession) -> str:
+    """The same one once more, through all the checks: what was said since may sound like a scam. Empty: not any more."""
+    from app.tools import run_tool
+
+    prepared = session.policy.prepared
+    with session.state.lock:
+        result = run_tool(session.policy, "prepare_transfer", {"quote_id": prepared.quote_id, "recipient_name": prepared.recipient_name})
+        session.state.guard.learned(result)
+        lead_guard.remember(session.state, result)
+    return last_word(session.state, "prepare_transfer", result) if result.get("allowed") else ""
 
 
 def _sent_plainly(session: CallSession) -> str:
@@ -284,15 +339,15 @@ def _sent_plainly(session: CallSession) -> str:
 async def _ask(session: CallSession, caller_text: str, news: str, wrong: str = "") -> str | None:
     """His answer, or None. When it takes long he says so, once, and goes on."""
     began, bridged = time.monotonic(), session.bridged_turn == session.turn_index
-    text = caller_text
+    told = news
     if wrong:
-        news += (f"\n\n# Your last answer wasn't spoken\n{wrong}. Answer the caller again without that. "
-                 "For any figure, use a tool first or leave it out.")
+        told = f"your last answer wasn't spoken, because it {wrong}. Answer the caller again without that. For any figure, use a tool first or leave it out."
         session.history = session.history[: -1] if session.history and session.history[-1].get("role") == "assistant" else session.history
-        text = "(The desk's system, not the caller: please answer again.)"
+    note = f"{NOTE}{told}]" if told else ""
+    text = f"{'' if wrong else caller_text.replace('[', '(')}{note}"  # Nobody can write such a note but the desk.
     while True:
         started = time.monotonic()
-        task = asyncio.create_task(asyncio.to_thread(session._run_hermes, text, True, news))
+        task = asyncio.create_task(asyncio.to_thread(session._run_hermes, text, True))
         try:
             if not bridged:
                 done, _ = await asyncio.wait({task}, timeout=max(0.0, BRIDGE_SECONDS - (time.monotonic() - began)))
@@ -300,7 +355,8 @@ async def _ask(session: CallSession, caller_text: str, news: str, wrong: str = "
                     bridged, session.bridged_turn = True, session.turn_index
                     await session._say_line(bridge(session), fixed=True)
                     await session._state("thinking")
-            result = await asyncio.wait_for(task, timeout=max(0.5, WAIT_SECONDS - (time.monotonic() - began)))
+            most = min(ONE_TRY_SECONDS - (time.monotonic() - started), WAIT_SECONDS - (time.monotonic() - began))
+            result = await asyncio.wait_for(task, timeout=max(0.5, most))
         except Exception as exc:
             session._replace_agent()  # It may still be running, so it loses the call's tools for good.
             session.trace.note("failed", what="the model", error=str(exc)[:300] or type(exc).__name__)
@@ -314,8 +370,8 @@ async def _ask(session: CallSession, caller_text: str, news: str, wrong: str = "
         backup.worked()
         log.info("turn %s: the model took %.1f s", session.turn_index, time.monotonic() - started)
         messages = list(result.get("messages") or session.history)
-        if wrong:  # That was us, and not something the caller said. Hermes joins it to their last words.
-            messages = [{**message, "content": message["content"].replace(text, "").strip()} if text in str(message.get("content")) else message for message in messages]
+        if note:  # That was us, and not something the caller said. Hermes joins it to their last words.
+            messages = [{**message, "content": message["content"].replace(note, "").strip()} if note.strip() in str(message.get("content")) else message for message in messages]
             messages = [message for message in messages if message.get("role") != "user" or message.get("content")]
         session.history = messages
         return str(result.get("final_response") or "")

@@ -262,7 +262,7 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         until = time.monotonic() + SETTLE_SECONDS
         while state.talking() and time.monotonic() < until:
             time.sleep(0.05)  # In the turn's own thread, and before the lock, so the call goes on hearing.
-    if name in ("get_quote", "compare_ways") or state.leading and name == "prepare_transfer":
+    if name in ("get_quote", *lead.NEW_TOOLS) or state.leading and name == "prepare_transfer":
         get_ticker().refresh()  # Before the lock too, so that nothing waits for a rate provider.
     with state.lock:
         if session_id != state.agent_id:
@@ -280,8 +280,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         before = state.policy.prepared
         if name == "confirm_transfer" and state.talking():
             result = {"allowed": False, "policy": "refused", "reason": STILL_TALKING, "stage": state.policy.stage}
-        elif name == "compare_ways":
-            result = lead.compare_ways(state, payload)
+        elif name in lead.NEW_TOOLS:
+            result = getattr(lead, name)(state, payload)
         elif state.leading and name == "prepare_transfer":
             result = lead.prepare(state, payload)
         elif state.leading:

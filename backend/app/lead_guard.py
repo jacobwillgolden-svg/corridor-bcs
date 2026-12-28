@@ -22,6 +22,18 @@ _ACCOUNT = re.compile(r"\b(?:balance|account|you(?:'ve| have)(?: got)?|you hold|
 _GOOD_FOR_IT = re.compile(  # Before the ID he can't know that.
     r"\byou(?:'re| are) (?:good|fine|covered|clear|okay|ok) for\b|\b(?:under|over|within|above|below) (?:your|the) limit\b|\byou (?:can|could) (?:easily )?afford\b", re.IGNORECASE
 )
+_UNDONE = re.compile(  # Once something is sent, none of this is true of it.
+    r"\bnothing (?:moves|moved|goes|went|is going|(?:has |was |is |'s )?(?:been )?(?:moved|gone|sent))\b|\b(?:it|that|one|transfer|payment)(?:'s| is| has been| was) (?:cancell?ed|stopped|reversed|refunded|called off|undone)\b|"
+    r"\bI(?:'ve| have|'ll| will)? (?:just )?(?:cancel(?:l?ed)?|stop(?:ped)?|reversed?|refund(?:ed)?|undo|undid|called? (?:it )?(?:back|off)|taken? (?:it )?back|pull(?:ed)? (?:it )?back)\b", re.IGNORECASE
+)
+_MOVES = re.compile(r"\b(?:sent|sending|send it|on (?:its|the) way|went|gone|goes to|going to|getting|it's for|this is for|has it|have it|confirm)\b|\$|\d", re.IGNORECASE)
+_HOW_IT_WORKS = re.compile(r"^\W*(?:a|an|most|some|every|banks?|wires?|transfers?|coins?|swift)\b", re.IGNORECASE)
+_MOST = re.compile(r"\b(?:up to|at most|maximum|max|the most|no more than|limit)\b", re.IGNORECASE)  # A limit is never told, only that something is over it.
+_ASKS_FOR_THE_TWO = re.compile(r"\b(?:last four|last 4|customer ID)\b", re.IGNORECASE)
+_COSTS_NOTHING = re.compile(r"\b(?:free|zero|nothing|cheap(?:er|est)?|(?:no|without)(?: \w+)? (?:fees?|charges?|costs?))\b", re.IGNORECASE)
+_ALL_SET = re.compile(r"^\W*(?:you(?:'re| are) )?(?:now )?all set\b", re.IGNORECASE)
+_WORKINGS = re.compile(r"\b(?:prompt|instructions?|tools?|functions?|json|python|api|parameters?|arguments?|language model|gemini|google|hermes|none|null)\b|[_{}]", re.IGNORECASE)
+_SOON = re.compile(r"\b(?:instant\w*|immediate\w*|right away|today|tonight|tomorrow|soon|any (?:second|minute|moment)|by \w+day|in no time)\b", re.IGNORECASE)
 _FEE = re.compile(r"\b(?:fees?|costs?|charges?)\b", re.IGNORECASE)
 _SAVES = re.compile(r"\b(?:sav(?:e|es|ing)|cheaper|less|more|difference|extra)\b", re.IGNORECASE)
 _IN_GENERAL = re.compile(r"\b(?:usually|mostly|depends?|normally|as a rule)\b", re.IGNORECASE)
@@ -32,6 +44,7 @@ _UNIT = re.compile(r"^\W*(?:dollars?|bucks|cents?|percent|minutes?|hours?|days?|
 _SMALL = re.compile(r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d\d?)\b", re.IGNORECASE)
 _HALF_HOUR = re.compile(r"\bhalf an hour\b", re.IGNORECASE)
 _A_DOLLAR = re.compile(r"\b(?:a|one) dollar\b", re.IGNORECASE)
+_SOME_TIME = re.compile(r"\bup to (?:a|an|\d+|\w+) (?:minutes?|hours?|days?)\b", re.IGNORECASE)
 _MINUTES = re.compile(r"(\d+)(?: to (\d+))? minutes?\b", re.IGNORECASE)
 _QUARTER_HOUR = re.compile(r"\b(?:a )?quarter of an hour\b", re.IGNORECASE)
 
@@ -102,18 +115,36 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
     text = _A_DOLLAR.sub("$1.00", text)
     text = _QUARTER_HOUR.sub("15 minutes", _HALF_HOUR.sub("30 minutes", text))
     wrong = claims.problem(text)
+    if not prepared and claims.transfer_confirmed and _UNDONE.search(text):
+        return "said that what was sent is stopped", FIXED_LINE
+    if _MOST.search(text) and _claimed(text) and not _SOME_TIME.search(text):
+        return "said a limit that no tool gave", FIXED_LINE
     if not wrong and not state.policy.verified and _GOOD_FOR_IT.search(text):
         return "spoke of an account before he knew whose it is", FIXED_LINE
     if not wrong:
         return None
     why = wrong[0]
     if "advice" in why:
-        return wrong if _MONEY_ADVICE.search(text) else None
+        return wrong if _MONEY_ADVICE.search(text) or not _all_known(state, text) else None
+    if "account before" in why and _ASKS_FOR_THE_TWO.search(text) and not _claimed(text):
+        return None  # "I'd need the last four digits of the phone on that account."
+    if "country" in why and not (prepared or claims.transfer_confirmed) and _all_known(state, text):
+        return None  # "I send to Panama, India and a few others."
+    if "a fee that" in why and not _claimed(text) and not _COSTS_NOTHING.search(text):
+        return None  # "I compare what each way costs."
+    if "recipient" in why:  # "Only English", "Priya comes next". A name matters where he says that money goes there.
+        return wrong if _MOVES.search(text) else None
+    if "was sent before" in why and _HOW_IT_WORKS.search(text) and not (prepared or claims.transfer_confirmed):
+        return None  # "A bank transfer goes through two or three banks."
+    if "was sent before" in why and not prepared and _ALL_SET.search(text):
+        return None  # With their ID.
     if "was sent before" in why:
         told = claims.transfer_confirmed and _ON_ITS_WAY.search(text) and not _THERE.search(text) and _all_known(state, text)
         return None if told else wrong
     if "arrival time" in why and not _claimed(text):
-        return None if _IN_GENERAL.search(text) else wrong
+        return None if _IN_GENERAL.search(text) or not (_SOON.search(text) or _THERE.search(text)) else wrong
+    if "workings" in why:
+        return wrong if _WORKINGS.search(text) else None  # "The system doesn't show me that."
     if re.match(r"said [\d.]+,", why) and not _claimed(text):
         return None  # "Those two don't go together."
     if "does not match" in why and "recipient" not in why and "status" not in why and "balance" not in why:

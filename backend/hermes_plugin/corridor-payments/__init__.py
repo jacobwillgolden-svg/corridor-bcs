@@ -104,7 +104,7 @@ def register(ctx) -> None:
         ctx.register_hook("post_api_request", tracing.on_model_answer)
         ctx.register_hook("api_request_error", tracing.on_model_error)
     for name in lead.tools():
-        spec = lead.schema(name, _SCHEMAS.get(name, lead.WAYS_TOOL), _SCHEMAS["get_quote"])
+        spec = lead.schema(name, _SCHEMAS.get(name) or lead.NEW_TOOLS[name], _SCHEMAS["get_quote"])
         ctx.register_tool(
             name=name,
             toolset="corridor-payments",
