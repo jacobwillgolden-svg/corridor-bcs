@@ -7,8 +7,9 @@ someone you know. The clerk picks the most reliable way to send it and catches s
 
 [![The clerk, a man folded out of paper, on a field of shredded paper under a chain of paper blocks](frontend/public/og.jpg)](https://corridor-bcs.up.railway.app/)
 
-**The AI talks. Code decides.** The model can only ask for one of six tools: check the caller, quote, prepare, send or
-swap, look up a payment, and hand over to a person. Our code answers each request and can refuse it. Nothing moves
+**The AI talks. Code decides.** The model can only ask for a tool: check the caller, quote, prepare, send or swap, look up a
+payment, or hand over to a person. When [it leads the call](#when-the-model-leads-the-call), it can also compare the ways to send
+and look up a rate. Our code answers each request and can refuse it. Nothing moves
 without a read-back and a clear yes from the caller, and a guard reads every sentence before it is said. If a sentence
 gives a fee, price, time, balance or status that no tool gave, the guard stops it. The guard is a safety net, not a proof:
 it checks wording it knows, so it will miss some phrasings. The tools' own rules are what stop money moving.
@@ -40,10 +41,10 @@ words differ from call to call. What the code allows doesn't.
 | --- | --- | --- |
 | The money rules | [`policy.py`](backend/app/policy.py) | Says no: to a caller it doesn't know, an amount over a limit or the balance, a price that has run out, a change after the read-back, and anything but a clear yes. |
 | The tools | [`tools.py`](backend/app/tools.py), [`calls.py`](backend/app/calls.py) | Everything the model asks for comes through here. Odd arguments are refused, and so is a transfer when the caller hasn't said that name, that country or any amount. |
-| The guard | [`guard.py`](backend/app/guard.py) | Reads each sentence before it is said, and compares its claims with what the tools gave. |
+| The guard | [`guard.py`](backend/app/guard.py), [`lead_guard.py`](backend/app/lead_guard.py) | Reads each sentence before it is said, and compares its claims with what the tools gave. |
 | The caller's own words | [`hearing.py`](backend/app/hearing.py), [`calls.py`](backend/app/calls.py) | `calls.py` keeps what the caller said, apart from what the model says they said. `hearing.py` tells an amount or a name from the words around it. |
 | The plugin | [`backend/hermes_plugin`](backend/hermes_plugin/corridor-payments/__init__.py) | Describes the tools to the model, and hands each request to `calls.py`. It decides nothing. |
-| The script | [`script.py`](backend/app/script.py) | The clerk without a model, over the same tools and rules. |
+| The script | [`script.py`](backend/app/script.py) | The clerk without a model, over our tools and the same rules. |
 | Tracing | [`tracing.py`](backend/app/tracing.py), [`redaction.py`](backend/app/redaction.py) | Notes during a call, and one masked trace in Langfuse after it. |
 | The browser's side | [`live.ts`](frontend/src/live.ts), [`line.ts`](frontend/src/line.ts), [`listen`](frontend/src/listen) | The microphone and who has the floor, the connection and its gaps, and the networks for a loud room. It decides nothing about money. |
 
@@ -63,9 +64,9 @@ words differ from call to call. What the code allows doesn't.
 | Part | What it does |
 | --- | --- |
 | Browser | Microphone, speaker and the call screen. |
-| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | The agent harness that runs the model and its six tools. |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | The agent harness that runs the model and its tools. |
 | Gemini Transcribe | Turns the caller's voice into words. |
-| Gemini 3.8 Flash | Writes the clerk's replies. |
+| Gemini 3.8 Flash | Writes the clerk's replies. With `AGENT_LEADS=1` it leads the conversation. |
 | Gemini Flash TTS | Speaks them in the prebuilt Umbriel voice. |
 | Our code (`backend/app`) | Payment rules, quotes, the guard and the daily limits. |
 
@@ -82,11 +83,43 @@ on talking stops him. After a call the start page shows how each of his lines ca
 of the call. [evals/whole-lines](evals/whole-lines/README.md) says what used to cut him off.
 
 One sentence takes this path, with our code in bold: microphone → speech to text → **our record of the caller's words** →
-the model, which may ask for one of **the six tools** → **the guard** → text to speech → speaker. A yes is checked against
+the model, which may ask for one of **the tools** → **the guard** → text to speech → speaker. A yes is checked against
 our record, not taken from the model.
 
-When Gemini can't be reached, a plain script answers in its place. It uses the same tools and the same rules, and its
+When Gemini can't be reached, a plain script answers in its place. It uses our tools and the same rules, and its
 replies appear as text.
+
+## When the model leads the call
+
+Without `AGENT_LEADS`, the clerk's rules lead: set lines and the script take some of the turns, such as the check of the ID. With
+`AGENT_LEADS=1` the model leads the conversation on every live call. It decides what to ask, how to put it and which tool to use. Its
+instructions ([`lead_prompt.py`](backend/app/lead_prompt.py)) give it a character and a goal. What must not go wrong stays in code
+([`lead.py`](backend/app/lead.py)):
+
+- **Who is calling.** Code checks the two numbers as soon as both are said. Until they match, nothing the model is given holds anything
+  about an account.
+- **The limits.** The model isn't shown any figure. A tool says when an amount is over.
+- **The read-back.** Code writes it, word for word. The model may only lead in with a few words that hold no figure.
+- **A clear yes.** Code recognises it and sends the transfer. If the model asks to send without one, it's refused.
+- **The guard on every sentence** ([`lead_guard.py`](backend/app/lead_guard.py)). The model may put things its own way, but a figure has to
+  come from a tool or from the caller. A sentence that fails is left out. If no more than half of the answer is left, the model is
+  asked once more.
+
+It has eight tools:
+
+| Tool | What it does |
+| --- | --- |
+| `verify_caller` | Checks the customer ID and the last four digits of the phone. |
+| `get_quote` | Gives a price for one transfer or swap. |
+| `compare_ways` | Compares dollars, USDC, USDT and bitcoin for one sum to one country. It needs no ID and moves nothing. |
+| `look_up_rate` | Says what a coin or a currency is worth now. It needs no ID and moves nothing. |
+| `prepare_transfer` | Takes the whole wish, quotes it and gives back the read-back. |
+| `confirm_transfer` | Sends what was read back, after a clear yes. |
+| `get_payment_status` | Looks up a past payment. |
+| `hand_off_to_human` | Hands over to a person. In this demo nobody picks up. |
+
+`compare_ways` and `look_up_rate` are there only when the model leads. When an answer takes long he says so, and after two lost answers
+in a row the script takes that turn. [`test_lead.py`](backend/tests/test_lead.py) plays a model that behaves and one that doesn't.
 
 ## Run it locally
 
@@ -116,6 +149,12 @@ uv pip install --python hermes/src/.venv/bin/python pytest pytest-asyncio   # On
 (cd frontend && npm test && npm run typecheck)
 ```
 
+The tests of a call that the model leads run only with the switch on, and by themselves:
+
+```sh
+(cd backend && AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_lead.py)
+```
+
 `npm run test:page` opens the built page in a real browser. It needs Playwright, which the page itself doesn't:
 
 ```sh
@@ -133,6 +172,7 @@ All settings are environment variables. `.env.example` lists the common ones.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | empty | Without it, calls use the script. |
+| `AGENT_LEADS` | empty | `1` lets the model lead live calls. It needs a restart. |
 | `FAKE_MODEL` | off | `1` forces the local fake even when a key is set, and fixed demo rates with it. |
 | `LIVE_RATES` | on | `0` uses fixed demo rates and makes no rate requests. |
 | `LIVE_MINUTES_PER_DAY` | 60 | Minutes of live Gemini calls a day, for all visitors together. |
@@ -142,6 +182,7 @@ All settings are environment variables. `.env.example` lists the common ones.
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | empty | Traces calls in Langfuse. Off unless both are set. |
 | `LANGFUSE_BASE_URL` | empty | The Langfuse region or server, such as `https://us.cloud.langfuse.com`. Without it nothing is sent. |
 | `LANGFUSE_SAMPLE_RATE` | 1 | Share of calls that is traced, from 0 to 1. |
+| `TTS_SECOND` | empty | `gemini-3.8-flash-lite-tts` lets a second Google voice model, Gemini Flash-Lite TTS, go on when the first has used up its day. |
 | `DATABASE_PATH` | `corridor.db` | Call log. Daily counts are kept next to it, so a restart doesn't reset them. |
 | `SAID_DIR` | empty | Folder where lines the voice has made are kept. Without it only the latest 60 are, until the next restart. |
 
