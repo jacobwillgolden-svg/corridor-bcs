@@ -38,13 +38,14 @@ HELLO = "Corridor, hello. I've read the fine print, so you don't have to. What c
 LOST = "Sorry, I lost my thread for a second there. Say that again for me?"
 TANGLED = "I got tangled up in my own fine print there. Ask me that once more?"
 WHO_IS_IT = "That one I can only do once I know who you are. What's your customer ID, and the last four digits of your phone?"
+# They fit any question: "I'm just looking" is an odd thing to say about the color of the sky.
 BRIDGES = (
-    "Let me look at that.",
-    "One second, I'm checking.",
-    "Bear with me, I'm just looking.",
-    "Hold on, let me see.",
+    "Hmm, one second.",
+    "Bear with me a moment.",
+    "Hold on, let me think.",
     "Just a moment.",
-    "Right, let me check that.",
+    "Right, one moment.",
+    "One second.",
     "Give me a second with this.",
     "Still with you, one moment.",
 )
@@ -274,6 +275,9 @@ async def answer(session: CallSession, caller_text: str, before: list[dict[str, 
             return session._note_turn(caller_text, f"Let me read that once more, so we both mean the same thing. {again}")
         else:
             news = f"The caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
+    elif session.policy.prepared and _the_same_id(session, caller_text) and (again := await asyncio.to_thread(_ready_again, session)):
+        session._because("the code", "the same two numbers once more, so he goes on with the read-back")
+        return session._note_turn(caller_text, f"Got those already. {again}")
     elif (desk := session._identity_turn(caller_text)) and desk.phone:
         news = await asyncio.to_thread(_check_the_id, session, desk)
     said = await _ask(session, caller_text, news)
@@ -316,6 +320,18 @@ def _check_the_id(session: CallSession, desk: Any) -> str:
         name = f" They go by {result['full_name']}." if result.get("full_name") else ""
         return f"Code checked the two numbers the caller gave, and they match.{name} Don't check them again. If they wanted something before this, go on with it now."
     return f"Code checked the two numbers the caller gave, and they weren't accepted: {result.get('reason')}. Don't say which of the two is wrong, because you don't know. Don't check them again."
+
+
+_ID_WORDS = re.compile(r"\b(?:my|customer|id|number|is|it's|and|the|last|four|digits|of|phone|ends|in|cust)\b|[^\w]", re.IGNORECASE)
+
+
+def _the_same_id(session: CallSession, caller_text: str) -> bool:
+    """Only the two numbers he has checked already. The button for them can be tapped while he talks."""
+    customer = session.policy.customer
+    if not session.policy.verified or not customer:
+        return False
+    ours = re.sub(r"\D", "", str(customer["customer_id"])) + str(customer.get("phone_last4") or "")
+    return _ID_WORDS.sub("", caller_text) == ours
 
 
 def _ready_again(session: CallSession) -> str:
@@ -423,7 +439,28 @@ def with_read_back(session: CallSession, answer: str) -> str:
     if not ours and not _ASKS_TO_SEND.search(answer) and "Please confirm" not in answer:
         return answer
     rest = [part for part in sentences(before) if not _ASKS_TO_SEND.search(part) and not part.startswith("Please confirm")]
-    return " ".join([*rest, prepared.readback])
+    if rest and _looked_up_a_rate(session.history):
+        return " ".join(rest)  # They asked about something else. A yes after it gets the read-back first.
+    return " ".join([*(part for part in rest if not _says_it_too(part, prepared)), prepared.readback])
+
+
+def _says_it_too(sentence: str, prepared: Any) -> bool:
+    """"It's ready: send $500 to Amanda, fee is $4.40." The read-back comes right after it, and says the same."""
+    figures = set(_AMOUNT.findall(sentence))
+    return bool(figures) and figures <= set(_AMOUNT.findall(prepared.readback)) and prepared.recipient_name.split()[0].lower() in sentence.lower()
+
+
+def _looked_up_a_rate(messages: list[dict[str, Any]]) -> bool:
+    """In this turn, and nothing was prepared in it."""
+    used = set()
+    for message in reversed(messages):
+        if message.get("role") == "user":
+            break
+        used |= {str((call.get("function") or {}).get("name")) for call in message.get("tool_calls") or []}
+    return "look_up_rate" in used and "prepare_transfer" not in used
+
+
+_AMOUNT = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
 _FIGURE = re.compile(r"\d|\?")

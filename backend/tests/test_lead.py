@@ -434,3 +434,47 @@ async def test_a_yes_after_it_sounds_like_a_scam_reads_nothing_out_again(model):
     await caller.says("Yes, send it.")
     assert not sent(caller)
     await caller.hang_up()
+
+
+SAME_ID = "My customer ID is CUST-1001 and the last four is 4412."
+
+
+async def test_the_same_id_again_only_brings_the_read_back(model):
+    """On a real call it was tapped five times, and each answer was longer than the one before."""
+    caller = await call(ID, SEND)
+    asked = len(model.asked)
+    for _ in range(3):
+        await caller.says(SAME_ID)
+        assert last(caller).startswith("Got those already. Please confirm: send $250") and last(caller).count("$250") == 1
+    assert len(model.asked) == asked and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+async def test_another_id_isnt_the_same_one(model):
+    model.on("CUST-1002", "Then I'll need your own last four.")
+    caller = await call(ID, SEND, "My customer ID is CUST-1002 and the last four is 4412.")
+    assert "Got those already" not in last(caller)
+    await caller.says("Yes, send it.")
+    assert not sent(caller)
+    await caller.hang_up()
+
+
+async def test_he_doesnt_say_the_transfer_twice(model):
+    model.on("ready", "It's all set up: $250 to Maria Gonzalez. Your balance covers it. Shall I send it?")
+    caller = await call(ID, SEND, "Is it ready?")
+    assert last(caller).count("$250") == 1 and last(caller).endswith("Shall I send it?")
+    await caller.hang_up()
+
+
+async def test_a_question_about_bitcoin_isnt_answered_with_the_read_back(model):
+    model.on("bitcoin", tool("look_up_rate", what="bitcoin"),
+             lambda body: {"content": f"One bitcoin is ${fake_gemini.last_tool_payload(body)['one_is_worth_in_dollars']:,.2f} right now. Shall I send it?"})
+    caller = await call(ID, SEND, "What's bitcoin at?")
+    assert last(caller).startswith("One bitcoin is $") and "Please confirm" not in last(caller)
+    await caller.says("Yes, send it.")
+    assert "Please confirm: send $250" in last(caller) and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
