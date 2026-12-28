@@ -142,6 +142,12 @@ def test_the_program_stops_before_the_limit(service, tmp_path):
     assert KEY not in found.stdout + found.stderr
 
 
+def test_three_broken_calls_in_a_row_are_enough():
+    broken, fine = {"ended": "broken: the model gave no answer: error 503"}, {"ended": "the caller hung up"}
+    assert run.given_up([fine, broken, broken, broken])
+    assert not run.given_up([broken, broken]) and not run.given_up([broken, broken, fine, broken])
+
+
 @pytest.mark.parametrize("words, why", [(["--calls", "41"], "There's no call 41"), (["--to", str(ROOT / "evals")], "Git would see that folder")])
 def test_it_refuses_before_anything_is_asked(monkeypatch, words, why):
     monkeypatch.setenv("GEMINI_API_KEY", KEY)
@@ -199,6 +205,16 @@ def test_an_answer_without_a_bill_counts_as_a_long_one(metered):
     meter, _ = metered(used=None)
     ask(meter)
     assert meter.guessed == 1 and meter.tokens_out == gate.LONGEST_ANSWER
+
+
+def test_a_service_that_is_down_costs_nothing(service):
+    away = service()
+    away.server.shutdown()
+    away.server.server_close()
+    meter = gate.Meter(KEY, 1.0, 100, away.address)
+    status, said, _ = meter.ask(b"{}")
+    meter.close()
+    assert status == 503 and KEY.encode() not in said and (meter.requests, meter.dollars) == (1, 0)
 
 
 def test_the_bill_of_an_answer_in_pieces(metered):

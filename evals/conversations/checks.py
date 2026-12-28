@@ -38,7 +38,7 @@ def turns_of(notes: list[tuple[float, str, dict[str, Any]]], bridges: tuple[str,
             continue
         turn = turns[-1]
         if kind == "say":
-            turn["first_sound"] = turn["first_sound"] or round(at - turn["_at"], 1)
+            turn["first_sound"] = round(at - turn["_at"], 1) if turn["first_sound"] is None else turn["first_sound"]
             if data["line"] in bridges:
                 turn["bridge"] = data["line"]
             else:

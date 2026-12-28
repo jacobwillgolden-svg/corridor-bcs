@@ -31,6 +31,7 @@ from meter import GOOGLE, Meter
 WAYS = ("today", "leads")
 KEPT = ROOT / ".local" / "conversations"  # .gitignore has it.
 LONGEST_CALL = 1200.0
+BROKEN_IN_A_ROW = 3  # Then it isn't the call. The key is refused, or the service is down.
 
 
 def which_calls(text: str, callers: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -130,6 +131,10 @@ def table(rows: list[tuple[str, ...]]) -> str:
     return "\n".join("  ".join(cell.ljust(width) for cell, width in zip(line, wide)).rstrip() for line in rows)
 
 
+def given_up(calls: list[dict[str, Any]]) -> bool:
+    return len(calls) >= BROKEN_IN_A_ROW and all(call["ended"].startswith("broken") for call in calls[-BROKEN_IN_A_ROW:])
+
+
 def finished(call: dict[str, Any]) -> bool:
     """A call that the limit or a fault cut short says nothing about the clerk. What it did with the money still counts."""
     return "said" in call and call["ended"] != "limit" and not call["ended"].startswith("broken")
@@ -221,7 +226,7 @@ def main(words: list[str] | None = None) -> int:
     try:
         for caller in calls:
             for way in ways:
-                if meter.stopped:
+                if meter.stopped or given_up(done):
                     break
                 if way not in clerks:
                     clerks[way] = Clerk(way, meter.address)
@@ -248,9 +253,11 @@ def main(words: list[str] | None = None) -> int:
     shows(bill(meter))
     if meter.stopped:
         shows(f"It stopped at the limit of {meter.stopped}: {sum(map(finished, done))} of {len(calls) * len(ways)} calls are finished.")
+    if given_up(done):
+        shows(f"It gave up after {BROKEN_IN_A_ROW} broken calls in a row: {done[-1]['ended']}")
     if done:
         shows(f"The whole calls: {file}")
-    return 1 if any(call.get("money_wrong") for call in done) else 0
+    return 1 if any(call.get("money_wrong") for call in done) else 2 if given_up(done) else 0
 
 
 def bill(meter: Meter) -> str:

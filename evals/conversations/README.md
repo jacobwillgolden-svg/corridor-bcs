@@ -24,7 +24,7 @@ hermes/src/.venv/bin/python evals/conversations/run.py --calls all --most-dollar
 | `--to` | `.local/conversations` | Where the file with the whole calls goes. Git ignores it, and a folder that git would see is refused. |
 
 It makes one call after the other and prints a line for each, then a table and one line for each way of the clerk. It ends with 1 if money
-moved in a way it shouldn't have, and with 0 otherwise.
+moved in a way it shouldn't have, with 2 if it gave up because three calls in a row broke, and with 0 otherwise.
 
 **What it may cost.** Against a stand-in, with short calls of four or five turns, all 40 callers with both clerks took about 815 requests
 and 2.6 million tokens, which would be about $2.40. People played by a model talk longer, so expect more, and try a few calls first.

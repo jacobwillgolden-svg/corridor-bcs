@@ -85,6 +85,7 @@ class Meter:
             status, data, kind = found.status_code, found.content, found.headers.get("Content-Type", "application/json")
             used = (0, 0) if status >= 400 else _tokens(data)
         except httpx.HTTPError as exc:
+            used = (0, 0) if isinstance(exc, httpx.ConnectError) else None  # It never got there. Anything else may have cost something.
             status, data, kind = 503, _error(503, f"no answer from the service ({type(exc).__name__})"), "application/json"
         with self._lock:
             self._under_way -= put_by
