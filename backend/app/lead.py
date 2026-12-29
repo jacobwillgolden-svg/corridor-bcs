@@ -59,7 +59,6 @@ READS_AGAIN = (
     "I'd rather say it twice than send it wrong.",
     "Here it is again.",
 )
-GOT_THOSE = ("Got those already.", "I have both of them, thanks.", "Those I've got.")
 TWO_VERSIONS = "I've got two versions of that in my ear now. Tell me the whole thing once more, and I'll read it back."
 NOT_THE_SAME = "changed amount after the read-back"  # Or another name, or another country. So the rules call it.
 NOBODY = "To be plain about it, this is a demo, so nobody picks up on that end."
@@ -588,10 +587,10 @@ def forget_them(session: CallSession) -> None:
     lead_guard.forget(session.state)
 
 
-def _reads_again(session: CallSession, lines: tuple[str, ...] = READS_AGAIN) -> str:
-    """Another one each time."""
+def _reads_again(session: CallSession) -> str:
+    """Another one each time, and not the same first one on every call."""
     session.state.read_again += 1
-    return lines[(session.state.read_again - 1 + (session.bridge_from if lines is READS_AGAIN else 0)) % len(lines)]
+    return READS_AGAIN[(session.state.read_again - 1 + session.bridge_from) % len(READS_AGAIN)]
 
 
 async def _by_code(session: CallSession, turn: Turn) -> str:
@@ -623,7 +622,7 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
         return session._note_turn(turn.text, _with_the_warning(session, f"{_reads_again(session)} {again}"))
     elif session.policy.prepared and _the_same_id(session, turn.text) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "the same two numbers once more, so he goes on with the read-back")
-        return session._note_turn(turn.text, _with_the_warning(session, f"{_reads_again(session, GOT_THOSE)} {again}"))
+        return session._note_turn(turn.text, _with_the_warning(session, f"Got those already. {again}"))
     elif _yes_to_half_of_it(session, turn) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "a yes to a read-back that they haven't heard to its end, so he reads it out again")
         return session._note_turn(turn.text, _with_the_warning(session, f"{_reads_again(session)} {again}"))
