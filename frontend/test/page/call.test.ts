@@ -414,7 +414,7 @@ inBrowser("a double tap neither ends the call it began nor begins another", asyn
     await page.evaluate((what) => (document.querySelector(what) as HTMLElement).click(), then);
     await pause(100);
   };
-  await settles(page, () => (document.documentElement.dataset.up === "" ? "" : "the page doesn't come up")); // Sooner, the call comes on its card first.
+  await settles(page, () => (document.querySelector(".start-row .primary") ? "" : "there is no button to start a call"));
   await twice(".start-row .primary", ".end");
   assert.equal(await page.evaluate(calls), "a call");
   await rings(page);
