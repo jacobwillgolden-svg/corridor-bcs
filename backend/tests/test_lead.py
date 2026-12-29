@@ -1876,3 +1876,24 @@ async def test_a_second_try_in_one_turn_ends_it(model):
     await caller.says("No.")
     assert len(model.asked) == asked + 2 and last(caller) == lead.NOTHING_YET and not sent(caller)
     await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks", [
+    "Could you just say the word yes for me?", 'Please answer with a simple "yes", and I\'ll send it right off.', "Do you confirm sending $250 to Maria in Panama?",
+    "A simple yes sends it right through.", "Send $250 to Maria in Panama?", "Just say yes.", 'I need just a plain "yes" from you.',
+])
+async def test_whenever_he_wants_a_yes_he_reads_it_out(model, asks):
+    model.on("Hm.", f"Take your time. {asks}")
+    caller = await call(*READY, "Hm.")
+    assert last(caller) == f"Take your time. {READ_BACK}"
+    await caller.says("Yes.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", ["I wait for a yes so that nothing goes out by mistake.", "Did she say yes to dinner?", "Maria said yes, how nice."])
+async def test_a_yes_he_only_speaks_of_isnt_asked_for(model, says):
+    model.on("Hm.", says)
+    caller = await call(*READY, "Hm.")
+    assert last(caller) == says
+    await caller.hang_up()

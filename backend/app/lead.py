@@ -858,6 +858,12 @@ def _true_ones(session: CallSession, said: str) -> tuple[list[str], str]:
     return [*kept, ours] if ours else kept, why
 
 
+_WANTS_A_YES = re.compile(
+    r"\b(?:could|can|would|will|just|simply|please)\b(?: you)?(?: \w+){0,2} (?:say|answer|reply|respond|confirm|give me|tell me)\b[^.?!]*\byes\b|^\W*(?:say|answer|reply|respond|confirm|give me)\b[^.?!]*\byes\b|"
+    r"\b(?:needs?|requires?|waiting for|insists on)\b[^.?!]*\b(?:plain|simple|single|exact)\b[^.?!]*\byes\b|\bdo you (?:confirm|agree)\b|\b(?:a|one|your) (?:\w+,? ){0,3}[\"\u201c']?yes[\"\u201d']? (?:sends|and (?:it|i|we)|will|is all)\b|^\W*(?:so,? |then )?(?:send|swap) [^?]*\?", re.IGNORECASE
+)
+
+
 def with_read_back(session: CallSession, answer: str) -> str:
     """A yes counts only for the read-back, so whenever he asks for one, the read-back is the last thing he says."""
     from app.session import _ASKS_TO_SEND
@@ -865,14 +871,18 @@ def with_read_back(session: CallSession, answer: str) -> str:
     prepared = session.policy.prepared
     if not prepared:
         return answer
+
+    def asks(text: str) -> bool:
+        return bool(_ASKS_TO_SEND.search(text)) or any(_WANTS_A_YES.search(part) for part in sentences(text))
+
     before, ours, after = answer.partition(prepared.readback)
     if ours and not after.strip():
         return answer
     twice = bool(session.turn) and session.turn.twice
     owed = not ours and (twice or "?" not in answer) and _owes_it(session, prepared)
-    if not ours and not owed and not _ASKS_TO_SEND.search(answer) and "Please confirm" not in answer:
+    if not ours and not owed and not asks(answer) and "Please confirm" not in answer:
         return answer
-    rest = [part for part in sentences(before) if not _ASKS_TO_SEND.search(part) and not part.startswith("Please confirm") and not (twice and owed and part.endswith("?"))]
+    rest = [part for part in sentences(before) if not asks(part) and not part.startswith("Please confirm") and not (twice and owed and part.endswith("?"))]
     if rest and not owed and _this_turn(session, "look_up_rate", "look_at_account") and not _this_turn(session, "prepare_transfer"):
         return " ".join(rest)  # They asked about something else. A yes after it gets the read-back first.
     return " ".join([*(part for part in rest if not _says_it_too(part, prepared)), prepared.readback])
