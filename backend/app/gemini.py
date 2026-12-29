@@ -19,7 +19,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from weakref import WeakValueDictionary
 
-from app import backup, lead, limits, said_before, spoken, whole_voice
+from app import backup, lead, limits, said_before, spoken, tls, whole_voice
 from app.twice import first_good
 from app.config import (
     FAIL_LINE,
@@ -98,7 +98,7 @@ def _post(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: f
     data = json.dumps(payload).encode("utf-8")
     request = Request(url, data=data, headers=headers, method="POST")
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with urlopen(request, timeout=timeout, context=tls.for_url(url)) as response:
             raw = response.read()
     except HTTPError as exc:
         try:
@@ -406,7 +406,7 @@ def kept(line: str, model: str = TTS_MODEL) -> bytes | None:
 
 def _open(request: Request):
     try:
-        return urlopen(request, timeout=TURN_TIMEOUT_SECONDS)
+        return urlopen(request, timeout=TURN_TIMEOUT_SECONDS, context=tls.for_url(request.full_url))
     except HTTPError as exc:
         detail = _google_error_message(exc.read() or b"")
         log.warning("Gemini request failed (%s): %s", exc.code, detail)

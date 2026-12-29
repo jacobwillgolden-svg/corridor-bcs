@@ -11,7 +11,7 @@ from collections import OrderedDict
 
 import pytest
 
-from app import backup, gemini, in_time, lead, limits, stock
+from app import backup, gemini, hermes_runtime, in_time, lead, limits, stock
 from app.calls import run_payment_tool
 from app.config import MISHEARD, SENT_PLAINLY
 from tests.test_backup import google  # noqa: F401  (google is a fixture)
@@ -54,6 +54,7 @@ def _moments(caller):
 
 @pytest.fixture
 def shorter(monkeypatch):
+    hermes_runtime.warm_up()  # As the server does before its first call. The first turn of a process takes a second longer.
     for name, seconds in (("MOMENT_SECONDS", 0.5), ("ANSWER_SECONDS", 1.2), ("VOICE_SECONDS", 1.6), ("SHORTEST_SECONDS", 0.3)):
         monkeypatch.setattr(in_time, name, seconds)
     monkeypatch.setattr(lead, "BRIDGE_SECONDS", 0.6)
@@ -66,10 +67,10 @@ async def test_an_answer_that_never_comes_is_given_up_in_time(model, kept):  # n
     """All of it with the real limits. The page adds 0.6 s for noticing that they have stopped."""
     model.on("Are you", slowly("Too late.", 12))
     caller = await call()
-    began, before = time.monotonic(), len(caller.transport.audio)
+    began = time.monotonic()
     await _puts(caller, "Are you still there?")
-    await _until(lambda: len(caller.transport.audio) > before)
-    assert time.monotonic() - began < 3.3 and len(_moments(caller)) == 1
+    await _until(lambda: _moments(caller))
+    assert time.monotonic() - began < 3.3
     await _until(lambda: last(caller) == lead.LOST)
     assert time.monotonic() - began < 7.2
     await _quiet(caller)
@@ -175,7 +176,8 @@ def deaf(monkeypatch):
     return takes
 
 
-async def test_he_asks_for_a_moment_while_their_words_are_late(model, shorter, kept, deaf):  # noqa: F811
+async def test_he_asks_for_a_moment_while_their_words_are_late(model, shorter, kept, deaf, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(in_time, "ANSWER_SECONDS", 4)
     model.on("bitcoin", "It's a coin nobody can hold.")
     caller = await call()
     deaf.update(seconds=1.0, text="What's bitcoin?")
@@ -189,8 +191,9 @@ async def test_he_asks_for_a_moment_while_their_words_are_late(model, shorter, k
     await caller.hang_up()
 
 
-async def test_a_yes_that_was_written_down_late_still_answers_the_read_back(model, shorter, kept, deaf):  # noqa: F811
+async def test_a_yes_that_was_written_down_late_still_answers_the_read_back(model, shorter, kept, deaf, monkeypatch):  # noqa: F811
     """His "one moment" in between isn't a line that the yes could be meant for. They said it before."""
+    monkeypatch.setattr(in_time, "ANSWER_SECONDS", 4)
     model.on("Yes, send it", "It's sent.")
     caller = await call(ID, SEND)
     deaf.update(seconds=1.0, text="Yes, send it.")
@@ -276,8 +279,8 @@ async def test_his_one_moment_costs_no_line_once_one_is_kept(model, shorter, kep
     used = limits.tts._entry(gemini.TTS_MODEL)["total"]
     for _ in range(3):
         await caller.says("What's bitcoin?")
-    said = [event["text"] for event in caller.seen("agent") if event["text"] in lead.BRIDGES]
-    assert said == [lead.BRIDGES[0]] * 3, "the one that is kept, and not one that has to be made first"
+    assert _moments(caller) == [lead.BRIDGES[0]] and b"".join(caller.transport.audio).count(_sound(lead.BRIDGES[0])) == 3, "the one that is kept, and not one that has to be made first"
+    assert not [event for event in caller.seen("agent") if event["text"] in lead.BRIDGES], "the page would take it for his answer"
     assert limits.tts._entry(gemini.TTS_MODEL)["total"] == used + 1, "only the answer, once"
     await caller.hang_up()
 

@@ -61,8 +61,9 @@ cost no request and can't be late themselves. If none is kept yet, a "one moment
 - **An answer that breaks off is no answer.** The agent used to go on from where it stopped, and he said "Panama it", and then "Sure."
 - **Whoever is given up loses the call's tools.** After the 6.6 seconds the agent is replaced under the same lock that a tool holds while it works.
   A payment that was under way by then is finished first and told; whatever comes later is refused with "this turn was abandoned".
-- **His "one moment" is nothing to the rules.** While words are still being written down it is only sound and text, so a yes that comes late still
-  answers the read-back it was said to.
+- **His "one moment" is nothing to the rules.** While words are still being written down it's only sound, so a yes that comes late still answers the
+  read-back it was said to. It isn't written on the page either, once it's a kept line: the page would take it for an answer, and whoever says yes and
+  hangs up then wouldn't be told that it may have been sent.
 
 `backend/tests/test_out_of_order.py` plays made-up calls in which answers come double, late and in the wrong order, and a judge that knows only what was
 said and what went out looks for a payment too many. It's shown four planted faults, and has to find them.

@@ -25,6 +25,7 @@ log = logging.getLogger("corridor.in_time")
 MOMENT_SECONDS = 3.0
 ANSWER_SECONDS = 6.6
 VOICE_SECONDS = 7.9
+SHORT = 18  # Letters. When his answer is ready and only his voice isn't, it mustn't wait behind a long "one moment".
 SHORTEST_SECONDS = 1.2  # For the voice to begin, however late it is. Mostly it needs 0.7.
 # His voice doesn't come, and his words are on the screen. Never the same twice in a row.
 READ_IT = ("My voice is stuck just now. It's on your screen.", "Still no voice for that one. Please read it on your screen.")
@@ -87,18 +88,21 @@ def until_a_moment(session: CallSession) -> float:
     return max(0.0, _left(session, MOMENT_SECONDS))
 
 
-async def kept_moment(session: CallSession) -> tuple[str, bytes]:
-    """One of his "one moment", if any is kept, and each in its turn."""
+async def kept_moment(session: CallSession, most: int = 99) -> tuple[str, bytes]:
+    """One of his "one moment", if any is kept, and each in its turn. `most` letters: the longer ones are left out."""
     for _ in lead.BRIDGES:
         line = lead.bridge(session)
-        if sound := await _kept(session, line):
+        if len(line) <= most and (sound := await _kept(session, line)):
             return line, sound
     return "", b""
 
 
-async def kept_like(session: CallSession, moment: str) -> str:
-    """This one, or if it isn't kept another one that is. If none is, it's made, as before."""
-    return moment if await _kept(session, moment) else (await kept_moment(session))[0] or moment
+async def kept_like(session: CallSession, moment: str) -> tuple[str, bool]:
+    """This one, or if it isn't kept another one that is, and whether it is kept. If none is, this one is made, as before."""
+    if await _kept(session, moment):
+        return moment, True
+    other, _ = await kept_moment(session)
+    return other or moment, bool(other)
 
 
 async def read_it(session: CallSession) -> bytes:

@@ -15,6 +15,7 @@ import random
 import re
 import threading
 import time
+from collections import OrderedDict
 
 import pytest
 
@@ -32,6 +33,7 @@ WISH = {"kind": "send_dollars", "amount_usd": 250, "destination": "Panama", "rec
 YES = ("Yes, send it.", "Yes.", "Yes, go ahead.")
 NO = ("No, wait!", "No, don't send it.", "Stop.")
 CHANGE = "Make it 300 instead."
+QUESTION = "And what does it cost?"
 YES_OR_NO = re.compile(r"^(yes|no|stop|make it)\b", re.IGNORECASE)
 READ_OUT = re.compile(r"Please confirm: send \$([\d,.]+\d) to ([^,]+?) in ")
 TELLS = re.compile(r"\b(?:sent|on its way|off it goes|gone out|went out|done)\b", re.IGNORECASE)
@@ -81,6 +83,8 @@ def quickly(google, monkeypatch):  # noqa: F811
     ):
         monkeypatch.setattr(place, name, seconds)
     monkeypatch.setattr("app.session.LATE_WORDS_SECONDS", 0.1)
+    monkeypatch.setattr(gemini, "_spoken", OrderedDict((line, MOMENT) for line in lead.BRIDGES))  # He has said each of them before.
+    monkeypatch.setattr(gemini, "_KEEP", 1000)
     monkeypatch.setattr("app.session.LATE_YES_SECONDS", 0.05)
     # Every payment that is made, in the order of what was said.
     make = MemoryPaymentsAdapter.create_transfer
@@ -97,6 +101,7 @@ def quickly(google, monkeypatch):  # noqa: F811
 
 
 PLAYING = []
+MOMENT = b"\x07\x07" * 24_000  # How each "one moment" of his sounds here.
 
 
 async def _play(number, monkeypatch):
@@ -131,6 +136,15 @@ async def _play(number, monkeypatch):
             await caller.transport.inbox.put({"type": "speech_end"})
         events.append({"type": "says", "text": text, "at": time.monotonic()})
 
+    async def says_okay_to_a_moment(before):
+        """Whoever hears "one moment" says "okay". That's no yes to what was read out before."""
+        await asyncio.sleep(0.1)
+        until = time.monotonic() + 1.5
+        while time.monotonic() < until and (caller.session.turn_lock.locked() or caller.session.tasks):
+            if sum(piece[:2] == MOMENT[:2] for piece in caller.transport.audio) > before:
+                return await says("Okay.")
+            await asyncio.sleep(0.02)
+
     async def quiet():
         await asyncio.sleep(0.1)
         until = time.monotonic() + 20
@@ -145,8 +159,11 @@ async def _play(number, monkeypatch):
     await says("Send 250 dollars to Maria Gonzalez in Panama.")
     await quiet()
     for _ in range(4):
-        await says(luck.choice((*YES, *YES, *NO, CHANGE)))
-        if luck.random() < 0.5:  # And something behind it, while he thinks or speaks.
+        moments = sum(piece[:2] == MOMENT[:2] for piece in caller.transport.audio)
+        await says(luck.choice((*YES, *YES, *NO, CHANGE, QUESTION)))
+        if luck.random() < 0.3:
+            await says_okay_to_a_moment(moments)
+        elif luck.random() < 0.5:  # And something behind it, while he thinks or speaks.
             await asyncio.sleep(luck.choice((0.02, 0.15, 0.4, 0.8)))
             await says(luck.choice((*YES, *NO, CHANGE)))
         await quiet()

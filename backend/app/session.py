@@ -888,14 +888,14 @@ class CallSession:
             await self._one_moment()
 
     async def _one_moment(self) -> None:
-        """A few words in place of silence. Only sound and text: to the rules nothing was said, and what the caller said before still answers his last line."""
+        """A few words in place of silence, and nothing but sound: to the rules and on the page nothing was said, and what the caller said before still
+        answers his last line."""
         line, sound = await in_time.kept_moment(self)
-        if not sound:
-            return
-        self.moment_at = self.clock()
-        await self.transport.send_event({"type": "agent", "text": line, "fixed": True})
-        await self.transport.send_audio(sound)
-        self.sounds_until = max(self.sounds_until, self.clock()) + whole_voice.seconds(sound)
+        if sound:
+            self.moment_at = self.clock()
+            self.trace.note("say", line=line)
+            await self.transport.send_audio(sound)
+            self.sounds_until = max(self.sounds_until, self.clock()) + whole_voice.seconds(sound)
 
     async def _unsure(self, text: str, pcm: bytes, other_ear: Any, hears: bool) -> tuple[str, str] | None:
         """In a loud room, what he asks instead of acting on a yes or a number that may be the music's, and why. After "yes, send it" there may
@@ -1507,8 +1507,9 @@ class CallSession:
     async def _say_line(self, sentence: str, fixed: bool) -> None:
         if not sentence or self.muted:
             return
+        only_heard = False
         if self.leads and self.thinking:  # His "one moment" mustn't be late itself.
-            sentence = await in_time.kept_like(self, sentence)
+            sentence, only_heard = await in_time.kept_like(self, sentence)
         self.answering = self.leads and not self.thinking
         self.line_at = self.clock()
         self.line = f"{self.line} {sentence}" if self.line_turn == self.turn_index else sentence
@@ -1517,7 +1518,8 @@ class CallSession:
         self.policy.record_agent_speech(sentence)
         self.trace.note("say", line=sentence)
         self.log.add(self.call_id, "turn", {"role": "agent", "text": redact(sentence)})
-        await self.transport.send_event({"type": "agent", "text": shown.words(sentence), "fixed": fixed})
+        if not only_heard:  # The page takes a line on the screen for an answer, and no longer tells whoever said yes and hangs up that it may have been sent.
+            await self.transport.send_event({"type": "agent", "text": shown.words(sentence), "fixed": fixed})
         await self._state("speaking")
         if self.google_voice and self.live and self.sound and (await self._aloud(sentence) or self.leads and self.thinking):
             return
@@ -1608,7 +1610,7 @@ class CallSession:
                 await asyncio.wait({first}, timeout=in_time.until_a_moment(self))
                 if not first.done() and not self.muted:
                     self.bridged_turn = self.turn_index
-                    if sound := (await in_time.kept_moment(self))[1]:
+                    if sound := (await in_time.kept_moment(self, in_time.SHORT))[1]:
                         await self.transport.send_audio(sound)
             return await first
         finally:
