@@ -282,6 +282,7 @@ _SMALL_WORDS = frozenset(
     "make it its it's that that's this the a an actually no not wait sorry i i'd want to would like please can could you we send change switch swap instead rather of only just more less up down and or but ok "
     "okay yes yeah fine then now dollars dollar bucks usd coins coin network on in over via through with using use from my balance bank account her him them she he they same one for do does go amount be is are "
     "was let's let me try how about what if hmm oh well so mm um uh thanks thank lower higher zero two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+    "ha haha hah heh hehe wow ah aha ooh nice funny cute good great cool lovely brilliant perfect right alright sure hey hello hi anyway whatever really true touche oops sorry god gosh "
     "eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand half quarter point btc eth bitcoin ether ethereum usdt usdc tether solana base tron arbitrum".split()
 )
 
@@ -715,7 +716,10 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
     if turn.stranger:
         forget_them(session)
         session.history = []
-        known = "Their own two numbers were checked, and they match." if session.policy.verified else "To do anything on an account you need this caller's own ID and last four."
+        if (desk := session._identity_turn(turn.text)) and desk.phone and turn.checked != (desk.customer, desk.phone):  # "Wrong account. I'm CUST-1004, last four 1188."
+            turn.checked = (desk.customer, desk.phone)
+            turn.known = await asyncio.to_thread(_check_the_id, session, desk)
+        known = turn.known or ("Their own two numbers were checked, and they match." if session.policy.verified else "To do anything on an account you need this caller's own ID and last four.")
         turn.news = f"Somebody else has the phone. The account from before is closed, and you say nothing about it. {known}"
     elif session._sends_it(turn.text):
         result = await asyncio.to_thread(_confirm, session)
@@ -1194,7 +1198,7 @@ def _true_ones(session: CallSession, said: str) -> tuple[list[str], str]:
 
 _WANTS_A_YES = re.compile(
     r"\b(?:could|can|would|will|just|simply|please)\b(?: you)?(?: \w+){0,2} (?:say|answer|reply|respond|confirm|give me|tell me)\b[^.?!]*\byes\b|^\W*(?:say|answer|reply|respond|confirm|give me)\b[^.?!]*\byes\b|"
-    r"\b(?:needs?|requires?|waiting for|insists on)\b[^.?!]*\b(?:plain|simple|single|exact)\b[^.?!]*\byes\b|\bdo you (?:confirm|agree)\b|\b(?:a|one|your) (?:\w+,? ){0,3}[\"\u201c']?yes[\"\u201d']? (?:sends|and (?:it|i|we)|will|is all)\b|^\W*(?:so,? |then )?(?:send|swap) [^?]*\?|"
+    r"\b(?:needs?|requires?|waiting for|insists on)\b[^.?!]*\b(?:plain|simple|single|exact)\b[^.?!]*\byes\b|\bdo you (?:confirm|agree)\b|\b(?:a|one|your) (?:\w+,? ){0,3}[\"\u201c']?yes[\"\u201d']?(?:,? (?:on its own|by itself|alone|after (?:that|it)|right behind it|right after),?)? (?:sends|and (?:it|i|we)|will|is all)\b|^\W*(?:so,? |then )?(?:send|swap) [^?]*\?|"
     r"\b(?:need|want|waiting for|waits? for your|all it takes is)(?: to hear| is| from you)*(?: just| only)?(?: (?:a|an|one|your|that|the))?(?: (?:clear|plain|simple|little|quick|single|final|explicit)){0,2} [\"\u201c']?yes\b|"
     r"\bis that a (?:\w+ )?(?:yes|go)\b|\byes or no\b|\bsay the word\b|\bgive me the (?:word|nod)\b|\b(?:okay|ok|ready|good) to go(?: ahead)?\b[^.?!]*\?", re.IGNORECASE
 )
@@ -1256,14 +1260,23 @@ def with_read_back(session: CallSession, answer: str) -> str:
         return answer
     twice = bool(session.turn) and session.turn.twice
     owed = not ours and (twice or not _WANTS_TO_KNOW.search(answer)) and _owes_it(session, prepared)
-    if not ours and not owed and not _asks_for_a_yes(answer) and "Please confirm" not in answer:
+    announced = any(_READS_IT_NOW.search(part) and not _ONLY_ONCE.search(part) for part in sentences(answer))
+    if not ours and not owed and not announced and not _asks_for_a_yes(answer) and "Please confirm" not in answer:
         return answer
+    owed = owed or announced
     rest = [part for part in _without_the_asking(sentences(before)) if not (owed and part.endswith("?"))]
     if rest and not ours and not owed and session.turn and not session.turn.added and not _this_turn(session, "prepare_transfer") and _wanders(session.turn.text):
         return " ".join(rest)
     if rest and not owed and _this_turn(session, "look_up_rate", "look_at_account") and not _this_turn(session, "prepare_transfer"):
         return " ".join(rest)  # They asked about something else. A yes after it gets the read-back first.
     return " ".join([*(part for part in rest if not _says_it_too(part, prepared)), prepared.readback])
+
+
+_READS_IT_NOW = re.compile(  # "Here it is once more." Then it has to come.
+    r"^\W*(?:(?:so|and|okay|ok|right|then|well|now|but|sure)\W+)*(?:here (?:it|we|that) (?:is|comes|goes|go)\b[^.?!]*\b(?:again|once more|one more time|from the top|in full)\b|here(?:'s| is| comes) (?:the|your) read-?(?:back|out)\b|"
+    r"(?:let me|i'll|i will|i'm going to|allow me to) (?:just |quickly )?(?:read|say|repeat) (?:it|that|you (?:it|that)|the (?:transfer|whole thing|lot))\b[^.?!]*\b(?:again|once more|one more time|out|back|from the top|in full)\b|(?:once more|one more time)(?:,? (?:then|from the top|for you))*\W*$)", re.IGNORECASE
+)
+_ONLY_ONCE = re.compile(r"\?$|\b(?:once (?!more\b)|when|whenever|after|if|before|until|as soon as|later|tomorrow)\b", re.IGNORECASE)
 
 
 def _owes_it(session: CallSession, prepared: Any) -> bool:

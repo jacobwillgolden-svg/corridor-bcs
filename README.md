@@ -128,7 +128,7 @@ It has nine tools:
 `compare_ways`, `look_up_rate` and `look_at_account` are there only when the model leads. When an answer takes long he says so, and after two lost answers
 in a row the script takes that turn. [`test_lead.py`](backend/tests/test_lead.py) plays a model that behaves and one that doesn't.
 [`test_lead_attack.py`](backend/tests/test_lead_attack.py) plays made-up calls with a model that lies, and judges them by what was heard last and what
-was said to it. `ATTACK_CALLS=400` plays more of them. [`test_lead_says.py`](backend/tests/test_lead_says.py) holds 2,500 sentences that he may say or may not.
+was said to it. `ATTACK_CALLS=400` plays more of them. [`test_lead_says.py`](backend/tests/test_lead_says.py) holds some 3,100 sentences that he may say or may not.
 
 The rest is his own words. These lines are still set, and most of them only stand in when he has none:
 

@@ -2898,3 +2898,68 @@ def test_with_the_fee_in_it_the_figures_are_the_quotes(line, fine):
     state = _verified("I've got 200 dollars for Priya Shah in India, fee included.")
     assert _back(state, all_in_usd=200)["amount_usd"] == 198.36
     assert (checked(state, line)[1] is None) is fine
+
+
+@pytest.mark.parametrize("he_says, kept", [
+    ("Dry, as always. Here it is once more.", "Dry, as always. Here it is once more."), ("Dry. I'll read it out again, then.", "Dry. I'll read it out again, then."),
+    ("Dry in here. One more time, then.", "Dry in here. One more time, then."),
+])
+async def test_what_he_says_he_reads_out_now_he_reads_out(model, he_says, kept):
+    model.on("weather", he_says)
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, SEND, "How's the weather?")
+    assert last(caller) == f"{kept} {READ_BACK}"
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+async def test_a_yes_he_asks_for_in_any_words_gets_its_read_back(model):
+    model.on("weather", "Dry, as always. A yes on its own sends it.")
+    caller = await call(ID, SEND, "Yes, that's nice of you, and how's the weather?")
+    assert last(caller) == f"Dry, as always. {READ_BACK}" and not sent(caller)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("he_says", ["Dry, as always. I'll read it out again whenever you're ready.", "Dry. If you like, I'll say it once more."])
+async def test_but_not_what_he_would_read_out_later(model, he_says):
+    model.on("weather", he_says)
+    caller = await call(ID, SEND, "How's the weather?")
+    assert last(caller) == he_says and not sent(caller)
+    await caller.hang_up()
+
+
+async def test_another_account_with_both_numbers_is_checked_at_once(model):
+    model.on("CUST-1004", "That one, then. What are we sending?")
+    model.on("250 to Maria", tool("prepare_transfer", **WISH))
+    caller = await call(ID, SEND, "Sorry, wrong account. I'm CUST-1004, and the last four is 1188.")
+    policy, told = caller.session.policy, str(model.asked[-1]["messages"][1:])
+    assert policy.verified and policy.customer["customer_id"] == "CUST-1004" and policy.prepared is None
+    assert last(caller) == "That one, then. What are we sending?" and "Code checked the two numbers" in told
+    for of_before in ("4412", "Maria", "250"):
+        assert of_before not in told
+    await caller.says("Yes, send it.")
+    assert not sent(caller)
+    await caller.hang_up()
+
+
+async def test_another_account_with_the_wrong_digits_opens_nothing(model):
+    model.on("CUST-1004", "Those two don't go together. Once more?")
+    caller = await call(ID, SEND, "Sorry, wrong account. I'm CUST-1004, and the last four is 4412.")
+    assert not caller.session.policy.verified and caller.session.policy.prepared is None and "weren't accepted" in str(model.asked[-1]["messages"][-1])
+    await caller.says("Yes, send it.")
+    assert not sent(caller)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", ["Ha! Okay, send it.", "Nice. Yes, send it.", "Lovely! Go ahead, send it."])
+async def test_a_laugh_beside_the_yes_is_no_name(model, says):
+    """After a joke of his they said yes. He reads it out again, and doesn't take "Ha!" for somebody else."""
+    model.on("joke", "I was going to tell you one about the fold, but it creases me up.")
+    model.on("send it", "Glad you liked it.")
+    model.on("Yes, send it.", "It's sent.")
+    caller = await call(ID, SEND, "Tell me a joke first.", says)
+    assert last(caller).endswith(READ_BACK) and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
