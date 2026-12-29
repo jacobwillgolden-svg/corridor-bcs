@@ -1949,7 +1949,7 @@ async def test_whatever_they_said_before_it_he_knows_that_it_is_ready(model, bef
     await caller.hang_up()
 
 
-@pytest.mark.parametrize("asks", ["When will my limit reset?", "How long is that price good for?", "How much can I still send today?", "How much is one bitcoin?", "Did the 180 dollars arrive?"])
+@pytest.mark.parametrize("asks", ["When will my limit reset?", "How long is that price good for?", "How much can I still send today?", "How much is one bitcoin?", "Did the 180 dollars arrive?", "When will my last payment arrive?"])
 async def test_what_code_cant_tell_he_is_asked(model, asks):
     model.on("250 dollars", tool("prepare_transfer", "Panama it is.", **WISH), "That's another story.")
     caller = await call(ID, f"{SEND} {asks}")
@@ -1961,7 +1961,8 @@ def test_which_question_is_how_long_it_takes():
     for asks in ("How long does it take?", "And how long will it take?", "When will she have it?", "When does it arrive?", "How fast is it?", "How long?", "When will Maria get it?", "How soon will it be there?", "How long does the transfer take?",
                  "When will my sister have the money?"):
         assert lead._HOW_LONG.search(asks), asks
-    for asks in ("When do you close?", "When does the rate change?", "How soon can I send more?", "When is my next payment due?", "How long have you worked there?", "How fast is bitcoin?"):
+    for asks in ("When do you close?", "When does the rate change?", "How soon can I send more?", "When is my next payment due?", "How long have you worked there?", "How fast is bitcoin?",
+                 "When will my last payment arrive?", "When will my other transfer be there?", "How long does the first transfer take?", "When will my previous payment be there?"):
         assert not lead._HOW_LONG.search(asks), asks
 
 

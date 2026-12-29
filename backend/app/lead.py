@@ -635,7 +635,7 @@ async def _answer(session: CallSession, turn: Turn) -> str:
 
 
 _SO = r"^\W*(?:(?:and|so|but|oh|ok|okay|well|then|also|thanks|thank you|great|good|please|yes|just)\W+)*"
-_THE_MONEY = r"(?:it|that|this|she|he|they|(?:the|my|her|his|their|your|that|this) (?:\w+ )?(?:money|transfer|payment|dollars|cash|sister|brother|mom|mum|mother|dad|father|wife|husband|son|daughter|friend|cousin|aunt|uncle)|(?-i:[A-Z][a-z]+)(?: (?-i:[A-Z][a-z]+))?)"
+_THE_MONEY = r"(?:it|that|this|she|he|they|(?:the|my|her|his|their|your|that|this) (?:(?!last|latest|other|first|second|next|recent|previous|earlier|older|old)\w+ )?(?:money|transfer|payment|dollars|cash|sister|brother|mom|mum|mother|dad|father|wife|husband|son|daughter|friend|cousin|aunt|uncle)|(?-i:[A-Z][a-z]+)(?: (?-i:[A-Z][a-z]+))?)"
 _IS_THERE = r"(?:take|have it|get it|receive it|be there|get there|arrive|land|be|there|(?:have|get|receive) (?:the|her|his|their) (?:money|dollars|cash|payment))"
 _HOW_LONG = re.compile(  # Of the transfer. When their limit is reset, or how long a price holds, code can't say.
     rf"{_SO}(?:how (?:long|soon|fast|quick(?:ly)?)(?:'s|'ll| (?:does|do|will|would|is|can|could|should|might))?(?: {_THE_MONEY})?(?: (?:usually|normally|all))?(?: {_IS_THERE})?|"
