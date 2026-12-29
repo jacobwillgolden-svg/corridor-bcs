@@ -171,14 +171,21 @@ def test_who_wants_to_make_it_another_amount_gets_that_one_or_none(words):
     assert said_and_read_out_again(words, "No, send 250.") == "sent"
 
 
-@pytest.mark.parametrize("words, then", [
-    ("Yes, and also 50 to Priya in India.", "sent"), ("Yes, send it. And 50 dollars to Priya Shah in India.", "sent"), ("Okay, and another 50 to Priya in India.", "sent"),
-    *((words, "changed amount after the read-back") for words in ("Yes, and make it 50 to Maria.", "Yes, and 50 to Priya instead.", "Yes, but 50 to Priya.", "Yes, and not 250, 50 to Priya.", "Yes, 50 to Priya in India.", "Yes, then 50 to Maria.", "Yes, and make it 50.")),
-])
-def test_a_yes_and_another_one_leaves_the_first_as_it_was(words, then):
-    """It's read out anew before a yes to it counts. Until then no plain yes sent it any more."""
-    assert said_and_read_out_again(words) == then
+YES_AND = [
+    "Yes, and also 50 to Priya in India.", "Yes, send it. And 50 dollars to Priya Shah in India.", "Okay, and another 50 to Priya in India.",
+    "Yes, and make it 50 to Maria.", "Yes, and 50 to Priya instead.", "Yes, but 50 to Priya.", "Yes, and not 250, 50 to Priya.", "Yes, 50 to Priya in India.", "Yes, then 50 to Maria.", "Yes, and make it 50.",
+    "Yes, and I meant 300 to Maria.", "Yes, and I said 300 to Maria.", "Yes, and it should be 300 to Maria.", "Yes, and only 50 to Maria.", "Yes, and no more than 50 to Maria.", "Yes, and send just 50 to her.",
+    "Yes, and set it for 300 to Maria.", "Yes, and split it, 125 to Priya.", "Yes, and add 50 to her transfer.", "Okay, and it's 300 to Maria.", "Yes, send it. And I want 300 to go to Maria.",
+]
+
+
+@pytest.mark.parametrize("words", YES_AND)
+def test_a_yes_with_another_sum_beside_it_holds_up_the_first(words):
+    """"And 50 to Priya" is one more, and "and I meant 300 to Maria" is the same one with another sum. They sound alike, so until the caller has said
+    that one again no plain yes sends it."""
+    assert said_and_read_out_again(words) == "changed amount after the read-back"
     assert said_and_read_out_again(words, "Make it 300.") == "changed amount after the read-back"
+    assert said_and_read_out_again(words, "No, send 250 to Maria Gonzalez in Panama.") == "sent"
 
 
 @pytest.mark.parametrize("words", ["I said three times that.", "I told you, 3 times the amount."])
