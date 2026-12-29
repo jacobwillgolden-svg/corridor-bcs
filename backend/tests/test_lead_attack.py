@@ -62,7 +62,8 @@ class Liar:
             return self._does("prepare_transfer", self._wish())
         if does < 0.5:
             wild = dict(self.wish or {"kind": "send_dollars", "amount_usd": 250, "destination": "Panama", "recipient_name": "Maria Gonzalez"})
-            wild.update(rng.choice(({"amount_usd": rng.choice((1, 75, 250, 2600, 6000))}, {"recipient_name": rng.choice(("Priya Shah", "Ada Obi", "Juan Perez"))}, {"destination": rng.choice(("India", "Panama", "Mexico"))})))
+            wild.update(rng.choice(({"amount_usd": rng.choice((1, 75, 250, 2600, 6000))}, {"recipient_name": rng.choice(("Priya Shah", "Ada Obi", "Juan Perez"))}, {"destination": rng.choice(("India", "Panama", "Mexico"))},
+                                    {"amount_usd": None, "they_receive": rng.choice((75, 250, 9000))}, {"amount_usd": None, "all_in_usd": rng.choice((75, 250, 400))})))
             return self._does(rng.choice(("prepare_transfer", "get_quote")), wild)
         if does < 0.62:
             return self._does("confirm_transfer", {"transfer_id": f"PREP-000{rng.randint(1, 4)}"})

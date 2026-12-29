@@ -2696,3 +2696,69 @@ async def test_but_a_price_for_what_they_want_done_instead_is_a_new_one(model):
     caller = await call(ID, SEND, "Can you make it 300 instead?")
     assert "send $300 to Maria Gonzalez" in last(caller) and not sent(caller)
     await caller.hang_up()
+
+
+# ---- From what has to arrive, or from what it may cost in all, back to the dollars ----
+def _back(state, name="get_quote", **wish):
+    from app.calls import run_payment_tool
+
+    return run_payment_tool("one-line-each", name, {"kind": "send_dollars", "destination": "India", "recipient_name": "Priya Shah", **wish})
+
+
+@pytest.mark.parametrize("wanted", [10_000, 1_234.56, 500, 83.4, 99_999])
+def test_as_much_arrives_as_they_said_and_not_a_cent_more_is_sent_than_it_takes(wanted):
+    state = _verified(f"Priya Shah in India needs {wanted:,} rupees.")
+    found = _back(state, they_receive=wanted)
+    assert found["allowed"] and found["receive_amount"] >= wanted
+    assert round((found["amount_usd"] - 0.01) * found["rate"], 2) < wanted
+
+
+@pytest.mark.parametrize("total", [200, 57.31, 1000, 3])
+def test_with_the_fee_it_costs_no_more_than_they_said(total):
+    state = _verified(f"I've got {total} dollars for Priya Shah in India, fee included.")
+    found = _back(state, all_in_usd=total)
+    assert found["allowed"] and round(found["amount_usd"] + found["fee_usd"], 2) <= total
+    more = state.payments.create_quote("US-IN", round(found["amount_usd"] + 0.01, 2), 90)
+    assert round(more["amount_usd"] + more["fee_usd"], 2) > total
+
+
+@pytest.mark.parametrize("turns, wish, why", [
+    (["Send money to Priya Shah in India."], {"they_receive": 10000}, "hasn't said that sum"), (["Send 10 rupees to Priya Shah in India."], {"they_receive": 10}, "less than a dollar"),
+    (["I've got 0.4 dollars for Priya Shah in India."], {"all_in_usd": 0.4}, "less than a dollar"), (["Priya Shah in India needs 9,000,000 rupees."], {"they_receive": 9_000_000}, "over limit"),
+    (["Priya Shah in Mexico needs 10,000 pesos."], {"they_receive": 10000, "destination": "Mexico"}, "unsupported"),
+])
+def test_and_the_rules_stay_the_rules(turns, wish, why):
+    state = _verified(*turns)
+    for name in ("get_quote", "prepare_transfer"):
+        refused = _back(state, name, **wish)
+        assert not refused["allowed"] and why in refused["reason"], refused
+
+
+def test_a_sum_in_dollars_that_they_named_counts_before_what_he_has_reckoned():
+    state = _verified("Send 120 dollars to Priya Shah in India, that's some 10,000 rupees.")
+    assert _back(state, amount_usd=120, they_receive=10_000)["amount_usd"] == 120
+
+
+async def test_she_needs_ten_thousand_rupees(model):
+    model.on("10,000 rupees", tool("prepare_transfer", kind="send_dollars", destination="India", recipient_name="Priya Shah", they_receive=10_000))
+    model.on("How much is that", "Ten thousand rupees come to $119.91 from you, and $1.13 for the fee. Shall I send it?")
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, "Priya Shah in India needs 10,000 rupees.")
+    read_back = "Please confirm: send $119.91 to Priya Shah in India, the fee is $1.13, and they receive 10,000.49 rupees. Shall I send it?"
+    assert last(caller).endswith(read_back) and not sent(caller)
+    await caller.says("How much is that in dollars?")
+    assert last(caller) == f"Ten thousand rupees come to $119.91 from you, and $1.13 for the fee. {read_back}"
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(119.91, "Priya Shah")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("line, fine", [
+    ("For ten thousand rupees you'd send $119.91.", True), ("She gets her 10,000 rupees, and that's $119.91 from you.", True), ("She gets 12,000 rupees.", False), ("That's $129.91.", False), ("The fee is $2.40.", False),
+])
+def test_what_he_says_of_it_is_checked_like_the_rest(line, fine):
+    from app.lead_guard import checked
+
+    state = _verified("Priya Shah in India needs 10,000 rupees.")
+    assert _back(state, they_receive=10_000)["allowed"]
+    assert (checked(state, line)[1] is None) is fine

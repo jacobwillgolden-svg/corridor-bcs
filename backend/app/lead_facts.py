@@ -261,6 +261,9 @@ def worked_out(state: CallState, text: str) -> str:
     text = _in_their_money(state, text)
     if state.rates.get("PAB") == 1.0 or "balboa" in text.lower() or prepared and prepared.receive_currency == "PAB":
         text = _NO_LOSS.sub("it's the same", text)
+    if state.arrives and (quote := state.policy.current_quote or {}) and _near(float(quote.get("amount_usd") or 0), state.arrives[2]):
+        wanted, unit = state.arrives[0], _unit(state.arrives[1])
+        text = re.sub(rf"\b(\d[\d,]*(?:\.\d+)?|(?:[\w-]+ ){{0,3}}(?:thousand|hundred|million))(?: \w+)? {re.escape(unit)}s?\b", lambda said: "all of it" if (found := extract_numbers(said[1])) and _near(found[-1], wanted) else said[0], text, flags=_I)
     text = _ON_TOP_OF.sub(lambda said: "on top of that" if any(_near(float(said[1].replace(",", "")), one) for one in (*claims.caller_said, *claims.quoted)) else said[0], text)
     if state.fees and not (prepared and prepared.kind == coins.SELL):
         text = _FEE_ON_TOP.sub("", text) if len(_FEE_ON_TOP.sub("", text).split()) > 2 else text

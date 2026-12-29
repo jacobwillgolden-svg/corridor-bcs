@@ -146,6 +146,7 @@ def forget(state: CallState) -> None:
     state.ways.clear()
     state.rates.clear()
     state.over, state.many_paid, state.left_seen = 0.0, 0, None
+    state.arrives = None
     state.it, state.about, state.warning = None, None, ((), "")
 
 

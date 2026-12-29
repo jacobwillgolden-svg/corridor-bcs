@@ -21,7 +21,7 @@ from app.guard import sentences
 from app.lead_prompt import PROMPT
 from app.numbers import extract_numbers
 from app.policy import AGREES, without_how_often
-from app.seed import COINS
+from app.seed import COINS, UNSUPPORTED
 
 if TYPE_CHECKING:
     from app.calls import CallState
@@ -124,6 +124,18 @@ HAND_OVER = {
 }
 
 
+WORKED_BACK = {
+    "they_receive": {
+        "type": "number",
+        "description": "Only for send_dollars, and instead of amount_usd: what has to arrive, in the money of that country, when the caller says that. \"She needs 10,000 rupees.\" Code works out the dollars.",
+    },
+    "all_in_usd": {
+        "type": "number",
+        "description": "Only for send_dollars, and instead of amount_usd: what it may cost the caller in all, when they want the fee to come out of it. \"I've got 200, fee included.\"",
+    },
+}
+
+
 def tools() -> tuple[str, ...]:
     from app.calls import OUR_TOOLS
 
@@ -136,7 +148,7 @@ def schema(name: str, usual: dict[str, Any], quote: dict[str, Any]) -> dict[str,
         return HAND_OVER
     if not ON or name not in ("get_quote", "prepare_transfer"):
         return usual
-    wish = {"type": "object", "properties": {"recipient_name": {"type": "string"}, **quote["parameters"]["properties"]}, "required": ["kind"]}
+    wish = {"type": "object", "properties": {"recipient_name": {"type": "string"}, **quote["parameters"]["properties"], **WORKED_BACK}, "required": ["kind"]}
     if name == "get_quote":
         kinds = "".join(usual["description"].partition("kind send_dollars")[1:])
         return {
@@ -158,6 +170,50 @@ def schema(name: str, usual: dict[str, Any], quote: dict[str, Any]) -> dict[str,
 
 
 # ---- What the tools do differently while he leads ----
+
+
+def worked_back(state: CallState, args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """"She needs exactly 10,000 rupees." "I've got 200 dollars, the fee included." Code works out the dollars, so nobody has to reckon on the phone.
+    What it finds is a wish like any other: it's read out, and nothing goes out without a yes. Gives the wish, and why it can't be done."""
+    plain = {key: value for key, value in args.items() if key not in WORKED_BACK}
+    given = {key: extract_numbers(str(args[key]))[:1] for key in WORKED_BACK if args.get(key)}
+    if not any(given.values()) or args.get("kind") in coins.ACTIONS or args.get("quote_id"):
+        return plain, None
+    said = state.guard.claims.caller_said
+    if (own := extract_numbers(str(args.get("amount_usd") or ""))) and any(abs(own[0] - one) < 0.01 for one in said):
+        return plain, None  # He passes on dollars that they named, and has done the rest in his head.
+    corridor = state.policy._corridor(str(args.get("destination") or ""))
+    if not corridor:
+        return plain, _no(state, UNSUPPORTED if args.get("destination") else "ask which country it goes to")
+    arrives, wanted = bool(given.get("they_receive")), (given.get("they_receive") or given["all_in_usd"])[0]
+    if state.caller_turns and not any(abs(wanted - one) < 0.01 for one in said):
+        return plain, _no(state, "the caller hasn't said that sum; ask what has to arrive, or what it may cost in all")
+    price = state.policy.payments.create_quote(corridor["id"], 100.0, state.policy.quote_ttl_seconds)  # For the rate of this moment. Nothing can be sent on it.
+    cents = _for_what_arrives(wanted, float(price["rate"])) if arrives else _out_of(wanted, corridor)
+    if cents < 100:
+        return plain, _no(state, "that's less than a dollar, and too little to send")
+    state.arrives = (wanted, str(corridor["receive_currency"]), cents / 100) if arrives else None
+    return {**plain, "amount_usd": cents / 100}, None
+
+
+def _for_what_arrives(wanted: float, rate: float) -> int:
+    """The fewest cents for which at least that much arrives."""
+    cents = max(0, int(wanted / rate * 100) - 1)
+    while round(cents / 100 * rate, 2) < wanted:
+        cents += 1
+    return cents
+
+
+def _out_of(total: float, corridor: dict[str, Any]) -> int:
+    """The most that can go out if the fee has to come out of the same sum."""
+
+    def with_fee(cents: int) -> float:
+        return round(cents / 100 + round(cents / 100 * corridor["fee_bps"] / 10_000 + corridor["fee_flat_usd"], 2), 2)
+
+    cents = max(0, int((total - corridor["fee_flat_usd"]) / (1 + corridor["fee_bps"] / 10_000) * 100) + 2)
+    while cents and with_fee(cents) > total:
+        cents -= 1
+    return cents
 
 
 def _no(state: CallState, reason: str) -> dict[str, Any]:
