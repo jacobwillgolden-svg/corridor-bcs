@@ -193,6 +193,7 @@ export default function App() {
   const notSaid = useRef(false); // It was sent, and he hasn't finished saying so.
   const [tapped, setTapped] = useState<string[]>([]); // Lines he has been sent by a tap, and hasn't answered to the end yet.
   const taken = useRef<string[]>([]); // What he has heard of the caller since he last finished.
+  const [yesWaits, setYesWaits] = useState(false); // For him to finish. Until then whatever is tapped takes it back.
   const [maybeMoved, setMaybeMoved] = useState(false); // The call ended with a yes on its way.
   const micStopped = useRef(false);
   const [closedAt, setClosedAt] = useState(0); // When he stopped knowing. What was decided before stays in the record, and off the call screen.
@@ -314,6 +315,7 @@ export default function App() {
     setMicOn(false);
     setMicAsked(false);
     setTapped([]);
+    setYesWaits(false);
     taken.current = [];
     lastCaller.current = "";
     freshTurn.current = true;
@@ -358,7 +360,9 @@ export default function App() {
           heldBack: (on) => passes(HELD_BACK, on),
           lost: (noisy) => setNotice(lostNotice(noisy)),
           record: setHisVoice,
-          kept: (on) => {
+          kept: (on, typed) => {
+            setYesWaits(on);
+            if (on && !typed) return;
             unanswered.current = !on; // It hasn't gone out as long as it waits here.
             passes(KEPT, on);
           },
@@ -531,7 +535,7 @@ export default function App() {
     const cents = (_: string, make: string, whole: string, rest: string) => `${make}${whole.replace(/[.,]/g, "")}.${rest}`;
     const line = text.replace(/^(Make it )([\d.,]*\d)[.,](\d\d?)(?!\d)/, cents).trim();
     if (!line || !callRef.current) return;
-    if (tap && (tappedTwice() || tapped.includes(line))) return; // He has it already, and it would only cut him off.
+    if (tap && (tappedTwice() || (tapped.includes(line) && !yesWaits))) return; // He has it already, and it would only cut him off.
     unanswered.current ||= !SENDS_NOTHING.test(line);
     say(line, tap);
     setDraft("");
@@ -661,7 +665,7 @@ export default function App() {
               {/* A new one each time, or it would stay scrolled to where the last one was. */}
               <div className="suggest" key={row}>
                 {toSay.map(({ label, text }) => {
-                  const waits = tapped.some((line) => line.startsWith(text)); // The ID can have a wish behind it.
+                  const waits = !yesWaits && tapped.some((line) => line.startsWith(text)); // The ID can have a wish behind it.
                   return (
                     // What waits for his answer keeps its place, or a second tap would land on the button beside it.
                     <button key={label} type="button" aria-disabled={waits} style={!waits ? undefined : text === MY_ID ? { visibility: "hidden" } : { opacity: 0.5 }} onClick={() => sendLine(text, true)}>

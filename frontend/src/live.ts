@@ -35,8 +35,8 @@ export type CallEvents = {
   heldBack: (on: boolean) => void;
   /** He couldn't make out what was said. `noisy`: because it's loud around the caller. */
   lost: (noisy: boolean) => void;
-  /** A yes typed while he speaks is kept until he has finished, or it wouldn't count. */
-  kept: (on: boolean) => void;
+  /** A yes is kept until he has finished, or it wouldn't count. `typed`: otherwise it was said, over his last words. */
+  kept: (on: boolean, typed?: boolean) => void;
   you: (text: string) => void;
   agent: (text: string) => void;
   stage: (stage: string) => void;
@@ -451,7 +451,10 @@ export function startCall(events: CallEvents, talk = true): Call {
         }
         if (said.k === undefined || said.k === asked) askedAt = 0;
         if (said.forget) forgetYes(); // Something came after it. He goes on, and asks for it when he has finished.
-        if (said.yes) [keptYes, typedYes] = [String(said.yes), false]; // Said over his last words, so it's passed on once he has finished.
+        if (said.yes) {
+          [keptYes, typedYes] = [String(said.yes), false]; // Said over his last words, so it's passed on once he has finished.
+          events.kept(true);
+        }
         carryOn();
         if (!voice.busy() && !awaitingPlayed) sayYes();
         break;
@@ -776,7 +779,7 @@ export function startCall(events: CallEvents, talk = true): Call {
       }
       if (A_YES.test(text) && sound.state === "running" && (speaking || voice.busy() || awaitingPlayed)) {
         [keptYes, typedYes] = [text, true];
-        events.kept(true);
+        events.kept(true, true);
         return;
       }
       cutHimOff();

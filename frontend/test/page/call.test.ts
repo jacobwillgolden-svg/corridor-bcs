@@ -257,6 +257,37 @@ inBrowser("a line that is tapped again and again is sent once until he has answe
   assert.deepEqual([await waits("What do I have?"), await waits(other)], ["false", "true"], "that was the answer to the first of two");
 });
 
+const WHY = ["Why this way?", "Why did you pick this way?", ""], CHANGE = ["Change something", "No, I want to change something.", "Make it 300 dollars."];
+for (const [label, text, instead, how] of [[...WHY, "tapped"], [...CHANGE, "tapped"], [...CHANGE, "said over his last words"]]) {
+  inBrowser(`"${label}" takes back a yes that was ${how} and waits, also if it was tapped before and he isn't done with it`, async (open) => {
+    const page = await open();
+    await startCall(page);
+    await says(page, [...part(0), ...part(1), ...part(2)]);
+    await settles(page, () => ((window as any).desk.sent.at(-1)?.type === "played" ? "" : "he hasn't finished"));
+    await pause(600);
+    /** He answers, and there's sound to come. */
+    const answers = async (you: string, agent: string, n: number) => {
+      await says(page, [{ type: "you", text: you }, { type: "state", state: "thinking" }, { type: "agent", text: agent }, { type: "state", state: "speaking" }]);
+      await page.evaluate(() => (window as any).desk.speaks(2.5));
+      await says(page, [{ type: "turn", n }]);
+    };
+    await tap(page, label);
+    await answers(text, "That one keeps its promise most often. Shall I send it?", 4);
+    if (instead) { // They cut him off, so he never finishes that answer.
+      await page.fill("#caller-text", instead);
+      await page.keyboard.press("Enter");
+      await says(page, [{ type: "flush" }, { type: "state", state: "listening" }]);
+      await answers(instead, "Please confirm: send $300 to Maria Gonzalez in Panama. Shall I send it?", 5);
+    }
+    if (how === "tapped") await tap(page, "Yes, send it");
+    else await says(page, [{ type: "carry_on", nobody: false, yes: "Yes, send it." }]);
+    await pause(100);
+    await tap(page, label);
+    await pause(3500); // Longer than he still had to say.
+    assert.deepEqual(await lines(page), [text, ...(instead ? [instead] : []), text]);
+  });
+}
+
 inBrowser("the button for the ID is gone once it is tapped, and is back only if he still doesn't know who is calling", async (open) => {
   const page = await open();
   await startCall(page);
