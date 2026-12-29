@@ -309,15 +309,15 @@ def only_exact(text: str, said: str) -> str:
 
 _LETTERS = {"USA", "USD", "ACH", "BTC", "ETH", "USDT", "USDC", "CUST", "PAY", "SOS", "ATM", "PIN", "IRS", "FBI", "UAE"}  # They stay as they are.
 
+_ONE = r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)"
 _IDIOM = re.compile(
     r"\bfor (?:heaven|god|goodness|gods|pete|christ|mercy|crying out loud|the love of \w+|f\w+k)(?:'?s)?(?: sake)?\b(?! \w+(?:'s)? (?:account|family))|"
-    r"\bto (?:be (?:honest|fair|clear|sure|precise|exact|frank)|tell you the truth|say the least|make (?:a long|it) \w+|begin with|start with)\b|"
+    rf"\bto (?:be (?:honest|fair|clear|sure|precise|exact|frank)|tell you the truth|say the least|make (?:a long|it(?! (?:\d|{_ONE}\b))) \w+|begin with|start with)\b|"  # "To make it short", but not "to make it 300".
     r"\bfor (?:real|sure|certain|now|once|free|good|example|instance|the record|what it's worth|a (?:change|while|bit|minute|moment|second|sec)|fun|nothing|that)\b(?! \d)|"
     r"\b(?:thank|bless|oh my|my|dear|good) (?:god|lord|goodness|heavens?)\b|\bgod bless(?: you)?\b|"
     r"(?<!by )(?<!by a )(?<!add )(?<!add a )(?<!plus )\b(?:100|(?:a |one )?hundred) ?(?:percent\b|%)(?! (?:of|more|less|extra|on top)\b)",  # "Yes, 100 percent."
     re.IGNORECASE,
 )
-_ONE = r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)"
 _NUM = rf"(?:\d[\d,]*(?:\.\d+)?|{_ONE}(?:[\s-]{_ONE})*)"
 NUMBER = _NUM
 _NO_MONEY = r"(?![\s-]*(?:dollars?|bucks|usd|\$|hundred|thousand|k\b|grand|bitcoins?|btc|ether|eth|usd[tc]))"

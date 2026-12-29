@@ -164,6 +164,13 @@ def test_another_amount_stays_one_whatever_they_say_after_it(words, then):
     assert said_and_read_out_again(*said, "No, send 250.") == "sent"
 
 
+@pytest.mark.parametrize("words", ["I want you to make it 300.", "I've asked four times to make it 120.", "I told you to make it three hundred.", "I need to make it $300."])
+def test_who_wants_to_make_it_another_amount_gets_that_one_or_none(words):
+    """"To make it 300" passed for a figure of speech, as in "to make it short"."""
+    assert said_and_read_out_again(words) == "changed amount after the read-back"
+    assert said_and_read_out_again(words, "No, send 250.") == "sent"
+
+
 @pytest.mark.parametrize("words", ["I said three times that.", "I told you, 3 times the amount."])
 def test_a_multiple_isnt_how_often(words):
     from app.policy import without_how_often

@@ -361,6 +361,13 @@ def test_a_time_is_no_amount(line):
     assert "send $200 to Priya Shah" in said[-1] and not sent
 
 
+@pytest.mark.parametrize("line, amount", [("I want to make it 300", "300"), ("I'd like to make it 1,200 dollars", "1,200"), ("I need to make it three hundred", "300"), ("To make it short, 300 dollars", "300")])
+def test_to_make_it_so_much_is_an_amount(line, amount):
+    """"To make it 1,200 dollars" was read back as $200: "to make it 1" passed for a figure of speech, and the rest was the amount."""
+    said, sent = _call("Send 60 dollars to Priya Shah in India", line)
+    assert f"send ${amount} to Priya Shah" in said[-1] and not sent, said
+
+
 def test_the_same_number_is_an_amount_where_it_can_be_one():
     assert extract_numbers(clean("leave it at 10")) == [10.0]
     assert "send $10 to" in _call("send 200 dollars to Priya Shah in India", "leave it at 10 dollars")[0][-1]
