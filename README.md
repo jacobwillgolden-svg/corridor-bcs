@@ -8,8 +8,8 @@ someone you know. The clerk picks the most reliable way to send it and catches s
 [![The clerk, a man folded out of paper, on a field of shredded paper under a chain of paper blocks](frontend/public/og.jpg)](https://corridor-bcs.up.railway.app/)
 
 **The AI talks. Code decides.** The model can only ask for a tool: check the caller, quote, prepare, send or swap, look up a
-payment, or hand over to a person. When [it leads the call](#when-the-model-leads-the-call), it can also compare the ways to send
-and look up a rate. Our code answers each request and can refuse it. Nothing moves
+payment, or hand over to a person. When [it leads the call](#when-the-model-leads-the-call), it can also compare the ways to send,
+look up a rate and see what is left for today. Our code answers each request and can refuse it. Nothing moves
 without a read-back and a clear yes from the caller, and a guard reads every sentence before it is said. If a sentence
 gives a fee, price, time, balance or status that no tool gave, the guard stops it. The guard is a safety net, not a proof:
 it checks wording it knows, so it will miss some phrasings. The tools' own rules are what stop money moving.
@@ -98,14 +98,14 @@ instructions ([`lead_prompt.py`](backend/app/lead_prompt.py)) give it a characte
 
 - **Who is calling.** Code checks the two numbers as soon as both are said. Until they match, nothing the model is given holds anything
   about an account.
-- **The limits.** The model isn't shown any figure. A tool says when an amount is over.
+- **The limits.** A tool says when an amount is over. The one figure the model can look up is what a verified caller can still send today.
 - **The read-back.** Code writes it, word for word. The model may only lead in with a few words that hold no figure.
 - **A clear yes.** Code recognises it and sends the transfer. If the model asks to send without one, it's refused.
 - **The guard on every sentence** ([`lead_guard.py`](backend/app/lead_guard.py)). The model may put things its own way, but a figure has to
   come from a tool or from the caller. A sentence that fails is left out. If no more than half of the answer is left, the model is
   asked once more.
 
-It has eight tools:
+It has nine tools:
 
 | Tool | What it does |
 | --- | --- |
@@ -115,10 +115,11 @@ It has eight tools:
 | `look_up_rate` | Says what a coin or a currency is worth now. It needs no ID and moves nothing. |
 | `prepare_transfer` | Takes the whole wish, quotes it and gives back the read-back. |
 | `confirm_transfer` | Sends what was read back, after a clear yes. |
-| `get_payment_status` | Looks up a past payment. |
+| `get_payment_status` | Looks up a past payment by its number. |
+| `look_at_account` | Says what a verified caller can still send today, or where their last three payments are. |
 | `hand_off_to_human` | Hands over to a person. In this demo nobody picks up. |
 
-`compare_ways` and `look_up_rate` are there only when the model leads. When an answer takes long he says so, and after two lost answers
+`compare_ways`, `look_up_rate` and `look_at_account` are there only when the model leads. When an answer takes long he says so, and after two lost answers
 in a row the script takes that turn. [`test_lead.py`](backend/tests/test_lead.py) plays a model that behaves and one that doesn't.
 
 ## Run it locally

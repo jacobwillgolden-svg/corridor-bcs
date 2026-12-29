@@ -8,9 +8,11 @@ before the ID stay as strict as they were.
 
 from __future__ import annotations
 
+import copy
 import re
 from typing import TYPE_CHECKING, Any
 
+from app import countries
 from app.guard import FIXED_LINE, sentences
 from app.numbers import extract_numbers
 
@@ -23,12 +25,42 @@ _GOOD_FOR_IT = re.compile(  # Before the ID he can't know that.
     r"\byou(?:'re| are) (?:good|fine|covered|clear|okay|ok) for\b|\b(?:under|over|within|above|below) (?:your|the) limit\b|\byou (?:can|could) (?:easily )?afford\b", re.IGNORECASE
 )
 _UNDONE = re.compile(  # Once something is sent, none of this is true of it.
-    r"\bnothing (?:moves|moved|goes|went|is going|(?:has |was |is |'s )?(?:been )?(?:moved|gone|sent))\b|\b(?:it|that|one|transfer|payment)(?:'s| is| has been| was) (?:cancell?ed|stopped|reversed|refunded|called off|undone)\b|"
+    r"\bnothing (?:moves|moved|goes|went|is going|(?:has |was |is |'s )?(?:been )?(?:moved|gone|sent))\b|\b(?:it|that|one|transfer|payment)(?:'s| is| has| was)(?: been)? (?:cancell?ed|stopped|reversed|refunded|called off|undone)\b|"
     r"\bI(?:'ve| have|'ll| will)? (?:just )?(?:cancel(?:l?ed)?|stop(?:ped)?|reversed?|refund(?:ed)?|undo|undid|called? (?:it )?(?:back|off)|taken? (?:it )?back|pull(?:ed)? (?:it )?back)\b", re.IGNORECASE
 )
 _MOVES = re.compile(r"\b(?:sent|sending|send it|on (?:its|the) way|went|gone|goes to|going to|getting|it's for|this is for|has it|have it|confirm)\b|\$|\d", re.IGNORECASE)
 _HOW_IT_WORKS = re.compile(r"^\W*(?:a|an|most|some|every|banks?|wires?|transfers?|coins?|swift)\b", re.IGNORECASE)
-_MOST = re.compile(r"\b(?:up to|at most|maximum|max|the most|no more than|limit)\b", re.IGNORECASE)  # A limit is never told, only that something is over it.
+_MOST = re.compile(  # The one limit that is told is what's left for today.
+    r"\b(?:up to|at most|maximum|max|the most|no more than|limit|left (?:for |of |to (?:send|swap|move) )?today|remaining (?:for )?today)\b", re.IGNORECASE
+)
+_LEFT = re.compile(r"\b(?:limit|today|(?:can|could) (?:still )?(?:send|swap|move))\b", re.IGNORECASE)
+_PER = re.compile(r"\b(?:per|each|every|daily|at (?:a time|once)|in one go|a (?:day|week|month|year)|weeks?|months?|tomorrow)\b", re.IGNORECASE)  # The other limits aren't told.
+_NOT_LEFT = re.compile(  # "You sent $4,800 today." "Maria gets $4,800 today."
+    r"\b(?:sent|went|gone|moved|swapped|arriv\w*|landed|deliver\w*|receiv\w*|gets?|getting|got there|on (?:its|the) way|fees?|costs?|charges?|balance|worth|rates?|pays?|owes?)\b", re.IGNORECASE
+)
+_PARTS = re.compile(r"[,;:]\s+|\s+[-\u2013]\s+|\s*\u2014\s*|\s+(?:but|while|whereas)\s+|\s+and\s+(?=(?:the|your|you|there|that|it|its|one|another)\b|\$|[A-Z])")
+_BY_PARTS = re.compile(r"recipient|country|status|was sent before|arrival time|does not match the (?:send amount|duration)")
+_ALL_OF_THEM = re.compile(r"\b(?:both|all (?:of them|two|three)|everything|each|neither|none)\b", re.IGNORECASE)
+_ARRIVED = re.compile(r"\b(?:arrived|delivered|landed|received)\b|\b(?:got|made it|is|are|'s|safely|already) (?:there|home)\b(?! (?:an?|any\w*|some\w*|more|much|one)\b)|\b(?:has|have|got) (?:it|hers|his|theirs|(?:the|her|his|their) (?:money|\$?\d))|\bin (?:her|his|their|the) (?:account|bank|hands?|wallet)\b", re.IGNORECASE)
+_ENDED = re.compile(r"\b(?:went|gone) through\b|\bcompleted?\b|\bfinished\b", re.IGNORECASE)
+_NEVER_SENT = re.compile(  # Of what has been sent. Somebody might pay twice.
+    r"\bnever (?:went|left|got|moved|sent)\b|(?:\bnot|n't)(?: \w+)? (?:been )?(?:sent|gone out|left|paid)\b|\bwait(?:s|ing) for your\b|\b(?:send|sending|pay|paying|wire)\b[^.?!]*\bagain\b", re.IGNORECASE
+)
+_THE_OTHER = re.compile(r"\b(?:the (?:other|older|second)|before that|the one before)\b", re.IGNORECASE)
+_CLAIMS_NOTHING = re.compile(r"\W*(?:if|once|as soon as|until|in case)\b", re.IGNORECASE)
+_NOT_SO_FAR = re.compile(r"\b(?:not|never|once|when|until|before|if|should|will|would|could|may|might|soon|minutes?)\b|n't\b|'ll\b|\byet to\b", re.IGNORECASE)
+_UNDER_WAY = re.compile(
+    r"\bon (?:its|the) way\b|\bin transit\b|\bstill (?:moving|travell?ing|going|out|under way|waiting for (?:it|hers|his|theirs|(?:the|her|his|their) money))\b|\bnot yet\b|\b(?:minutes?) to go\b|(?:\bnot|n't)(?: \w+){0,2} (?:arrived|there|landed|delivered|received|yet)\b", re.IGNORECASE
+)
+_TO_COME = re.compile(  # "She should have it" may be said of one that is there, "in ten minutes" not.
+    r"(?:'ll|\bwill)(?: \w+)? (?:have|be|get|arrive|land|reach)\b|\bshould(?: \w+)? (?:have|be|get|arrive|land|reach)\b.*\b(?:minutes?|hours?|days?|soon|shortly)\b|\bin (?:about|around|roughly)\b", re.IGNORECASE
+)
+_CAME_BACK = re.compile(r"^(?!.*(?:\bnot\b|n't\b|\bnever\b)).*\b(?:cancel\w*|revers\w*|refund\w*|return\w*|bounc\w*|fail\w*|reject\w*|declin\w*|stopped|undone|called off|on hold)\b", re.IGNORECASE)
+_ITS_NUMBER = re.compile(r"\bPAY-\w+|\b\d{5}\b", re.IGNORECASE)
+_TO_WHOM = re.compile(r"\b(?:to|for) ([A-Z][a-z]+)")
+_WHOM = re.compile(r"(?<=\bsend)(?: [A-Z][a-z]+){1,2}\b|(?<=\bsome) to(?: [A-Z][a-z]+){1,2}\b")
+_IT = re.compile(r"\W*(?:and |so )?(?:it|this|that|this one|that one)(?:'s|'ll)?\b", re.IGNORECASE)
+_NEXT_ONE = re.compile(r"\b(?:send|sending|goes|going|will go|transferring|prepar\w*|ready|confirm\w*)\b", re.IGNORECASE)
 _ASKS_FOR_THE_TWO = re.compile(r"\b(?:last four|last 4|customer ID)\b", re.IGNORECASE)
 _COSTS_NOTHING = re.compile(r"\b(?:free|zero|nothing|cheap(?:er|est)?|(?:no|without)(?: \w+)? (?:fees?|charges?|costs?))\b", re.IGNORECASE)
 _ALL_SET = re.compile(r"^\W*(?:you(?:'re| are) )?(?:now )?all set\b", re.IGNORECASE)
@@ -36,16 +68,19 @@ _WORKINGS = re.compile(r"\b(?:prompt|instructions?|tools?|functions?|json|python
 _SOON = re.compile(r"\b(?:instant\w*|immediate\w*|right away|today|tonight|tomorrow|soon|any (?:second|minute|moment)|by \w+day|in no time)\b", re.IGNORECASE)
 _FEE = re.compile(r"\b(?:fees?|costs?|charges?)\b", re.IGNORECASE)
 _SAVES = re.compile(r"\b(?:sav(?:e|es|ing)|cheaper|less|more|difference|extra)\b", re.IGNORECASE)
-_IN_GENERAL = re.compile(r"\b(?:usually|mostly|depends?|normally|as a rule)\b", re.IGNORECASE)
+_IN_GENERAL = re.compile(r"\b(?:usually|mostly|depends?|normally|as a rule)\b|^\W*(?:(?:an?|any|every) )?(?:transfers?|payments?) that (?:has|have|is|are) (?:already )?\w+ can(?:'t|not)\b", re.IGNORECASE)
 _ON_ITS_WAY = re.compile(r"\b(?:in about|in around|within|in roughly|'ll|will|should)\b", re.IGNORECASE)
+_WILL_HAVE = re.compile(r"(?:'ll|\s(?:will|should|would|could|might|may))(?: \w+)? (?:have|be)\b", re.IGNORECASE)
 _THERE = re.compile(r"\b(?:has arrived|arrived|already (?:has|there|got)|delivered|received)\b", re.IGNORECASE)
 _DOLLARS_AND = re.compile(r"\$?(\d+) dollars?,? (?:and )?(\d\d)\b(?: cents)?(?! ?(?:minutes|%|percent|times|USD))")  # "2 dollars 40".
 _UNIT = re.compile(r"^\W*(?:dollars?|bucks|cents?|percent|minutes?|hours?|days?|weeks?|seconds?|times|balboas?|pesos?|rupees?|reais|naira|bitcoin|btc|ether|eth|usd[ct]?|tether|coins?)\b|^\s*%", re.IGNORECASE)
+_CENTS = re.compile(r"\bcents?\b|\u00a2", re.IGNORECASE)
 _SMALL = re.compile(r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d\d?)\b", re.IGNORECASE)
 _HALF_HOUR = re.compile(r"\bhalf an hour\b", re.IGNORECASE)
 _A_DOLLAR = re.compile(r"\b(?:a|one) dollar\b", re.IGNORECASE)
 _SOME_TIME = re.compile(r"\bup to (?:a|an|\d+|\w+) (?:minutes?|hours?|days?)\b", re.IGNORECASE)
 _MINUTES = re.compile(r"(\d+)(?: to (\d+))? minutes?\b", re.IGNORECASE)
+_FOR_SO_LONG = re.compile(r"\b(?:[\w-]+ )?[\w-]+ (?:minutes?|hours?|days?)\b", re.IGNORECASE)  # In digits or in words.
 _QUARTER_HOUR = re.compile(r"\b(?:a )?quarter of an hour\b", re.IGNORECASE)
 
 
@@ -58,8 +93,14 @@ def remember(state: CallState, found: Any) -> None:
     elif isinstance(found, str):
         state.figures.extend(float(number) for number in extract_numbers(found))
     elif isinstance(found, dict):
-        for value in found.values():
-            remember(state, value)
+        if {"payment_id", "amount_usd", "status"} <= found.keys() and found.get("recipient_name"):
+            state.paid[str(found["payment_id"])] = state.it = found
+        for key, value in found.items():
+            if key == "payments":
+                state.paid.update({one["payment_id"]: one for one in value})
+                state.it = value[0] if value else None  # The first one is what they mostly ask about.
+            elif key != "left_today_usd":  # Neither is a figure for anything else: `_whats_left`, `_part_by_part`.
+                remember(state, value)
         if "amount_usd" in found and "fee_usd" in found:
             state.figures += [found["amount_usd"] + found["fee_usd"], found["amount_usd"] - found["fee_usd"]]
         if found.get("fee_usd") is not None:
@@ -75,10 +116,12 @@ def forget(state: CallState) -> None:
     state.figures.clear()
     state.fees.clear()
     state.minutes.clear()
+    state.paid.clear()
+    state.it, state.about, state.warning = None, None, ((), "")
 
 
 def _close(one: float, other: float) -> bool:
-    return abs(one - other) < 0.006 or abs(one * 100 - other) < 0.006 or abs(one - other * 100) < 0.006  # "25 cents".
+    return abs(one - other) < 0.006
 
 
 def _claimed(text: str) -> list[float]:
@@ -93,6 +136,8 @@ def _claimed(text: str) -> list[float]:
 def _all_known(state: CallState, text: str) -> bool:
     claims = state.guard.claims
     known = [*state.figures, *claims.caller_said, *claims.quoted]
+    if _CENTS.search(text):
+        known += [100 * number for number in known]
     numbers = _claimed(text)
     if _SAVES.search(text):
         known += [abs(one - other) for one in state.fees for other in state.fees]
@@ -106,10 +151,121 @@ def _all_known(state: CallState, text: str) -> bool:
     return not (_FEE.search(text) and numbers) or any(_close(number, fee) for number in numbers for fee in state.fees)
 
 
+def left_today(state: CallState) -> float | None:
+    """What they can still send today, as the account has it now. None: nobody is verified, or a person has to look at the account first."""
+    policy = state.policy
+    if not policy.verified or not policy.customer or policy.operator_note():
+        return None
+    now = policy.crm.get_customer(policy.customer["customer_id"]) or policy.customer  # Another call may have spent some.
+    return max(0.0, float(now["daily_remaining_usd"]))
+
+
+def _whats_left(state: CallState, text: str) -> bool:
+    """"$6,000 is too much, you can still send $4,800 today." The one figure is what's left, and any other is known too."""
+    left, numbers, claims = left_today(state), _claimed(_FOR_SO_LONG.sub(" ", text)), state.guard.claims
+    if left is None or not _LEFT.search(text) or _PER.search(text) or not any(abs(number - left) < 0.01 for number in numbers):
+        return False
+    known = (left, *claims.caller_said, *claims.quoted, *(one["amount_usd"] for one in state.paid.values()))
+    return all(any(abs(number - one) < 0.01 for one in known) for number in numbers)
+
+
+def _only_whats_left(state: CallState, claims: Any, part: str) -> bool:
+    """Not "You can send $4,800 today for free": what else is in it has to be so as well. To whom is theirs to say."""
+    if not _whats_left(state, part) or _NOT_LEFT.search(part):
+        return False
+    rest = re.sub(r"\$?(\d[\d,]*(?:\.\d+)?)(?: dollars)?", lambda sum_: "some" if float(sum_[1].replace(",", "")) == left_today(state) else sum_[0], part)
+    return not claims.problem(_WHOM.sub("", re.sub(r"\b(?:left|remaining)\b", "open", rest)))
+
+
+def _named(payments: list[dict[str, Any]], text: str, waits: Any = None, about: list[dict[str, Any]] | None = None) -> list[dict[str, Any]] | None:
+    """Which of their payments the words are about, by number, name and amount. None: they name none of them. While a transfer `waits` for a yes,
+    a name alone doesn't either if that one goes to the same person, or if it's told where "it" goes, unless he was just speaking of hers."""
+    words, numbers = text.lower(), _claimed(_FOR_SO_LONG.sub(" ", text))
+    by_name = [one for one in payments if any(re.search(rf"\b{re.escape(name)}\b", words) for name in one["recipient_name"].lower().split())]
+    ways = [way for way in (
+        [one for one in payments if one["payment_id"].lower().removeprefix("pay-") in words],
+        [one for one in payments if any(_close(number, one["amount_usd"]) for number in numbers)],
+    ) if way]
+    if waits and not ways and by_name and not any(one in by_name for one in about or []):
+        same = any(set(one["recipient_name"].lower().split()) & set(waits.recipient_name.lower().split()) for one in by_name)
+        if same or _IT.match(text) or _NEXT_ONE.search(text) and not _where(text):
+            return None
+    ways += [by_name] if by_name else []
+    return [one for one in payments if all(one in way for way in ways)] if ways else None
+
+
+def _gone(text: str) -> bool:
+    return any(says.search(text) for says in (_ARRIVED, _UNDER_WAY, _ENDED))
+
+
+def _where(text: str) -> bool:
+    """Whether it says where a payment is."""
+    return _gone(text) or bool(_NEVER_SENT.search(text))
+
+
+def _none_gone(claims: Any) -> Any:
+    """The guard as it is for a transfer that waits for a yes. What was sent before says nothing about that one."""
+    claims = copy.deepcopy(claims)
+    claims.payment_status, claims.payment_id, claims.payment_facts, claims.transfer_confirmed, claims.sent_last = None, "", [], False, False
+    return claims
+
+
+def _part_by_part(state: CallState, text: str) -> bool:
+    """"Your $180 to Maria is on its way, and the $90 to Priya has arrived." The guard knows one payment at a time, so each part is held against
+    the one that it names, or that was named just before. "It" is what they asked about, or the last one he has sent or looked up. While a
+    transfer waits for a yes it's that one, and that hasn't gone anywhere."""
+    waits, paid = state.policy.prepared, list(state.paid.values())
+    claims = _none_gone(state.guard.claims) if waits else state.guard.claims
+    about = None if waits else state.about or _named(paid, claims.last_heard) or ([state.it] if state.it else paid)
+    for part in _PARTS.split(text):
+        if not re.search(r"[^\W_]", part) or _CLAIMS_NOTHING.match(part) or _only_whats_left(state, claims, part):
+            continue
+        named, every = _named(paid, part, waits, about or state.about), _ALL_OF_THEM.search(part)
+        if named is not None or every:
+            about = paid if named is None else named
+        elif about and _THE_OTHER.search(part) and len(about) < len(paid):
+            about = [one for one in paid if one not in about]
+        elif not _where(part) and not claims.problem(part):
+            continue
+        elif waits and (_NEXT_ONE.search(part) or _claimed(_FOR_SO_LONG.sub(" ", part))):
+            about = None
+        if about is None:
+            if claims.problem(part) or _gone(part) and not _NOT_SO_FAR.search(part):
+                return False
+            continue
+        fits = [one for one in about if _is_so(claims, one, part)]
+        if len(fits) < (len(paid) if every else 1):
+            return False
+        about = fits
+    return True
+
+
+def _is_so(claims: Any, payment: dict[str, Any], part: str) -> bool:
+    status, place, places = payment["status"], str(payment.get("destination_name") or ""), countries.places(part)
+    arrived = _ARRIVED.search(part) or _ENDED.search(part) and status in ("in_transit", "submitted")
+    if _CAME_BACK.search(part) or _NEVER_SENT.search(part) or (_UNDER_WAY.search(part) or _TO_COME.search(part) if status == "delivered" else arrived and not _NOT_SO_FAR.search(part)):
+        return False
+    if not set(_TO_WHOM.findall(part)) <= {*payment["recipient_name"].split(), *" ".join(places).split()} or place and set(places) - {place}:
+        return False
+    its = [float(payment[key]) for key in ("amount_usd", "fee_usd", "receive_amount", "coin_amount") if payment.get(key) is not None]
+    if not all(any(_close(number, one) for one in its) for number in _claimed(_FOR_SO_LONG.sub(" ", _ITS_NUMBER.sub(" ", part)))):
+        return False
+    claims = copy.deepcopy(claims)
+    claims.transfer_confirmed = claims.transfer_confirmed or status in ("confirmed", "submitted")
+    claims.learned(payment)
+    wrong = claims.problem(part) or claims.problem(f"it {part}")
+    if wrong and "was sent before" in wrong[0] and status != "delivered" and _ON_ITS_WAY.search(part) and not _THERE.search(part):  # "She'll have it in about 12 minutes."
+        if any(time != payment.get("eta_minutes") for time in _claimed(" ".join(_FOR_SO_LONG.findall(part)))):
+            return False
+        wrong = claims.problem(_WILL_HAVE.sub(" gets", part))
+        return not wrong or "was sent before" in wrong[0]
+    return not wrong
+
+
 def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
-    claims = state.guard.claims
-    prepared = state.policy.prepared
-    if prepared and sentence.strip() in sentences(prepared.readback):
+    prepared, paid = state.policy.prepared, state.paid
+    claims = _none_gone(state.guard.claims) if prepared and paid else state.guard.claims
+    if prepared and sentence.strip() in (*sentences(prepared.readback), *sentences(state.warning[1])):
         return None
     text = _DOLLARS_AND.sub(r"$\1.\2", sentence.replace("\u2019", "'"))
     text = _A_DOLLAR.sub("$1.00", text)
@@ -117,13 +273,18 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
     wrong = claims.problem(text)
     if not prepared and claims.transfer_confirmed and _UNDONE.search(text):
         return "said that what was sent is stopped", FIXED_LINE
-    if _MOST.search(text) and _claimed(text) and not _SOME_TIME.search(text):
+    if _MOST.search(text) and _claimed(text) and not _SOME_TIME.search(text) and not _whats_left(state, text):
         return "said a limit that no tool gave", FIXED_LINE
+    if paid and not text.endswith("?") and _where(text) and not _HOW_IT_WORKS.search(text) and (not wrong or _BY_PARTS.search(wrong[0])):
+        # "Has Priya got hers?" "Not yet." It's there, and that's the last word on it.
+        return None if _part_by_part(state, text) else wrong or ("said a transfer status that does not match this call", FIXED_LINE)
     if not wrong and not state.policy.verified and _GOOD_FOR_IT.search(text):
         return "spoke of an account before he knew whose it is", FIXED_LINE
     if not wrong:
         return None
     why = wrong[0]
+    if _BY_PARTS.search(why) and (paid or _whats_left(state, text)) and _part_by_part(state, text):
+        return None
     if "advice" in why:
         return wrong if _MONEY_ADVICE.search(text) or not _all_known(state, text) else None
     if "account before" in why and _ASKS_FOR_THE_TWO.search(text) and not _claimed(text):
@@ -152,15 +313,17 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
     return wrong
 
 
-def checked(state: CallState, text: str) -> tuple[list[str], tuple[str, str] | None]:
-    """What may be said of it, up to the first sentence that may not, and why."""
+def checked(state: CallState, text: str, goes_on: bool = False) -> tuple[list[str], tuple[str, str] | None]:
+    """What may be said of it, up to the first sentence that may not, and why. `goes_on`: it's the next sentence of the same answer."""
     from app.hermes_runtime import echoes_prompt
 
     passed: list[str] = []
+    state.about = state.about if goes_on else None
     for sentence in sentences(re.sub(r"(?<!\w)[*_]+|[*_]+(?!\w)", "", text).strip()):
         if not re.search(r"[^\W_]", sentence):
             continue
         wrong = problem(state, sentence)
+        state.about = _named([*state.paid.values()], sentence, state.policy.prepared) or state.about
         if not wrong and echoes_prompt(sentence):
             wrong = ("read out its own workings", FIXED_LINE)
         if wrong:

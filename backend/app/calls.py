@@ -92,12 +92,19 @@ class CallState:
     caller_turns: list[str] = field(default_factory=list)
     agent_id: str = ""
     talking: Callable[[], bool] = lambda: False  # "Yes. No, wait!": nothing is sent while the caller says more.
+    said_more: Callable[[], bool] = lambda: False  # And it was words. Then nobody has to wait for them any longer.
     ending: Ending | None = None  # Of the live model's turn. The script ends its own.
     lock: threading.RLock = field(default_factory=threading.RLock)
     figures: list[float] = field(default_factory=list)  # Every number a tool gave this caller, and the fees among them. For `lead_guard`.
     fees: list[float] = field(default_factory=list)
     minutes: list[float] = field(default_factory=list)
+    paid: dict[str, dict[str, Any]] = field(default_factory=dict)  # Their payments that he has seen on this call, each with a status of its own,
+    it: dict[str, Any] | None = None  # the one he has just sent or looked up,
+    about: list[dict[str, Any]] | None = None  # and the one he has just spoken of.
+    warning: tuple[tuple[Any, ...], str] = ((), "")  # For which transfer, and what has to be said before it's read out, until they have heard that.
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
+    tried_at: int = -1  # How much they had said when he last tried to send it and couldn't. Once is enough until they say more.
+    nearly: int = 0  # How often a yes had something beside it.
     told_pick: bool = False  # He has said that he compared the ways.
     trace: tracing.CallTrace | tracing.NoTrace = tracing.OFF
 
@@ -260,9 +267,9 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         }
     if name == "confirm_transfer":
         until = time.monotonic() + SETTLE_SECONDS
-        while state.talking() and time.monotonic() < until:
+        while state.talking() and not state.said_more() and time.monotonic() < until:
             time.sleep(0.05)  # In the turn's own thread, and before the lock, so the call goes on hearing.
-    if name in ("get_quote", *lead.NEW_TOOLS) or state.leading and name == "prepare_transfer":
+    if name in ("get_quote", "compare_ways", "look_up_rate") or state.leading and name == "prepare_transfer":
         get_ticker().refresh()  # Before the lock too, so that nothing waits for a rate provider.
     with state.lock:
         if session_id != state.agent_id:
@@ -280,10 +287,16 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         before = state.policy.prepared
         if name == "confirm_transfer" and state.talking():
             result = {"allowed": False, "policy": "refused", "reason": STILL_TALKING, "stage": state.policy.stage}
+        elif state.leading and name == "confirm_transfer" and state.tried_at == len(state.caller_turns):
+            result = {"allowed": False, "policy": "refused", "reason": lead.TRIED, "stage": state.policy.stage}
         elif name in lead.NEW_TOOLS:
             result = getattr(lead, name)(state, payload)
+        elif state.leading and name == "get_quote" and (ready := lead.at_once(state, payload)):
+            name, result = "prepare_transfer", ready
         elif state.leading and name == "prepare_transfer":
             result = lead.prepare(state, payload)
+        elif state.leading and name == "hand_off_to_human":
+            result = lead.hand_over(state, payload)
         elif state.leading:
             result = run_tool(state.policy, name, payload)  # A price moves nothing, so his ear for it is good enough.
         elif name == "get_quote" and state.caller_turns and not state.policy.said_an_amount():
@@ -326,6 +339,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         state.guard.learned(result)
         if state.leading:
             lead_guard.remember(state, result)
+            if result.get("heads_up") and state.policy.prepared:
+                state.warning = (lead.what_it_is(state.policy.prepared), str(result["heads_up"]))
         if name == "confirm_transfer" and result.get("allowed"):
             state.guard.confirmed()
         dropped = quoted and not state.policy.open_quotes and name == "verify_caller"

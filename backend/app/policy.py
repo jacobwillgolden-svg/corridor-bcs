@@ -110,6 +110,10 @@ NEW_AMOUNT = re.compile(  # "Make it 252.33." Without one of these it is the tot
     r"(?:how|what) about|round|amount)\b|\bsend (?:(?:her|him|them) )?\$?\d|(?<!\bfee )\bit's \$?\d", re.IGNORECASE
 )
 _MAKES_IT = re.compile(r"\b(?:make|change|switch|instead|send|should|actually|rather|needs?)\b|^\W*no\b(?! problem)", re.IGNORECASE)  # "It's only 83.40 rupees" is the rate, "Make it 83.40 rupees" isn't.
+_HOW_OFTEN = re.compile(  # "I've told you three times", and "the one from before". "I said three times that" is an amount.
+    rf"\b(?:told|said|say|saying|asked|repeated|confirmed|answered)\b(?: (?:you|me|it|so|that|this|yes|already|now|about|like|at least))* {hearing.NUMBER} times\b"
+    r"(?! (?:that|this|as|the|it|what|more|my|his|her|their)\b)|\bthe one (?:from )?(?:before|earlier)\b|\bone yes\b", re.IGNORECASE
+)
 THEY_GET = re.compile(r"\b(?:she|he|they) (?:should |must |will |has to |have to |needs? to )?(?:gets?|receives?|end up with)\b", re.IGNORECASE)
 _SAYS_BACK = re.compile(  # "So 248 then", to the $248.75 he has read out. "Make it 248" is another amount.
     r"\W*(?:(?:so|yes|yeah|ok|okay|right|good|great|i see|that's|i get|about|dollars|bucks|and change|then|altogether|in total|\d[\d,]*(?:\.\d+)?)\b\W*)+", re.IGNORECASE
@@ -234,6 +238,10 @@ _ASKS_PRICE = re.compile(
 _ASKS_FOR_IT = re.compile(r"\b(?:send|transfer|wire|pay|give|move|swap|buy|sell|convert|exchange|trade)\w*\b", re.IGNORECASE)
 
 
+def without_how_often(turn: str) -> str:
+    return _HOW_OFTEN.sub(" ", turn)
+
+
 def asks_what_it_costs(turns: list[str]) -> bool:
     """Who asks for a price hears it before the ID. "And to Colombia?" goes on asking, "then send it" doesn't."""
     for turn in reversed(turns):
@@ -303,7 +311,7 @@ class PolicyEngine:
         self.warned: set[tuple[Any, ...]] = set()  # Slips he has already spoken up about.
         self.verify_failures = 0
         self.verify_locked = False
-        self._last_wrong: tuple[int, str, str] | None = None
+        self._last_wrong: tuple[str, str, str] | None = None
         self.tries = tries  # The same visitor's wrong tries in earlier calls.
         self.agent_speech = ""
         self.readback_spoken = False
@@ -474,8 +482,8 @@ class PolicyEngine:
             self._somebody_else()  # The model checks the next one itself. The account of the one before is closed first.
         customer = self.crm.verify_identity(customer_text.strip(), phone_text.strip())
         if not customer:
-            again = (len(self.caller_turns), tried, phone_text.strip())
-            if again == self._last_wrong:  # The model and then the script, on the same words of the caller's.
+            again = (caller_digit_stream(self.caller_turns), tried, phone_text.strip())
+            if again == self._last_wrong:  # Code, the model and the script, on the same numbers. "Hello?" after them is no other try.
                 return PolicyResult(False, "verification failed", stage=self.stage)
             self._last_wrong = again
             return self._verify_failed(tried)
@@ -1044,6 +1052,7 @@ class PolicyEngine:
         more = [turn for turn in later_turns if not self._clear_yes(turn)]  # "Yes, that one" isn't a dollar.
         since = [turn for turn in self.caller_turns[self.prepared.prepared_at_turn :] if not self._clear_yes(turn)]
         earlier = [turn for turn in self.caller_turns[self.prepared.amount_since :] if not self._clear_yes(turn)]
+        more, since, earlier = ([without_how_often(turn) for turn in turns] for turns in (more, since, earlier))
         if self._later_turn_changed_amount(more) or self._asked_for_another(since) or self._asked_for_another(earlier, only="amount"):
             return PolicyResult(False, "changed amount after the read-back", stage=self.stage)
         if self.prepared.network and coins.network_named(self.caller_turns[self.prepared.prepared_at_turn :]) not in ("", self.prepared.network):
@@ -1241,7 +1250,7 @@ class PolicyEngine:
             turns = [
                 turn if self._only_the_total(turn) else coins.yes_words(turn, self.prepared.kind, self.prepared.coin, self.prepared.coin_amount, self.prepared.give) for turn in turns
             ]
-        ours = _plain_words(self.prepared.recipient_name).split()
+        ours, theirs = _plain_words(self.prepared.recipient_name).split(), self._their_numbers()
 
         def same_person(turn: str) -> bool:
             full = [_plain_words(" ".join(name)).split() for name in _FULL_NAME.findall(turn)] + [name.split() for name in _SMALL_NAME.findall(turn)]
@@ -1250,7 +1259,9 @@ class PolicyEngine:
             return any(part in _plain_words(turn).split() for part in ours)
 
         wanted = {
-            "amount": lambda turn: bool(extract_numbers(turn)) and not self._later_turn_changed_amount([turn]),
+            # Their ID or an invoice's number says nothing about it, so what they said before that still counts.
+            "amount": lambda turn: any(f"{number:g}" not in theirs for number in extract_numbers(hearing.without_references(turn)))
+            and not self._later_turn_changed_amount([turn]),
             "country": lambda turn: [countries.PAYOUT_NAMES[p.lower()] for p in _COUNTRY.findall(turn)]
             == [self.prepared.destination_name],
             "name": same_person,
@@ -1286,6 +1297,9 @@ class PolicyEngine:
         numbers, total = extract_numbers(turn or ""), self.prepared.amount_usd + self.prepared.fee_usd
         return bool(numbers) and all(abs(number - total) <= 0.021 for number in numbers) and not (NEW_AMOUNT.search(turn) or coins.which(turn))
 
+    def _their_numbers(self) -> set[str]:
+        return {_digits_of(str((self.customer or {}).get("customer_id") or "")), str((self.customer or {}).get("phone_last4") or "")}
+
     def _later_turn_changed_amount(self, later_turns: list[str]) -> bool:
         if not self.prepared:
             return False
@@ -1307,7 +1321,7 @@ class PolicyEngine:
                 return True
             later_turns = [coins.yes_words(turn, self.prepared.kind, self.prepared.coin, self.prepared.coin_amount, self.prepared.give) for turn in later_turns]
             known |= {self.prepared.coin_amount, float(COINS[self.prepared.coin]["price_usd"])}
-        ours = {_digits_of(str((self.customer or {}).get("customer_id") or "")), str((self.customer or {}).get("phone_last4") or "")}
+        ours = self._their_numbers()
         gets, rate = float(quote.get("receive_amount") or 0), float(quote.get("rate") or 0)
         for turn in later_turns:
             if self.prepared.kind == coins.SELL and _SAYS_BACK.fullmatch(turn or ""):

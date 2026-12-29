@@ -9,6 +9,10 @@ provides_tools:
   - prepare_transfer
   - confirm_transfer
   - hand_off_to_human
+  # Only while the model leads the call (AGENT_LEADS=1).
+  - compare_ways
+  - look_up_rate
+  - look_at_account
 provides_hooks:
   - post_api_request
   - api_request_error

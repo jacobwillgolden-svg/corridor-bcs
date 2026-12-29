@@ -3,9 +3,11 @@ He takes the line up again from the sentence he was in, and a line cut short is 
 
 from __future__ import annotations
 
+import array
 import asyncio
 import contextlib
 import logging
+import re
 import time
 from collections.abc import Callable, Iterator
 
@@ -14,6 +16,12 @@ log = logging.getLogger("corridor.voice")
 BYTES_A_SECOND = 24_000 * 2
 LETTERS_A_SECOND = 13.5  # A little slower than he speaks, so he rather says a sentence twice than leaves one out.
 TOO_FAST = 25.0  # Letters a second. Nobody reads like that: some of the line is missing.
+IN_A_HURRY = 32.0  # But a short line has hardly a pause in it. On real calls "Still with you, one moment." took 0.9 s, on both tries.
+SHORT = 80  # Letters.
+_EXACT = re.compile(r"\bplease confirm\b|\b(?:dollars?|cents?|percent|hundred|thousand|million|point|minutes?|hours?|days?)\b", re.IGNORECASE)
+QUIET = 0.1  # Of how loud he is at most, 20 decibels less.
+FRAME = 480  # Samples: 50 looks a second.
+PAUSE = 6  # Looks. The "t" in the middle of a word is shorter.
 BARELY = 0.4  # Seconds. As good as nothing.
 PIECE = BYTES_A_SECOND // 5  # A line that was made before is here in one piece of 300 KB. Nobody waits for the whole of it, and no pong waits behind it.
 FIRST_SOUND_SECONDS = 6.0  # For a new line. His words are on the screen meanwhile, and without a sound they would be all there is.
@@ -24,8 +32,28 @@ def seconds(sound: bytes | int) -> float:
 
 
 def whole(read: str, sound: bytes | int) -> bool:
-    """Whether there's enough sound for a line, as the voice reads it out."""
-    return seconds(sound) >= len(read) / TOO_FAST
+    """Whether there's enough sound for a line, as the voice reads it out. A short one may be quicker if it can be heard that it's all there: it
+    ends in silence, and has a pause for each full stop. Not with a transfer or a figure in it. There a yes may hang on the last word."""
+    enough = seconds(sound) >= len(read) / TOO_FAST
+    if enough or isinstance(sound, int) or len(read) > SHORT or _EXACT.search(read):
+        return enough
+    ends, pauses = _to_its_end(sound)
+    return seconds(sound) >= len(read) / IN_A_HURRY and ends and pauses >= len(re.findall(r"[.?!] ", read))
+
+
+def _to_its_end(sound: bytes) -> tuple[bool, int]:
+    """Whether it ends in silence, and how many pauses are in it."""
+    samples = array.array("h", sound[: len(sound) // 2 * 2])
+    levels = [sum(map(abs, samples[at : at + FRAME : 8])) for at in range(0, len(samples) - FRAME + 1, FRAME)]
+    loud = max(levels, default=0) * QUIET
+    heard = "".join("x" if level > loud else "." for level in levels)
+    return heard.endswith("..."), len(re.findall(rf"(?<=x)\.{{{PAUSE},}}(?=x)", heard))
+
+
+def how_it_ends(sound: bytes) -> str:
+    """For the log. With "in silence" it may have been whole after all, and the rule too strict."""
+    ends, pauses = _to_its_end(sound)
+    return f"it ends {'in silence' if ends else 'in the middle of a sound'}, with {pauses} pauses in it"
 
 
 def rest_of(sentences: list[str], heard: float) -> list[str]:
@@ -40,6 +68,26 @@ def rest_of(sentences: list[str], heard: float) -> list[str]:
     return sentences[-1:]
 
 
+class _Pieces:
+    """What one request gives. A line that is being made is locked for everybody else. Somebody who lets go of it in the middle of a piece can't
+    close it, because a thread is in it. So the thread does, as soon as it has that piece."""
+
+    def __init__(self, pieces: Iterator[bytes]) -> None:
+        self._pieces = pieces
+        self._let_go = False
+
+    def next(self) -> bytes | None:
+        piece = next(self._pieces, None)
+        if self._let_go:
+            self.close()
+        return piece
+
+    def close(self) -> None:
+        self._let_go = True
+        with contextlib.suppress(ValueError, AttributeError):  # Still making a piece, or nothing that can be closed.
+            self._pieces.close()
+
+
 class Voice:
     """One line, piece by piece while it's being made. `ask` gives the pieces for a text. If they break off in the middle, it's asked
     once more for the rest. `patience`: so many seconds he waits for a piece at most, once he speaks."""
@@ -52,7 +100,7 @@ class Voice:
         self._begin()
 
     def _begin(self) -> None:
-        self._pieces = self._ask(self.unsaid)
+        self._pieces = _Pieces(self._ask(self.unsaid))
         self._here = b""  # Not handed on yet.
         self._came, self._since = 0, 0.0
 
@@ -72,7 +120,7 @@ class Voice:
         while not self._here:
             try:
                 async with asyncio.timeout(self._waits()):
-                    piece = await asyncio.to_thread(next, self._pieces, None)
+                    piece = await asyncio.to_thread(self._pieces.next)
             except Exception as exc:
                 if self.broke_off or seconds(self._came) < BARELY:
                     raise
@@ -92,5 +140,4 @@ class Voice:
         return piece
 
     def close(self) -> None:
-        with contextlib.suppress(ValueError, AttributeError):  # Still making a piece after a timeout.
-            self._pieces.close()
+        self._pieces.close()

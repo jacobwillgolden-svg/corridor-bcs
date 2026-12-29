@@ -132,6 +132,7 @@ const STEPS: Record<string, string> = {
   get_quote: "Look up a quote",
   compare_ways: "Compare the ways to send",
   look_up_rate: "Look up a rate",
+  look_at_account: "Look at the account",
   prepare_transfer: "Prepare the transfer",
   confirm_transfer: "Send it",
   get_payment_status: "Look up a payment",

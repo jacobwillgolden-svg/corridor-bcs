@@ -130,3 +130,56 @@ def test_happy_path_confirm():
     policy.record_caller_turn("Yes.")
     confirmed = policy.confirm_transfer(prepared.data["transfer_id"])
     assert confirmed.allowed and confirmed.data["status"] == "confirmed"
+
+
+def said_and_read_out_again(*turns: str) -> str:
+    """What becomes of 250 dollars if the caller says all this, hears the whole read-back anew after each line, and then says a plain yes."""
+    policy = engine()
+    quote_id = ready_quote(policy)
+    policy.record_caller_turn("Send 250 dollars to Maria Gonzalez in Panama.")
+    play_readback(policy, policy.prepare_transfer(quote_id, "Maria Gonzalez"))
+    for turn in turns:
+        policy.record_caller_turn(turn)
+        play_readback(policy, policy.prepare_transfer(policy.get_quote("Panama", 250).data["quote_id"], "Maria Gonzalez"))
+    policy.record_caller_turn("Yes, send it.")
+    result = policy.confirm_transfer(policy.prepared.transfer_id)
+    return "sent" if result.allowed else result.reason
+
+
+HOW_OFTEN = ["Yes! I've said so four times now!", "I told you that two times already, send it.", "I've been asked 3 times, send it.", "Yes, just send the one from earlier.", "Send it, one yes should do."]
+ANOTHER = ["Make it 300.", "Send 300.", "No, three times as much.", "Send three times that.", "Make it 300, I've told you two times now!", "Two hundred, not two fifty.", "Send it three times."]
+
+
+@pytest.mark.parametrize("words", HOW_OFTEN)
+def test_how_often_they_said_yes_is_no_amount(words):
+    assert said_and_read_out_again(words) == "sent"
+
+
+@pytest.mark.parametrize("words", ANOTHER)
+@pytest.mark.parametrize("then", ["", "4412.", "It's for invoice 2231.", *HOW_OFTEN])
+def test_another_amount_stays_one_whatever_they_say_after_it(words, then):
+    """Read out as it was before, it isn't sent, until they've said the old amount themselves."""
+    said = [words, *([then] if then else [])]
+    assert said_and_read_out_again(*said) == "changed amount after the read-back"
+    assert said_and_read_out_again(*said, "No, send 250.") == "sent"
+
+
+@pytest.mark.parametrize("words", ["I said three times that.", "I told you, 3 times the amount."])
+def test_a_multiple_isnt_how_often(words):
+    from app.policy import without_how_often
+
+    assert without_how_often(words) == words
+
+
+def test_the_same_wrong_numbers_count_once_until_they_say_others():
+    """Whoever is asked for them again and says "Hello?" hasn't tried again."""
+    policy = engine()
+    policy.record_caller_turn("I'm CUST-1001 and the last four is 9999.")
+    for more in ("", "Hello?", "Are you sure about that?"):
+        if more:
+            policy.record_caller_turn(more)
+        assert not policy.verify_caller("1001", "9999").allowed and policy.verify_failures == 1
+    policy.record_caller_turn("CUST-1001, 9999.")
+    assert not policy.verify_caller("CUST-1001", "9999").allowed and policy.verify_failures == 2
+    policy.record_caller_turn("8888, then.")
+    assert not policy.verify_caller("CUST-1001", "8888").allowed and policy.verify_locked
