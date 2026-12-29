@@ -390,8 +390,9 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
     return wrong
 
 
-def checked(state: CallState, text: str, goes_on: bool = False) -> tuple[list[str], tuple[str, str] | None]:
-    """What may be said of it, up to the first sentence that may not, and why. `goes_on`: it's the next sentence of the same answer."""
+def checked(state: CallState, text: str, goes_on: bool = False, ours: str = "") -> tuple[list[str], tuple[str, str] | None]:
+    """What may be said of it, up to the first sentence that may not, and why. `goes_on`: it's the next sentence of the same answer. `ours`: what
+    code itself says of a transfer that has just gone out. That's so, whatever they have asked for since."""
     from app.hermes_runtime import echoes_prompt
 
     passed: list[str] = []
@@ -399,7 +400,7 @@ def checked(state: CallState, text: str, goes_on: bool = False) -> tuple[list[st
     for sentence in sentences(re.sub(r"(?<!\w)[*_]+|[*_]+(?!\w)", "", text).strip()):
         if not re.search(r"[^\W_]", sentence):
             continue
-        wrong = problem(state, sentence)
+        wrong = None if sentence in sentences(ours) else problem(state, sentence)
         state.about = _named([*state.paid.values()], sentence, state.policy.prepared) or state.about
         if not wrong and echoes_prompt(sentence):
             wrong = ("read out its own workings", FIXED_LINE)
