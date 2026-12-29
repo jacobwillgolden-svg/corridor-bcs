@@ -101,6 +101,7 @@ instructions ([`lead_prompt.py`](backend/app/lead_prompt.py)) give it a characte
 - **The limits.** A tool says when an amount is over. The one figure the model can look up is what a verified caller can still send today.
 - **The read-back.** Code writes it, word for word. The model may only lead in with a few words that hold no figure.
 - **A clear yes.** Code recognises it and sends the transfer. If the model asks to send without one, it's refused.
+  "Yes, send it. It's for her rent." doesn't count either: he reads the transfer out again, and the next plain yes sends it.
 - **The guard on every sentence** ([`lead_guard.py`](backend/app/lead_guard.py)). The model may put things its own way, but a figure has to
   come from a tool or from the caller. A sentence that fails is left out. If no more than half of the answer is left, the model is
   asked once more.
