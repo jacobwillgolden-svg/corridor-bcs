@@ -15,6 +15,7 @@ import math
 import random
 import re
 import time
+import zlib
 from collections import Counter
 
 FAULTS = ("hang", "late", "break", "refuse")
@@ -35,12 +36,14 @@ LATE = (5.0, 8.0)  # What comes late comes so much later.
 
 @functools.lru_cache(maxsize=200)
 def speech(text: str) -> bytes:
-    """Sound as long as somebody takes to read it, with a pause at each full stop and silence at the end."""
-    sound = array.array("h")
+    """Sound as long as somebody takes to read it, with a pause at each full stop and silence at the end. Each line has a tune of its own, so that
+    whoever hears it knows which one it is."""
+    sound, tune = array.array("h"), 1 + zlib.crc32(text.encode()) % 5000
     for sentence in re.split(r"(?<=[.?!])\s+", text.strip()):
         count = int(RATE * max(0.4, len(sentence) / LETTERS_A_SECOND))
         step = 2 * math.pi * 170 / RATE
         period = [int(7000 * math.sin(step * at)) for at in range(int(RATE / 170))]
+        period[1] = tune
         sound.extend((period * (count // len(period) + 1))[:count])
         sound.extend([0] * int(RATE * 0.2))
     return sound.tobytes()
@@ -58,7 +61,7 @@ class Google:
     def __init__(self, lines: list[str], answers: dict[str, list], seed: int = 1) -> None:
         self.lines, self.answers = lines, answers
         self.seed = seed
-        self.bad: dict[str, tuple[str, str]] = {}  # By service: the fault, and "once" (the first request of a turn), "always", or a share such as "0.2".
+        self.bad: dict[str, tuple[str, str]] = {}  # By service: the fault, and "once" (the first request of a turn), "second", "always", or a share such as "0.2".
         self.turn = 0
         self.asked: Counter[str] = Counter()  # All requests, by kind.
         self.now: Counter[tuple[int, str]] = Counter()  # And by turn and service.
@@ -80,8 +83,8 @@ class Google:
         fault, when = self.bad.get(service, ("", ""))
         if fault == "any":
             fault = self._luck("which", service, self.turn, nth).choice(FAULTS)
-        if when == "once":
-            fault = fault if nth == 0 else ""
+        if when in ("once", "second"):
+            fault = fault if nth == (when == "second") else ""
         elif when not in ("always", ""):
             fault = fault if self._luck("whether", service, self.turn, nth).random() < float(when) else ""
         self.log.append((time.monotonic(), self.turn, kind, fault))

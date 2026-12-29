@@ -89,6 +89,11 @@ our record, not taken from the model.
 When Gemini can't be reached, a plain script answers in its place. It uses our tools and the same rules, and its
 replies appear as text.
 
+**Nobody waits in silence.** A request to Google that hangs is asked once more beside the first, and the first good answer counts. After three seconds
+without a word he asks for a moment, and if something is lost he says so within nine. A second request never means a second transfer: tools run only
+after one answer has been chosen. [docs/pauses.md](docs/pauses.md) shows the whole way from the caller's last sound to his first, with every limit on it,
+and what [a stand-in for a bad day](tools/bad_day) measured.
+
 ## When the model leads the call
 
 Without `AGENT_LEADS`, the clerk's rules lead: set lines and the script take some of the turns, such as the check of the ID. With
@@ -154,7 +159,7 @@ uv pip install --python hermes/src/.venv/bin/python pytest pytest-asyncio   # On
 The tests of a call that the model leads run only with the switch on, and by themselves:
 
 ```sh
-(cd backend && AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_lead.py)
+(cd backend && AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_lead.py tests/test_no_long_pauses.py tests/test_out_of_order.py)
 ```
 
 `npm run test:page` opens the built page in a real browser. It needs Playwright, which the page itself doesn't:

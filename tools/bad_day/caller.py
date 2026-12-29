@@ -14,6 +14,7 @@ import contextlib
 import json
 import os
 import secrets
+import shlex
 import shutil
 import socket
 import sqlite3
@@ -33,7 +34,9 @@ FRAME = 1280  # Bytes: 40 ms.
 STOPPED = 0.64  # Seconds of silence after which the page says that a line is over (SILENCE_FRAMES in live.ts).
 SPOKEN = 1.3  # Seconds that a line of the caller's takes here. Nothing depends on it.
 CUSHION = 0.3  # Seconds of him that are there before he begins (audio.ts).
+PING = 2.0  # Seconds between two signs of life, in which the page says what it has had (line.ts).
 LONGEST = 45.0  # For one answer.
+A_LINE = speech("How every line begins.")
 
 WISH = {"kind": "send_dollars", "amount_usd": 250, "destination": "Panama", "recipient_name": "Maria Gonzalez"}
 LINES = [
@@ -81,10 +84,12 @@ def honest(tree: Path) -> set[str]:
 class Page:
     """What the caller hears, by the clock."""
 
-    def __init__(self, moment: set[str]) -> None:
+    def __init__(self, moment: set[str], sorry: set[str]) -> None:
         self.moment = moment
+        self.tunes = {speech(line)[2:4]: line for line in sorted(moment | sorry)}  # He may say one of these while another stands on the screen.
         self.got = 0
-        self.line, self.said = "", []  # What he says now, and all pieces of sound and writing: when each begins and ends, and of which line.
+        self.line = self.saying = ""
+        self.said: list[dict] = []  # What he says now, and all pieces of sound and writing: when each begins and ends, and of which line.
         self.end, self.early = 0.0, []
         self.turn, self.played = 0, 0
         self.arrived: list[tuple[float, float]] = []  # Each piece of his voice: when, and how long it is.
@@ -96,6 +101,9 @@ class Page:
             self.got += 1
             seconds = len(message) / 48_000
             self.arrived.append((now, seconds))
+            if message[:2] == A_LINE[:2] and message[4:200] == A_LINE[4:200]:  # The first piece of one.
+                self._begin(now)
+                self.saying = self.tunes.get(message[2:4], self.line)
             self.early.append(seconds)
             if self.end > now or sum(self.early) >= CUSHION:
                 self._begin(now)
@@ -105,7 +113,7 @@ class Page:
         self.got += kind not in ("line", "gone", "pong")
         self._begin(now)  # Whatever comes after his voice, there's no more of that piece to wait for.
         if kind == "agent":
-            self.line = said["text"]
+            self.line = self.saying = said["text"]
         elif kind == "voice":
             start = max(now, self.end)
             self.end = start + 0.6 + 0.06 * len(said["text"])
@@ -131,10 +139,10 @@ class Page:
         self.end = start + sum(self.early)
         self.early.clear()
         last = self.said[-1] if self.said else None
-        if last and last["how"] == "aloud" and last["line"] == self.line and start - last["to"] < 0.001:
+        if last and last["how"] == "aloud" and last["line"] == self.saying and abs(start - last["to"]) < 0.001:
             last["to"] = self.end
         else:
-            self.said.append({"from": start, "to": self.end, "how": "aloud", "line": self.line})
+            self.said.append({"from": start, "to": self.end, "how": "aloud", "line": self.saying})
 
     def since(self, last_sound: float, at: int) -> dict:
         """What the caller waited for since then: seconds to his first word and to his answer, and the longest silence before he had said it all."""
@@ -187,15 +195,18 @@ class Desk:
     async def open(self) -> None:
         self.log = (self.home / "server.log").open("wb")
         self.server = await asyncio.create_subprocess_exec(
-            sys.executable, "-m", "uvicorn", "app.door:app", "--app-dir", str(self.tree / "backend"), "--port", str(self.port), "--ws-max-size", "262144",
+            *shlex.split(os.environ.get("RUN_THE_DESK_WITH", "")), sys.executable, "-m", "uvicorn", "app.door:app", "--app-dir", str(self.tree / "backend"), "--port", str(self.port), "--ws-max-size", "262144",
             "--ws-per-message-deflate", "false", "--log-level", "warning", env=self.env, cwd=self.home, stdout=self.log, stderr=self.log,
         )  # fmt: skip
 
-    async def ready(self) -> None:
+    async def ready(self, *, desk: bool = True) -> None:
+        """Until a call can be made. The door is open long before the desk is there, and a call that comes then waits."""
         async with asyncio.timeout(90):
             while True:
                 with contextlib.suppress(OSError):
                     reader, writer = await asyncio.open_connection("127.0.0.1", self.port)
+                    if not desk:
+                        return writer.close()
                     writer.write(b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
                     if b'"ok":true' in await reader.read():
                         return
@@ -218,7 +229,7 @@ class Desk:
         return [one["result"] for one in tools if one["name"] == "confirm_transfer" and one["result"].get("allowed") and not one["result"].get("idempotent")]
 
 
-async def _speak(socket, number: int) -> float:
+async def _speak(socket, number: int, noisy: bool) -> float:
     """A line of the caller's, as long as it takes. When the last sound of it was."""
     sound = recording(number, SPOKEN)
     began, silence = time.monotonic(), bytes(FRAME)
@@ -227,13 +238,13 @@ async def _speak(socket, number: int) -> float:
     for at, frame in enumerate([*frames, *[silence] * round(STOPPED / 0.04)]):
         await asyncio.sleep(max(0.0, began + (at + 1) * 0.04 - time.monotonic()))
         await socket.send(frame)
-    await socket.send('{"type": "speech_end"}')
+    await socket.send(json.dumps({"type": "speech_end", **({"noisy": True} if noisy else {})}))
     return last
 
 
-async def call(desk: Desk, google: Google, turns: list[int], bad: dict[str, tuple[str, str]], from_turn: int, moment: set[str], sorry: set[str]) -> dict:
-    page, results, spoke_at = Page(moment), [], time.monotonic()
-    async with websockets.connect(f"ws://127.0.0.1:{desk.port}/ws/call", max_size=None, compression=None) as socket:
+async def call(desk: Desk, google: Google, turns: list[int], bad: dict[str, tuple[str, str]], from_turn: int, moment: set[str], sorry: set[str], noisy: bool = False) -> dict:
+    page, results, spoke_at = Page(moment, sorry), [], time.monotonic()
+    async with websockets.connect(f"ws://127.0.0.1:{desk.port}/ws/call", max_size=None, compression=None, open_timeout=60) as socket:
         await socket.send(json.dumps({"type": "start", "line": secrets.token_hex(16)}))
 
         async def reads() -> None:
@@ -245,7 +256,7 @@ async def call(desk: Desk, google: Google, turns: list[int], bad: dict[str, tupl
 
         async def pings() -> None:
             while True:
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(PING)
                 await socket.send(json.dumps({"type": "ping", "got": page.got}))
 
         async def until_said() -> bool:
@@ -279,7 +290,7 @@ async def call(desk: Desk, google: Google, turns: list[int], bad: dict[str, tupl
                     last_sound = time.monotonic()
                     await socket.send(json.dumps({"type": "text", "text": LINES[number]}))
                 else:
-                    last_sound = await _speak(socket, number)
+                    last_sound = await _speak(socket, number, noisy)
                 alive = await until_said()
                 found = page.since(last_sound, at)
                 results.append({"said": LINES[number], "typed": typed, "again": again, "done": alive, "honest": found["line"] in sorry, **found})
@@ -293,7 +304,7 @@ async def call(desk: Desk, google: Google, turns: list[int], bad: dict[str, tupl
     return {"greeting": greeting, "turns": results, "lost": not alive}
 
 
-async def one_day(tree: Path, bad: dict[str, tuple[str, str]], seed: int, turns: list[int], from_turn: int = 1, kept: bool = True, at_once: bool = False, keep_log: str = "") -> dict:
+async def one_day(tree: Path, bad: dict[str, tuple[str, str]], seed: int, turns: list[int], from_turn: int = 1, kept: bool = True, at_once: bool = False, keep_log: str = "", noisy: bool = False) -> dict:
     google = Google(LINES, ANSWERS, seed)
     server = uvicorn.Server(uvicorn.Config(google, port=_free_port(), log_level="critical", lifespan="off", timeout_graceful_shutdown=1))
     serving = asyncio.create_task(server.serve())
@@ -306,9 +317,10 @@ async def one_day(tree: Path, bad: dict[str, tuple[str, str]], seed: int, turns:
             before = google.asked.total()
             await asyncio.sleep(1.5)  # He gets his greeting ready.
         else:
+            await desk.ready(desk=False)
             before = 0
         google.asked.clear()
-        found = await call(desk, google, turns, bad, from_turn, moments(tree), honest(tree))
+        found = await call(desk, google, turns, bad, from_turn, moments(tree), honest(tree), noisy)
     finally:
         await desk.close()
         server.should_exit = True
@@ -330,11 +342,12 @@ def main() -> None:
     ask.add_argument("--seed", type=int, default=1)
     ask.add_argument("--nothing-kept", action="store_true")
     ask.add_argument("--at-once", action="store_true", help="call while the server is still starting")
+    ask.add_argument("--loud", action="store_true", help="it's loud around the caller, so a yes and a number are listened to twice")
     ask.add_argument("--log", default="")
     given = ask.parse_args()
     bad = {service: (fault, when) for service, fault, when in (one.split(":") for one in given.bad)}
     turns = [int(one) for one in given.turns.split(",")]
-    print(json.dumps(asyncio.run(one_day(given.tree.resolve(), bad, given.seed, turns, given.from_turn, not given.nothing_kept, given.at_once, given.log))))
+    print(json.dumps(asyncio.run(one_day(given.tree.resolve(), bad, given.seed, turns, given.from_turn, not given.nothing_kept, given.at_once, given.log, given.loud))))
 
 
 if __name__ == "__main__":

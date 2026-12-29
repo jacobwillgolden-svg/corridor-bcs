@@ -49,7 +49,7 @@ app = FastAPI(title="Corridor", docs_url=None, redoc_url=None, openapi_url=None,
 
 
 def _make_his_lines() -> None:
-    warm_up()
+    warm_up(stock.IN_TIME)
     stock.fill()
 
 

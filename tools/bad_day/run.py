@@ -24,6 +24,7 @@ def days(seeds: int) -> dict[str, list[list[str]]]:
     for who, services in WHO.items():
         for when in ("once", "always"):
             found[f"{who}, {when}"] = [[*(f"--bad={service}:{fault}:{when}" for service in services), "--turns=0,1,2,3"] for fault in FAULTS]
+    found["loud room"] = [["--loud", "--turns=0,1,2,3"], *(["--loud", f"--bad=hearing:{fault}:second", "--turns=0,1,2,3"] for fault in ("hang", "refuse"))]
     found["mixed, one in five"] = [[*(f"--bad={service}:any:0.2" for service in WHO["all"]), "--seed", str(seed)] for seed in range(1, 2 * seeds + 1)]
     return found
 

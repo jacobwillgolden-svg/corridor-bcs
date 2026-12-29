@@ -20,6 +20,7 @@ from urllib.request import Request, urlopen
 from weakref import WeakValueDictionary
 
 from app import backup, lead, limits, said_before, spoken, whole_voice
+from app.twice import first_good
 from app.config import (
     FAIL_LINE,
     FAKE_MODEL_HOST,
@@ -40,6 +41,10 @@ from app.config import (
 )
 
 log = logging.getLogger("corridor.gemini")
+
+LATE_WORDS_SECONDS = 1.3  # A recording is mostly written down in 0.9 s.
+WORDS_SECONDS = 3.0  # For both models. After that he says that he didn't catch it.
+LATE_VOICE_SECONDS = 1.8  # A new line mostly begins after 0.7 s. The second request costs one of the day's lines, so not before it's clearly late.
 
 IN_RATE = 16000
 OUT_RATE = 24000
@@ -127,9 +132,36 @@ def _headers(live: bool = False) -> dict[str, str]:
     return headers
 
 
+class ByTheOther(str):
+    """Words that the model that answers wrote down, because the one for speech was late or has failed. For a second opinion on them it won't do."""
+
+
 def transcribe(pcm: bytes, live: bool = False) -> str:
-    wav = pcm_to_wav(pcm)
-    audio = base64.b64encode(wav).decode("ascii")
+    audio = base64.b64encode(pcm_to_wav(pcm)).decode("ascii")
+
+    def ask(nth: int) -> str:
+        return ByTheOther(_transcribe_fallback(audio, live)) if nth else _transcribe_first(audio, live)
+
+    noted: list[bool] = []  # One recording that nobody wrote down is one failure, whoever was asked.
+
+    def again(exc: BaseException) -> bool:
+        if not noted:
+            noted.append(backup.failed(exc))
+        return not noted[0]
+
+    try:  # The other model hears it too when this one is late, and not only when it has failed.
+        return first_good(ask, what="the recording", late=LATE_WORDS_SECONDS, within=WORDS_SECONDS, again=again)
+    except TimeoutError as exc:
+        again(exc)
+        raise
+
+
+def transcribe_by_the_first(pcm: bytes, live: bool = False) -> str:
+    """For a second opinion on what the other one has written down."""
+    return _transcribe_first(base64.b64encode(pcm_to_wav(pcm)).decode("ascii"), live)
+
+
+def _transcribe_first(audio: str, live: bool) -> str:
     url = f"{_base(live)}/v1beta/interactions"
     payload = {
         "model": STT_MODEL,
@@ -143,13 +175,8 @@ def transcribe(pcm: bytes, live: bool = False) -> str:
             }
         },
     }
-    try:
-        # No text means nobody spoke. Asking a chat model about silence only invites it to make words up.
-        return _text_from_interactions(_post(url, payload, _headers(live), TURN_TIMEOUT_SECONDS / 2))
-    except Exception as exc:
-        if backup.failed(exc):
-            raise
-        return _transcribe_fallback(audio, live)
+    # No text means nobody spoke. Asking a chat model about silence only invites it to make words up.
+    return _text_from_interactions(_post(url, payload, _headers(live), TURN_TIMEOUT_SECONDS / 2))
 
 
 def transcribe_again(pcm: bytes, live: bool = False) -> str:
@@ -239,13 +266,19 @@ def _refused(model: str, exc: Exception) -> bool:
     return True
 
 
-def warm_up() -> None:
-    """The greeting, ready before the first call."""
+def warm_up(others: tuple[str, ...] = ()) -> None:
+    """The greeting, ready before the first call. And of the `others` those that are kept, so that nobody waits for a cold disk in the middle of a call."""
     try:
         for _ in speak_stream(lead.HELLO if lead.ON else HELLO, True, greeting=True):
             pass
     except Exception as exc:
         log.warning("the greeting isn't ready: %s", type(exc).__name__)
+    if use_fake_for(True):
+        return
+    for line in (lead.HELLO if lead.ON else HELLO, *others):
+        if sound := _cached(line):
+            with _VOICES:
+                _spoken[_key(line, TTS_MODEL)] = sound
 
 
 def _key(line: str, model: str) -> str:
@@ -267,9 +300,10 @@ def _cached(line: str, model: str = TTS_MODEL, begun: bool = False) -> bytes | N
 
 
 def speak_stream(text: str, live: bool = False, *, greeting: bool = False, kept_only: bool = False,
-                 model: str = TTS_MODEL, begun: bool = False) -> Iterator[bytes]:
+                 model: str = TTS_MODEL, begun: bool = False, late: float = math.inf) -> Iterator[bytes]:
     """Serialize identical requests and cache only complete lines. A line made before costs no request, so it's still heard once the day's are used up.
-    `begun`: this is the rest of a line that `model` has begun."""
+    `begun`: this is the rest of a line that `model` has begun. `late`: somebody is waiting for it, so after that many seconds without a sound
+    it's asked for once more."""
     line = " ".join((text or "").split())
     if not line:
         return
@@ -284,7 +318,7 @@ def speak_stream(text: str, live: bool = False, *, greeting: bool = False, kept_
         if not kept:
             if kept_only:
                 raise Refused("voice unavailable")
-            yield from _synthesize(line, greeting, model)
+            yield from _synthesize(line, greeting, model, late)
             return
         if greeting and backup.gemini_out():
             raise RuntimeError("voice unavailable")
@@ -293,25 +327,21 @@ def speak_stream(text: str, live: bool = False, *, greeting: bool = False, kept_
     yield kept
 
 
-def _synthesize(line: str, greeting: bool, model: str) -> Iterator[bytes]:
+def _synthesize(line: str, greeting: bool, model: str, late: float) -> Iterator[bytes]:
     if (backup.gemini_out() or not voice_available(model, new_call=greeting)
             or not limits.tts.take(model, new_call=greeting)):
         raise Refused("voice unavailable")
     pieces: list[bytes] = []
     try:
-        for pcm in _stream_pcm(line, True, model):
+        for pcm in _first_to_begin(line, greeting, model, late):
             pieces.append(pcm)
             yield pcm
-        if not pieces:
-            raise RuntimeError("empty stream")
+    except Refused:
+        raise
     except Exception as exc:
         if _refused(model, exc):
             raise Refused("voice unavailable") from exc
-        if pieces:
-            raise RuntimeError("voice unavailable") from exc
-        # Same model, one non-streaming request if the stream never started.
-        pieces.append(speak(line, True, new_call=greeting, model=model))
-        yield pieces[0]
+        raise RuntimeError("voice unavailable") from exc
     audio = b"".join(pieces)
     if not whole_voice.whole(as_read(line), audio):
         log.warning(
@@ -326,6 +356,52 @@ def _synthesize(line: str, greeting: bool, model: str) -> Iterator[bytes]:
         _spoken[_key(line, model)] = audio
         while len(_spoken) > _KEEP:
             _spoken.popitem(last=False)
+
+
+def _first_to_begin(line: str, greeting: bool, model: str, late: float) -> Iterator[bytes]:
+    """The line, from the request whose first sound is there first. The second one starts when the first is late or has failed, and it's the last:
+    a line costs two of the day's requests at most, as before. If it's the stream itself that gives no sound, the second asks for the whole line in
+    one piece. That takes as long as all of it takes to be made, so a refusal or a broken line gets a stream again."""
+    no_stream = False
+
+    def ask(nth: int) -> tuple[bytes, Iterator[bytes]]:
+        nonlocal no_stream
+        try:
+            if nth and no_stream:
+                return speak(line, True, new_call=greeting, model=model), iter(())
+            if nth and not limits.tts.take(model, new_call=greeting):
+                raise RuntimeError("no request left for a second one")
+            stream = _stream_pcm(line, True, model)
+            if first := next(stream, b""):
+                return first, stream
+            raise RuntimeError("empty stream")
+        except Refused:
+            raise
+        except Exception as exc:
+            if _refused(model, exc):
+                raise Refused("voice unavailable") from exc
+            no_stream = not (isinstance(exc, OSError) or "request failed (5" in str(exc))
+            raise
+
+    first, stream = first_good(
+        ask, what="the voice", late=late, within=TURN_TIMEOUT_SECONDS, again=lambda exc: not isinstance(exc, Refused),
+        may=lambda: voice_available(model, new_call=greeting) and not backup.gemini_out(), drop=lambda found: _let_go(found[1]),
+    )
+    try:
+        yield first
+        yield from stream
+    finally:
+        _let_go(stream)
+
+
+def _let_go(stream: Iterator[bytes]) -> None:
+    if close := getattr(stream, "close", None):
+        close()
+
+
+def kept(line: str, model: str = TTS_MODEL) -> bytes | None:
+    """A line that was made before. It costs nothing, and is here at once."""
+    return None if use_fake_for(True) else _cached(" ".join(line.split()), model)
 
 
 def _open(request: Request):
