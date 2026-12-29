@@ -48,6 +48,14 @@ export function Footer() {
         , whose work on cross-border payments inspired this page.
       </p>
       <p>
+        <a href="https://github.com/jacobwillgolden-svg/corridor-bcs" target="_blank" rel="noreferrer">
+          The code is on GitHub
+          <span className="sr-only">, in a new tab</span>
+        </a>
+        .
+      </p>
+      <p>Made by Jacob Golden.</p>
+      <p>
         <a href="#call">Back to the call</a>
       </p>
       {/* The chain that left the dunes at the top of the page lands on the other side, and something crosses it. */}

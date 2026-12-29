@@ -27,7 +27,7 @@ const PATH: Stop[] = [
     phase: "thinking",
   },
   {
-    name: "Six tools",
+    name: "The tools",
     owner: "ours",
     does: "Check the caller, quote, prepare, send or swap, look up a payment, hand over to a person. Each can say no.",
     phase: "thinking",
@@ -102,8 +102,8 @@ export function HowItWorks({ callState }: Props) {
       </div>
 
       <p className="fallback">
-        If Gemini can't be reached, a plain script takes the model's place. It uses the same six tools and the same
-        rules, and its replies appear as text.
+        If Gemini can't be reached, a plain script takes the model's place. It uses our tools and the same rules, and
+        its replies appear as text.
       </p>
     </section>
   );
