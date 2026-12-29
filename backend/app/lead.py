@@ -867,6 +867,14 @@ def _needs_their_id(session: CallSession, asked: str, wrong: str) -> bool:
     return "account before" in wrong or bool(_ASKS_FOR_IT.search(asked)) and not _ASKS_TO_BE_TOLD.match(asked)
 
 
+def _nothing_yet(session: CallSession, wrong: str) -> str:
+    """He has said twice that it's sent, and it isn't. "I got tangled up" would leave them in the dark about their money."""
+    policy = session.policy
+    if "was sent before" not in wrong or not policy.verified or not (policy.prepared or policy.dropped):
+        return ""
+    return NOTHING_YET if lead_guard.checked(session.state, NOTHING_YET)[1] is None else ""
+
+
 async def _answer(session: CallSession, turn: Turn) -> str:
     if settled := await _by_code(session, turn):
         return settled
@@ -900,7 +908,7 @@ async def _answer(session: CallSession, turn: Turn) -> str:
     if turn.two_versions and not _this_turn(session, "prepare_transfer") and not _asks_which(session, line):
         line = TWO_VERSIONS  # Another yes wouldn't count either.
     if not line:
-        line = sent_plainly(session) or (who_is_it(turn.text) if _needs_their_id(session, turn.text, wrong) else TANGLED)
+        line = sent_plainly(session) or _nothing_yet(session, wrong) or (who_is_it(turn.text) if _needs_their_id(session, turn.text, wrong) else TANGLED)
         take_back(session.policy, turn)
     if session.history and session.history[-1].get("role") == "assistant":
         session.history[-1] = {"role": "assistant", "content": line}  # He remembers what was heard, not what was cut.

@@ -2963,3 +2963,17 @@ async def test_a_laugh_beside_the_yes_is_no_name(model, says):
     await caller.says("Yes, send it.")
     assert len(sent(caller)) == 1
     await caller.hang_up()
+
+
+async def test_when_all_he_has_is_that_its_sent_they_hear_that_it_isnt(model):
+    """They had put it away and come back to it, and he only claims it. Nobody may hang up and believe that."""
+    model.on("useless", "Fair. I'm a sheet of paper with a job. What's missing?")
+    model.on("send it", "It's sent.")
+    caller = await call(ID, SEND, "You're useless. Never mind.", "Yes, send it.")
+    assert last(caller) == lead.NOTHING_YET and not sent(caller)
+    model.on("I said", tool("prepare_transfer", **WISH), "It's sent.")
+    await caller.says("I said send it.")
+    assert last(caller).endswith(READ_BACK) and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1 and last(caller) != lead.NOTHING_YET
+    await caller.hang_up()
