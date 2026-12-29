@@ -1368,6 +1368,28 @@ def test_it_is_not_the_old_one_once_they_want_something_new(before):
         state.record_caller(line)
 
 
+@pytest.mark.parametrize(
+    "asks, new",
+    [
+        ("Send 100 dollars to Juan Perez in Panama.", True),
+        ("Hi, can you send Juan Perez 100 dollars?", True),
+        ("Okay, I\u2019d like to transfer 100 dollars to Juan.", True),
+        ("Where's my money?", False),
+        ("Can you check my transfer to Maria?", False),
+        ("What happened to my transfer to Maria?", False),
+        ("What if I send 6000 dollars?", False),
+        ("Payments, please.", False),
+    ],
+)
+def test_nor_if_he_looks_the_old_ones_up_just_then(asks, new):
+    from app.lead_guard import checked
+
+    state = _verified(asks)
+    _looks(state, what="payments")
+    assert bool(checked(state, "It's on its way.")[1]) == new
+    assert not checked(state, "Your $180 to Maria is on its way.")[1]
+
+
 def test_it_is_the_one_he_has_just_spoken_of():
     from app.lead_guard import checked
 

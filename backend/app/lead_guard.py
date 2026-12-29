@@ -90,6 +90,9 @@ _AND_THEN = re.compile(r"^(\W*)(?:in |within )?((?:about |around |roughly )?[\w-
 _A_WISH = re.compile(  # "Send 100 to Juan." Not "Did you send it to Juan?", nor "Is the transfer to my sister there yet?".
     r"^(?!\W*(?:did|have|has|had|was|were|when|where|why)\b).*\b(?:send|pay|swap|buy|sell|(?<!\ba )(?<!\bmy )(?<!\bthe )(?<!\bthat )(?<!\bthis )(?:transfer|wire))\b[^.?!]*(?:\d|\b(?:hundred|thousand|fifty|twenty)\b|\bto (?:my\b|(?-i:[A-Z])))", re.IGNORECASE
 )
+_SEND_THIS = re.compile(  # Not "Can you check my transfer to Maria?" or "What if I send 6000?".
+    r"^\W*(?:(?:hi|hello|hey|ok|okay|please|now|and|so|then|can you|could you|i want to|i need to|i(?:['\u2019]d| would) like to|let['\u2019]s)\W+)*(?:(?:send|wire|pay)\b|transfer (?=\W*\d))", re.IGNORECASE
+)
 _SO_IS_THIS = re.compile(r"\b(?:too|as well|likewise)\W*$|\bso (?:is|has|did) (?:this|that|the|it)\b", re.IGNORECASE)
 _SO_OFTEN = re.compile(r"\b((?:[\w-]+ )?[\w-]+) times (?:in|out of) (?:a |every )?(?:100|hundred)\b", re.IGNORECASE)
 _IN_A_HUNDRED = re.compile(r"\b(?:in|out of) (?:a |every )?(?:100|hundred)\b", re.IGNORECASE)
@@ -226,6 +229,8 @@ def _it(state: CallState) -> list[dict[str, Any]] | None:
     be about that."""
     if any(_A_WISH.search(line) for line in state.caller_turns[state.it_at :]):
         return None
+    if state.it_at and "transfer_id" not in (state.it or {}) and _SEND_THIS.search(state.caller_turns[state.it_at - 1]):
+        return None  # He looked the old ones up while they wanted it.
     return [state.it] if state.it else list(state.paid.values())
 
 
