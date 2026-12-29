@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from app import gemini, limits
+from app import gemini, limits, loud
 from app.db import EventLog
 from app.ears import Sound
 from app.session import CallSession
@@ -165,4 +165,22 @@ async def test_a_yes_that_is_typed_twice_is_left_to_the_rules(google):  # noqa: 
     await _until(lambda: [event["text"] for event in caller.seen("you")][-3:] == ["Yes, send it.", "No, don't.", "Yes, send it."], 12)
     await asyncio.sleep(0.5)
     assert not caller.session.state.transfers()
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("words, typed, goes", [("Sure.", False, 0), ("Okay, sure.", False, 0), ("Yes, send it.", False, 1), ("Sure.", True, 1)])
+async def test_what_a_sure_to_type_it_to_me_is_about(google, hears, words, typed, goes):  # noqa: F811
+    """Said, it agrees to typing, and he reads it out again. Typed, it's what he asked for."""
+    caller = Caller()
+    await caller.turn()
+    await caller.says(ID)
+    await caller.says(SEND)
+    for _ in range(2):
+        await caller.session._ask_again(loud.BE_CERTAIN, "a test")
+        caller.turns += 1
+    assert caller.seen("agent")[-1]["text"] == loud.TYPE_IT
+    hears.update(text=words, seconds=0)
+    await caller.turn(*([{"type": "text", "text": words}] if typed else [SCRAP, {"type": "speech_end"}]))
+    assert len(caller.session.state.transfers()) == goes
+    assert goes or caller.seen("agent")[-1]["text"].endswith("Shall I send it?")
     await caller.hang_up()

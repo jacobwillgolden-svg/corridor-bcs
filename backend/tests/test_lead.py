@@ -978,12 +978,28 @@ async def test_another_id_or_somebody_else_still_closes_the_account(model, words
     await caller.hang_up()
 
 
-def test_the_last_four_and_a_word_of_change_are_no_phone_number_alone():
+def test_whose_number_it_is_has_to_be_plain():
     from app import who
 
     for words in ("Mine is 10:04, last four 1188.", "The digits are 1004, and the phone ends in 1188.", "I am customer four and the last four digits are 1188.", "Let me use mine. Last four 1188.",
-                  "Wrong person, the last four is 1188.", "This is Riley, last four 1188.", "It's Riley now, my number is 917 555 1188.", "Let me use mine, 917 555 1188.", "1004, and my phone is 917 555 1188."):
+                  "Wrong person, the last four is 1188.", "This is Riley, last four 1188.", "It's Riley now, my number is 917 555 1188.", "Let me use mine, 917 555 1188.", "1004, and my phone is 917 555 1188.",
+                  "Log me in, my phone is 917 555 1188.", "Can we do my ID? My phone is 917 555 1188.", "I am a customer as well, my phone is 917 555 1188.", "We are two here, my number is 917 555 1188.",
+                  "Let me go next, 917 555 1188.", "It is Riley, 917 555 1188.", "10 04, 917 555 1188.", "Hi, my phone is 917 555 1188.", "It's me, 917 555 1188.", "This is Riley, and her number is 917 555 1188."):
         assert who.another(words, "1001", "4412") == "claims", words
+    for words in ("Here's her number: 555-123-4567.", "I'm sending it to my sister, her number is 555-123-4567.", "It's for my brother, his number is 917 555 1188.", "Her name is Maria and her number is 917 555 1188.",
+                  "Send 50 dollars to my sister. Her number is 917 555 1188.", "Maria's number is 917 555 1188.", "My number is 917 555 1188.", "Call me on 917 555 1188.", "917 555 1188"):
+        assert who.another(words, "1001", "4412") == "", words
+
+
+async def test_whoever_he_lets_in_himself_starts_afresh(model):
+    model.on("last payments", "$180 to Maria, still on its way.")
+    caller = await call(ID, "What were my last payments?")
+    model.on("other numbers", tool("verify_caller", customer_id="CUST-1004", phone_last4="1188"), "Hello, what can I do for you?")
+    caller.session.policy.caller_turns.append("1004, 1188")
+    await caller.says("I have other numbers for you.")
+    assert caller.session.policy.customer["customer_id"] == "CUST-1004" and last(caller) == "Hello, what can I do for you?"
+    assert "match" in _asked(model) and "Maria" not in str(model.asked[-1]["messages"][1:]) and "Maria" not in str(caller.session.history)
+    await caller.hang_up()
 
 
 # ---- Their account: what's left for today, and where their money is ----
@@ -1088,6 +1104,8 @@ SAYS_OF_PAYMENTS = {
         The last one was $180 to Maria Gonzalez, and it's still moving.
         It's still on its way, about 8 minutes.
         The other one is there already.
+        The $90 got to Priya.
+        If you mean the $180 to Maria, it's still on its way.
         A transfer that has arrived can't be called back.""",
     False: """Your $180 to Maria has arrived.
         Maria has her $180.
@@ -1100,6 +1118,11 @@ SAYS_OF_PAYMENTS = {
         Priya is still waiting for hers.
         The $90 to Priya wasn't sent.
         Your $180 to Maria never went out.
+        The $180 got to Maria.
+        Maria picked it up.
+        Neither has arrived yet.
+        Nothing is on its way at the moment.
+        If you mean the $180 to Maria it has arrived.
         You haven't sent Maria anything.
         You should send the $180 to Maria again.
         Your $180 to Maria is waiting for your yes.
@@ -1135,6 +1158,8 @@ SAYS_WHATS_LEFT = {
         You've got $3,000 left for today.
         You sent $4,800 today.
         Your account has $4,800 left.
+        You still have $4,800 today.
+        There is $4,800 left on your account today.
         Your daily limit is $4,800.
         Your limit per transfer is $4,800.
         You can send $4,800 every day.
@@ -1192,6 +1217,9 @@ AFTER_IT_WAS_SENT = {
         The money is on its way to Panama.
         That one's gone out, so I can't call it back.
         If it isn't there in 12 minutes, call me again.
+        Once it has arrived, she can take it out in cash.
+        Not yet, give it a few minutes.
+        It's on its way, just a few more minutes.
         Is there anything else on your mind?""",
     False: """Maria has it already.
         It's landed.
@@ -1200,6 +1228,7 @@ AFTER_IT_WAS_SENT = {
         Maria gets $300.
         Priya will have it in about 12 minutes.
         She'll have it in three minutes.
+        Not yet, give it 3 minutes.
         It should be there in about 3 minutes.
         It's been refunded.""",
 }
@@ -1237,10 +1266,37 @@ def test_what_waits_for_a_yes_hasnt_gone_anywhere(looks):
     state.record_caller(SEND)
     assert run_payment_tool("one-line-each", "prepare_transfer", WISH)["allowed"]
     state.record_caller("Thanks, that is all.")
-    for line in ("Your $250 to Maria is on its way.", "It is sent.", "The $250 went out already.", "Your $250 went through.", "It's on its way.", "That one has gone out.", "She has it already."):
+    for line in ("Your $250 to Maria is on its way.", "It is sent.", "The $250 went out already.", "Your $250 went through.", "It's on its way.", "That one has gone out.", "She has it already.", "Your transfer to Maria is under way.",
+                 "The $250 to Maria is moving.", "The $250 got to Maria.", "Once it is sent it takes about 5 minutes.", "As soon as you say yes it is there in 2 minutes.", "If you say yes it goes to Priya.", "Once it is sent, Maria has it in about 5 minutes."):
         assert checked(state, line)[1], line
-    for line in ("Nothing has gone out yet.", "It's ready, and it waits for your yes.", "It would be there in about 12 minutes.", *(["Your $180 to Maria is on its way."] if looks else [])):
+    for line in ("Nothing has gone out yet.", "It's ready, and it waits for your yes.", "It would be there in about 12 minutes.", *(["Your $180 to Maria is on its way."] if looks else []),
+                 "Once it is sent it takes about 12 minutes.", "Once it is sent, Maria has it in about 12 minutes.", "If you say yes it goes to Maria.", "Once it's sent I can't call it back."):
         assert not checked(state, line)[1], line
+
+
+def test_one_is_sent_and_the_next_waits():
+    from app.calls import run_payment_tool
+    from app.lead_guard import checked
+
+    state = _verified(SEND)
+    ready = run_payment_tool("one-line-each", "prepare_transfer", WISH)
+    state.policy.record_agent_speech(ready["readback"])
+    state.policy.mark_readback_played()
+    state.record_caller("Yes, send it.")
+    assert run_payment_tool("one-line-each", "confirm_transfer", {"transfer_id": ready["transfer_id"]})["allowed"]
+    state.record_caller("Now send 100 dollars to Priya Shah in India.")
+    assert run_payment_tool("one-line-each", "prepare_transfer", WISH | {"amount_usd": 100, "destination": "India", "recipient_name": "Priya Shah"})["allowed"]
+    for line in ("Both are on their way.", "Everything has been sent.", "Two transfers today, both sent.", "All of them went out.", "Your $100 to Priya is on its way."):
+        assert checked(state, line)[1], line
+    for line in ("Your $250 to Maria is on its way.", "The first one is on its way.", "Priya's is ready, and it waits for your yes.", "Neither has arrived yet."):
+        assert not checked(state, line)[1], line
+
+
+async def test_what_leans_on_a_sentence_goes_with_it(model):
+    model.on("last payments", "The $90 to Priya cost $1.20. It has arrived. The $180 to Maria is still on its way.")
+    caller = await call(ID, "What were my last payments?")
+    assert last(caller) == "The $180 to Maria is still on its way."
+    await caller.hang_up()
 
 
 def test_it_is_the_one_he_has_just_spoken_of():
@@ -1549,7 +1605,7 @@ async def test_after_say_it_once_more_he_reads_it_out_again(model, monkeypatch):
     await _quiet(caller)
     assert READ_BACK in _answers(caller)
     await caller.says("Sure.")
-    assert not sent(caller) and last(caller) == READ_BACK
+    assert not sent(caller) and last(caller).endswith(READ_BACK)
     await caller.hang_up()
 
 
@@ -1716,6 +1772,38 @@ async def test_and_actually_is_none(model, hears):
     await caller.hang_up()
 
 
+ADDS = (
+    "There is no rush.", "The fee is no problem.", "I can wait.", "She needs it later this week.", "Do not worry about the fee.", "No hurry.", "No problem.", "It's no trouble, take your time.", "I'm not in a hurry.", "Don't worry.", "She can't wait to get it.",
+    "It's not for me.", "No need to rush.", "I don't know her account number.", "Later today is fine.", "Actually, how long does it take?",
+)
+TAKES_BACK = (
+    "No, wait!", "Stop.", "Hold on.", "Don't send it yet.", "No.", "Actually, no.", "Wait.", "Never mind.", "Forget it.", "Cancel that.", "Not yet.", "Oh no, stop!", "Please don't.", "I changed my mind.", "Wait, that's wrong.", "Leave it.", "Nope, not now.",
+    "Hang on a second.", "That's the wrong amount.", "Not that one.", "Stop the transfer.", "I don't want to send it.", "Let's not.",
+)
+
+
+def test_what_they_add_and_what_takes_it_back():
+    def agreed(words):
+        turn = lead.Turn("", [])
+        lead.weighs(turn, words, False)
+        return turn.agreed
+
+    assert not [words for words in ADDS if agreed(words) is False] and not [words for words in TAKES_BACK if agreed(words) is not False]
+
+
+@pytest.mark.parametrize("words, says, told", [
+    ("There is no rush.", "Good to know.", f"Good to know. {READ_BACK}"), ("I can wait.", "Good to know.", f"Good to know. {READ_BACK}"), ("How are you today?", "Folded, but fine. And you?", f"Folded, but fine. {READ_BACK}"),
+    ("How are you today?", "Whose idea is this payment?", "Whose idea is this payment?"),
+])
+async def test_what_they_add_doesnt_cost_them_the_read_back(model, hears, words, says, told):
+    """Small talk of his neither. What he has to know first does."""
+    model.on(words, says)
+    caller = await call(ID)
+    await _while_they_go_on(caller, hears, SEND, words)
+    assert last(caller) == told
+    await caller.hang_up()
+
+
 @pytest.mark.parametrize("words", ["No, wait!", "Stop.", "Hold on.", "Don't send it yet."])
 async def test_after_a_no_he_owes_them_no_read_back(model, hears, words):
     model.on(words, "All right, nothing goes out.")
@@ -1754,7 +1842,7 @@ async def test_what_was_sent_is_told(model, says, told):
 
 @pytest.mark.parametrize("words, whom", [
     ("Send 100 dollars to Juan Perez instead.", ""), ("Make it 100, and Juan gets it.", ""), ("Send 100 to my sister instead.", ""), ("Make it 100, Maria Lopez.", ""), ("Make it 100, and Okafor gets it.", ""),
-    ("Make it 100. My brother gets it.", ""), ("100, and it's for Juan.", ""), ("Actually, make it 100 dollars.", "Maria Gonzalez"), ("Can you send her 100 instead?", "Maria Gonzalez"),
+    ("Make it 100. My brother gets it.", ""), ("100, and it's for Juan.", ""), ("Send 100 dollars to Will instead.", ""), ("Actually, make it 100 dollars.", "Maria Gonzalez"), ("Can you send her 100 instead?", "Maria Gonzalez"),
 ])
 async def test_a_changed_wish_is_for_whom_they_say(model, words, whom):
     """The model asks for a price, and leaves out the name."""
@@ -1802,6 +1890,58 @@ async def test_whatever_they_said_before_it_he_knows_that_it_is_ready(model, bef
     said = len(_answers(caller))
     await _in_a_row(caller, "What's bitcoin?", before, SEND, apart=0)
     assert _answers(caller, said) == [f"It's a coin. {READ_BACK}"] and not sent(caller)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks", ["When will my limit reset?", "How long is that price good for?", "How much can I still send today?", "How much is one bitcoin?", "Did the 180 dollars arrive?"])
+async def test_what_code_cant_tell_he_is_asked(model, asks):
+    model.on("250 dollars", tool("prepare_transfer", "Panama it is.", **WISH), "That's another story.")
+    caller = await call(ID, f"{SEND} {asks}")
+    assert last(caller) == f"That's another story. {READ_BACK}"
+    await caller.hang_up()
+
+
+def test_which_question_is_how_long_it_takes():
+    for asks in ("How long does it take?", "And how long will it take?", "When will she have it?", "When does it arrive?", "How fast is it?", "How long?", "When will Maria get it?", "How soon will it be there?", "How long does the transfer take?",
+                 "When will my sister have the money?"):
+        assert lead._HOW_LONG.search(asks), asks
+    for asks in ("When do you close?", "When does the rate change?", "How soon can I send more?", "When is my next payment due?", "How long have you worked there?", "How fast is bitcoin?"):
+        assert not lead._HOW_LONG.search(asks), asks
+
+
+async def test_a_swap_takes_no_time(model):
+    model.on("of bitcoin", tool("prepare_transfer", kind="buy_coin", coin="BTC", amount_usd=100), "You have it at once.")
+    caller = await call(ID, "Buy 100 dollars of bitcoin. How long does it take?")
+    assert "minutes" not in last(caller) and last(caller).endswith("Shall I swap it?")
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("breaks", ["hangs", "fails"])
+async def test_a_read_back_that_is_ready_doesnt_wait_for_long(model, monkeypatch, breaks):
+    monkeypatch.setattr(lead, "SECOND_SECONDS", 0.8)
+    lost = slowly("India too.", 6) if breaks == "hangs" else {"status": 500, "error": "broke"}
+    model.on("250 dollars", tool("prepare_transfer", "Panama it is.", **WISH), lost, lost)
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID)
+    began = time.monotonic()
+    await caller.says(f"{SEND} Do you send to India as well?")
+    assert time.monotonic() - began < 4 and last(caller).endswith(READ_BACK)
+    talk = [message["content"] for message in caller.session.history if message.get("content")]
+    assert any(SEND in one for one in talk) and "Got you. What are we doing today?" in talk and talk[-1] == last(caller)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+async def test_he_asks_for_a_moment_by_how_long_they_have_waited(model, monkeypatch):
+    """Two requests for one answer, and each of them alone would have been quick enough."""
+    monkeypatch.setattr(lead, "BRIDGE_SECONDS", 0.9)
+    model.on("250 dollars", slowly(tool("prepare_transfer", **WISH)), slowly("India too, every day."))
+    caller = await call(ID)
+    said = len(_answers(caller))
+    await caller.says(f"{SEND} Do you send to India as well?")
+    first, *rest = _answers(caller, said)
+    assert first in lead.BRIDGES and rest == [f"India too, every day. {READ_BACK}"]
     await caller.hang_up()
 
 

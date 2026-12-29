@@ -676,6 +676,8 @@ class CallSession:
         if self._said_already(text) or typed_at is not None and self._typed_again(text):
             return
         self.said_misheard = False
+        if typed_at is None and self.line.strip() == loud.TYPE_IT and not loud._WHAT_TO_DO.search(text):
+            self._not_read_out()  # "Sure" agrees to typing it.
         said = Said(text, stopped_at, transcription_ms, typed_at, began_at, alone=not self.leads or self._stands_alone(text))
         said.adds = not (self.thinking and self._adds_nothing(text))
         self.waiting.append(said)
