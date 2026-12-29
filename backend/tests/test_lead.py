@@ -945,3 +945,34 @@ def test_he_is_told_that_one_step_is_enough():
     tools = {tool["function"]["name"]: tool["function"] for tool in make_agent("told", live=True).tools}
     assert "call prepare_transfer instead" in tools["get_quote"]["description"] and "kind send_coin" in tools["get_quote"]["description"]
     assert "never get a quote before it" in tools["prepare_transfer"]["description"] and "network" in tools["prepare_transfer"]["description"]
+
+
+# ---- Whose number it is ----
+
+
+@pytest.mark.parametrize("words", [
+    "My sister's number is 555-123-4567.", "My phone ends in 1188.", "You can text her on 917 555 1188.", "Her new cell phone is 020 7946 1188, if that helps.",
+    "My sister's number is 555-123-1004.", "Would 1010 dollars be all right? Her number is 555-123-4567.",
+])
+async def test_a_phone_number_alone_is_no_new_caller(model, words):
+    model.on(words, "Noted, but I can't call anybody.")
+    model.on("What do I have", "You have $3,000 in there.")
+    caller = await call(ID, "Send 250 dollars to Maria Gonzalez in Panama.", words)
+    assert last(caller).startswith("Noted") and caller.session.policy.verified and caller.session.policy.prepared
+    await caller.says("What do I have in my account?")
+    assert last(caller) == "You have $3,000 in there."
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("words", [
+    "I'm customer 1004.", "1004, and my phone ends in 1188.", "It's 1004 and the last four is 1188.", "My phone ends in 1188 and my customer ID is 1004.", "My phone number is 555-123-4567, I'm his wife.", "This is somebody else, my number is 555-123-4567.",
+])
+async def test_another_id_or_somebody_else_still_closes_the_account(model, words):
+    model.on(words, "What do you need?")
+    model.on("What do I have", "You have $3,000 in there.")
+    caller = await call(ID, "Send 250 dollars to Maria Gonzalez in Panama.", words)
+    policy = caller.session.policy
+    assert policy.prepared is None and (policy.customer or {}).get("customer_id") != "CUST-1001"
+    await caller.says("What do I have in my account?")
+    assert "3,000" not in last(caller)
+    await caller.hang_up()
