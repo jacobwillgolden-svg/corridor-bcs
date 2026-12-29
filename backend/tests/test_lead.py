@@ -2416,3 +2416,17 @@ async def test_but_not_when_it_answers_his_question(model):
     caller = await call(*READY, "My cat is on the table.", "Yes, go ahead, my friend.")
     assert last(caller) == "Then we leave it here."
     await caller.hang_up()
+
+
+# ---- What he says himself, and what code says for him ----
+@pytest.mark.parametrize("asks, says, told", [
+    ("How much is it to send money to India?", "The fee is $75.", lead.TANGLED), ("Is that quick?", "It gets there in seconds, guaranteed.", lead.TANGLED), ("What's bitcoin going to do?", "It'll go up.", lead.TANGLED),
+    ("What's my balance?", "Your balance is $3,000.", lead.TELL_WHO), ("Send 200 dollars to Maria in Panama.", "It's sent.", lead.DO_WHO),
+])
+async def test_he_asks_who_they_are_only_when_it_takes_that(model, asks, says, told):
+    """Nothing of his answer could be said, twice. "I can only tell you that once I know who you are" isn't so of a price."""
+    model.on(asks, says)
+    model.on("wasn't spoken", says)
+    caller = await call(asks)
+    assert last(caller) == told
+    await caller.hang_up()

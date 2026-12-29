@@ -703,6 +703,15 @@ def who_is_it(asked: str) -> str:
     return TELL_WHO if _ASKS_TO_BE_TOLD.match(asked) else DO_WHO
 
 
+def _needs_their_id(session: CallSession, asked: str, wrong: str) -> bool:
+    """Whether it's their ID that he can't answer without. A price, a rate or how it all works he can tell anybody."""
+    from app.policy import _ASKS_FOR_IT
+
+    if session.policy.verified:
+        return False
+    return "account before" in wrong or bool(_ASKS_FOR_IT.search(asked)) and not _ASKS_TO_BE_TOLD.match(asked)
+
+
 async def _answer(session: CallSession, turn: Turn) -> str:
     if settled := await _by_code(session, turn):
         return settled
@@ -726,7 +735,8 @@ async def _answer(session: CallSession, turn: Turn) -> str:
         log.info("turn %s: asked again, %s", session.turn_index, wrong)
         first = said
         said = await _ask(session, turn, wrong) or ""
-        kept, _ = _true_ones(session, said)
+        kept, again = _true_ones(session, said)
+        wrong = again or wrong
         session._replaced("The model", f"asked again: {wrong}", first, " ".join(kept))
     elif wrong:
         session._replaced("The guard", f"left out a sentence: {wrong}", said, " ".join(kept))
@@ -735,7 +745,7 @@ async def _answer(session: CallSession, turn: Turn) -> str:
     if turn.two_versions and not _this_turn(session, "prepare_transfer"):
         line = TWO_VERSIONS  # Another yes wouldn't count either, whatever he asks them.
     if not line:
-        line = sent_plainly(session) or (TANGLED if session.policy.verified else who_is_it(turn.text))
+        line = sent_plainly(session) or (who_is_it(turn.text) if _needs_their_id(session, turn.text, wrong) else TANGLED)
         take_back(session.policy, turn)
     if session.history and session.history[-1].get("role") == "assistant":
         session.history[-1] = {"role": "assistant", "content": line}  # He remembers what was heard, not what was cut.
