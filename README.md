@@ -140,7 +140,7 @@ The rest is his own words. These lines are still set, and most of them only stan
 | "Got those already." | The button for the two numbers was tapped again. |
 | "I heard you. I only need a plain yes…" | After a yes with something beside it, if he doesn't say so himself. |
 | "I've got two versions of that in my ear now…" | They said yes to one sum and had named another, if he doesn't ask which himself. |
-| "Nothing has gone out yet…" | The model tried twice to send without a yes. |
+| "Nothing has gone out yet…" | The model tried twice to send without a yes, or could only claim that it was sent. |
 | "The transfer is sent." "It takes about 12 minutes." "…nobody picks up on that end." | It has gone out, they asked how long, or the call was handed over, and he hasn't said so. |
 | "Hmm, one second." and seven like it | His answer takes longer than 3 seconds. |
 | "Still there?" "Are you still with me?" | Nobody says anything, and a transfer waits or the model has no words. |
