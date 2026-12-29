@@ -41,7 +41,7 @@ words differ from call to call. What the code allows doesn't.
 | --- | --- | --- |
 | The money rules | [`policy.py`](backend/app/policy.py) | Says no: to a caller it doesn't know, an amount over a limit or the balance, a price that has run out, a change after the read-back, and anything but a clear yes. |
 | The tools | [`tools.py`](backend/app/tools.py), [`calls.py`](backend/app/calls.py) | Everything the model asks for comes through here. Odd arguments are refused, and so is a transfer when the caller hasn't said that name, that country or any amount. |
-| The guard | [`guard.py`](backend/app/guard.py), [`lead_guard.py`](backend/app/lead_guard.py) | Reads each sentence before it is said, and compares its claims with what the tools gave. |
+| The guard | [`guard.py`](backend/app/guard.py), and when the model leads [`lead_guard.py`](backend/app/lead_guard.py), [`lead_facts.py`](backend/app/lead_facts.py) and [`lead_before.py`](backend/app/lead_before.py) | Reads each sentence before it is said, and compares its claims with what the tools gave. |
 | The caller's own words | [`hearing.py`](backend/app/hearing.py), [`calls.py`](backend/app/calls.py) | `calls.py` keeps what the caller said, apart from what the model says they said. `hearing.py` tells an amount or a name from the words around it. |
 | The plugin | [`backend/hermes_plugin`](backend/hermes_plugin/corridor-payments/__init__.py) | Describes the tools to the model, and hands each request to `calls.py`. It decides nothing. |
 | The script | [`script.py`](backend/app/script.py) | The clerk without a model, over our tools and the same rules. |
@@ -104,7 +104,12 @@ instructions ([`lead_prompt.py`](backend/app/lead_prompt.py)) give it a characte
   "Yes, send it. It's for her rent." doesn't count either: he reads the transfer out again, and the next plain yes sends it.
 - **The guard on every sentence** ([`lead_guard.py`](backend/app/lead_guard.py)). The model may put things its own way, but a figure has to
   come from a tool or from the caller. A sentence that fails is left out. If no more than half of the answer is left, the model is
-  asked once more.
+  asked once more. He can have looked something up, compared it and read it out. Anything else he says he has done, has heard from a bank or
+  knows the day of is stopped, because no tool gave him that.
+
+**It's a talk.** Somebody asks for two transfers at once, wanders off, comes back, asks why, or says "hold on". He goes along and picks up what is
+open: the second transfer needn't be said again, and "So, where were we?" brings the read-back. When nobody says anything he speaks up after 14
+seconds, or 45 after "hold on", at most twice.
 
 It has nine tools:
 
@@ -122,6 +127,29 @@ It has nine tools:
 
 `compare_ways`, `look_up_rate` and `look_at_account` are there only when the model leads. When an answer takes long he says so, and after two lost answers
 in a row the script takes that turn. [`test_lead.py`](backend/tests/test_lead.py) plays a model that behaves and one that doesn't.
+[`test_lead_attack.py`](backend/tests/test_lead_attack.py) plays made-up calls with a model that lies, and judges them by what was heard last and what
+was said to it. `ATTACK_CALLS=400` plays more of them. [`test_lead_says.py`](backend/tests/test_lead_says.py) holds 2,500 sentences that he may say or may not.
+
+The rest is his own words. These lines are still set, and most of them only stand in when he has none:
+
+| He says | When |
+| --- | --- |
+| "Corridor, hello. I've read the fine print…" | At the start. It's made beforehand, so nobody waits for it. |
+| "Please confirm: send $250 to…", and a warning such as "Check the zeros" before it | Before anything is sent. This one is never his to change. |
+| "I'd rather say it twice than send it wrong." and three like it | Code reads it out again by itself: a yes came too late, or the read-back was cut off. |
+| "Got those already." | The button for the two numbers was tapped again. |
+| "I heard you. I only need a plain yes…" | After a yes with something beside it, if he doesn't say so himself. |
+| "I've got two versions of that in my ear now…" | They said yes to one sum and had named another, if he doesn't ask which himself. |
+| "Nothing has gone out yet…" | The model tried twice to send without a yes. |
+| "The transfer is sent." "It takes about 12 minutes." "…nobody picks up on that end." | It has gone out, they asked how long, or the call was handed over, and he hasn't said so. |
+| "Hmm, one second." and seven like it | His answer takes longer than 3 seconds. |
+| "Still there?" "Are you still with me?" | Nobody says anything, and a transfer waits or the model has no words. |
+| "Sorry, I lost my thread for a second there…" | The model's answer never came. After the second time the script answers. |
+| "I got tangled up in my own fine print there…" | Nothing of two answers in a row could be said. |
+| "I can only tell you that once I know who you are…" | The same, and it takes an account. |
+| "I didn't catch that." and four for a loud room | No words, or a number or a yes that nobody could be sure of. |
+| "Keep it polite, please…", and goodbye the next time | [`manners.py`](backend/app/manners.py) has heard filth. |
+| "That's all the time I have for one call…" | At the end of the time, or after 60 things said. |
 
 ## Run it locally
 
@@ -154,7 +182,7 @@ uv pip install --python hermes/src/.venv/bin/python pytest pytest-asyncio   # On
 The tests of a call that the model leads run only with the switch on, and by themselves:
 
 ```sh
-(cd backend && AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_lead.py)
+(cd backend && AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_lead.py tests/test_lead_says.py tests/test_lead_attack.py)
 ```
 
 `npm run test:page` opens the built page in a real browser. It needs Playwright, which the page itself doesn't:
