@@ -311,7 +311,7 @@ class PolicyEngine:
         self.warned: set[tuple[Any, ...]] = set()  # Slips he has already spoken up about.
         self.verify_failures = 0
         self.verify_locked = False
-        self._last_wrong: tuple[int, str, str] | None = None
+        self._last_wrong: tuple[str, str, str] | None = None
         self.tries = tries  # The same visitor's wrong tries in earlier calls.
         self.agent_speech = ""
         self.readback_spoken = False
@@ -482,8 +482,8 @@ class PolicyEngine:
             self._somebody_else()  # The model checks the next one itself. The account of the one before is closed first.
         customer = self.crm.verify_identity(customer_text.strip(), phone_text.strip())
         if not customer:
-            again = (len(self.caller_turns), tried, phone_text.strip())
-            if again == self._last_wrong:  # The model and then the script, on the same words of the caller's.
+            again = (caller_digit_stream(self.caller_turns), tried, phone_text.strip())
+            if again == self._last_wrong:  # Code, the model and the script, on the same numbers. "Hello?" after them is no other try.
                 return PolicyResult(False, "verification failed", stage=self.stage)
             self._last_wrong = again
             return self._verify_failed(tried)

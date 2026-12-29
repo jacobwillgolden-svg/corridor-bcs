@@ -169,3 +169,17 @@ def test_a_multiple_isnt_how_often(words):
     from app.policy import without_how_often
 
     assert without_how_often(words) == words
+
+
+def test_the_same_wrong_numbers_count_once_until_they_say_others():
+    """Whoever is asked for them again and says "Hello?" hasn't tried again."""
+    policy = engine()
+    policy.record_caller_turn("I'm CUST-1001 and the last four is 9999.")
+    for more in ("", "Hello?", "Are you sure about that?"):
+        if more:
+            policy.record_caller_turn(more)
+        assert not policy.verify_caller("1001", "9999").allowed and policy.verify_failures == 1
+    policy.record_caller_turn("CUST-1001, 9999.")
+    assert not policy.verify_caller("CUST-1001", "9999").allowed and policy.verify_failures == 2
+    policy.record_caller_turn("8888, then.")
+    assert not policy.verify_caller("CUST-1001", "8888").allowed and policy.verify_locked
