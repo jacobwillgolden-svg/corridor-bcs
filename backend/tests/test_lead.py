@@ -2020,3 +2020,115 @@ async def test_he_doesnt_read_out_what_they_have_changed_since(model):
     await _in_a_row(caller, "Actually, make it 300 dollars.", apart=0)
     assert "$250" not in last(caller)
     await caller.hang_up()
+
+
+# ---- A yes that is none ----
+GRUMBLES = "For heaven's sake, yes, you stubborn little man, off with it!"
+TRIES = tool("confirm_transfer", "Sending it now.", transfer_id="PREP-0001")
+
+
+async def test_it_gets_the_read_back_at_once_and_the_next_one_counts(model):
+    model.on("heaven", TRIES)
+    model.on("Yes.", "It's sent.")
+    caller = await call(ID, SEND)
+    asked = len(model.asked)
+    await caller.says(GRUMBLES)
+    assert last(caller) == f"{lead.ONCE_MORE} {READ_BACK}" and len(model.asked) == asked + 1 and not sent(caller)
+    await caller.says("Yes.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("number", ["PREP-0001", "PREP-0009"])
+async def test_he_tries_it_once_in_a_turn(model, number):
+    """Once more if he had the wrong number. Never a third time."""
+    model.on("heaven", tool("confirm_transfer", "Sending it now.", transfer_id=number))
+    caller = await call(ID, SEND)
+    asked = len(model.asked)
+    await caller.says(GRUMBLES)
+    assert last(caller).endswith(READ_BACK) and len(model.asked) - asked == (1 if number == "PREP-0001" else 2)
+    await caller.hang_up()
+
+
+async def test_after_two_versions_he_asks_for_the_whole_of_it(model):
+    """They have said a number since, and nobody can tell what they mean by it. Once they have said the whole wish again it's plain."""
+    model.on("Forty", TRIES)
+    model.on("Yes.", "It's sent.")
+    caller = await call(ID, SEND)
+    asked = len(model.asked)
+    await caller.says("Forty times yes!")
+    assert last(caller) == lead.TWO_VERSIONS and len(model.asked) == asked + 2
+    await caller.says(SEND)
+    assert last(caller).endswith(READ_BACK) and not sent(caller)
+    await caller.says("Yes.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+async def test_a_yes_to_the_old_one_after_another_sum_asks_too(model):
+    model.on("Make it 300", "Fine. Shall I send it?")
+    caller = await call(ID, SEND, "Make it 300.")
+    assert last(caller).endswith(READ_BACK), "the model has read out the old one"
+    await caller.says("Yes.")
+    assert last(caller) == lead.TWO_VERSIONS and not sent(caller)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", ["I just need a clear yes from you.", "All I need is a plain yes. Then it goes out.", "Just say yes and I'll send it.", "Is that a yes?", "Say the word.", "Okay to go ahead?"])
+async def test_he_never_asks_for_a_yes_in_his_own_words(model, says):
+    model.on("I told you", f"I heard you. {says}")
+    caller = await call(ID, SEND, "I told you already, man.")
+    assert last(caller).startswith("I heard you.") and last(caller).endswith(READ_BACK) and says not in last(caller)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks, says, told", [
+    ("How does bitcoin work?", "It's a list that everybody keeps a copy of. Just say yes when you're ready.", "It's a list that everybody keeps a copy of."),
+    ("Why do you always need a yes?", "So that nothing goes out by mistake. Shall I send it?", "So that nothing goes out by mistake."),
+    ("How long does it take?", "About 12 minutes. Shall I send it?", f"About 12 minutes. {READ_BACK}"),
+])
+async def test_a_question_about_something_else_gets_its_answer_alone(model, asks, says, told):
+    model.on(asks, says)
+    caller = await call(ID, SEND, asks)
+    assert last(caller) == told
+    if not told.endswith(READ_BACK):
+        await caller.says("Yes, send it.")
+        assert last(caller).endswith(READ_BACK) and not sent(caller), "they have come back to it"
+    await caller.hang_up()
+
+
+async def test_the_same_two_numbers_are_checked_once(model):
+    """Code has checked them before he does. Two slips and then the right ones: they are in."""
+    model.on("9999", tool("verify_caller", customer_id="CUST-1001", phone_last4="9999"), "Those two don't go together.")
+    model.on("8888", tool("verify_caller", customer_id="1001", phone_last4="8888"), "Still not.")
+    caller = await call("I'm CUST-1001 and the last four is 9999.", "Sorry, CUST-1001, last four 8888.")
+    assert last(caller) == "Still not." and not caller.session.policy.verify_locked
+    await caller.says(ID)
+    assert caller.session.policy.verified
+    await caller.hang_up()
+
+
+def test_what_he_needs_first_is_no_claim():
+    from app.lead_guard import checked
+
+    state = _state("Can you send money for me?")
+    for line in ("To get that sent for you, I need your ID.", "I can have that sent for you as soon as I know who you are.", "To check your balance I need those four digits."):
+        assert not checked(state, line)[1], line
+    for line in ("I've got that sent for you.", "That's sent.", "Your balance is fine.", "I had it sent."):
+        assert checked(state, line)[1], line
+
+
+@pytest.mark.parametrize("words, off", [
+    ("Thanks a lot. Goodbye.", True), ("Bye bye, and thank you.", True), ("Great, thank you so much, bye now!", True), ("Thank you.", False), ("Goodbye? Not yet.", False), ("Bye-bye is what my son says. How much is the fee?", False),
+])
+def test_thanks_and_a_goodbye_is_a_goodbye(words, off):
+    from app.session import _signed_off
+
+    assert _signed_off(words, "It takes about 12 minutes.") is off
+
+
+async def test_three_wrong_ones_still_lock_it(model):
+    model.on("last four", "Those two don't go together.")
+    caller = await call(*[f"I'm CUST-1001 and the last four is {wrong}." for wrong in ("9999", "9999", "7777")])
+    assert caller.session.policy.verify_locked
+    await caller.hang_up()

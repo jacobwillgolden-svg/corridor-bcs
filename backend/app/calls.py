@@ -80,6 +80,7 @@ class Ending:
 
     stop: Callable[[], Any]
     line: str = ""
+    alone: bool = False  # Without what he had said as he tried.
 
 
 @dataclass
@@ -101,6 +102,8 @@ class CallState:
     paid: dict[str, dict[str, Any]] = field(default_factory=dict)  # Their payments that he has seen on this call, each with a status of its own,
     it: dict[str, Any] | None = None  # the one he has just sent or looked up,
     it_at: int = 0  # after how many lines of theirs,
+    refused: tuple[int, str] = (-1, "")  # A yes that was none, after how many lines of theirs, and why. He can't make one of it, so he tries once.
+    not_theirs: tuple[str, int, dict[str, Any]] = ("", 0, {})  # The two numbers that weren't accepted, after how many lines, and what the rules said.
     about: list[dict[str, Any]] | None = None  # and the one he has just spoken of.
     warning: tuple[tuple[Any, ...], str] = ((), "")  # For which transfer, and what has to be said before it's read out, until they have heard that.
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
@@ -288,6 +291,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
             result = {"allowed": False, "policy": "refused", "reason": STILL_TALKING, "stage": state.policy.stage}
         elif name in lead.NEW_TOOLS:
             result = getattr(lead, name)(state, payload)
+        elif state.leading and (known := lead.settled(state, name, payload)):
+            result = known
         elif state.leading and name == "get_quote" and (ready := lead.at_once(state, payload)):
             name, result = "prepare_transfer", ready
         elif state.leading and name == "prepare_transfer":
@@ -336,6 +341,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         state.guard.learned(result)
         if state.leading:
             lead_guard.remember(state, result)
+            if name == "verify_caller" and not result.get("allowed"):
+                state.not_theirs = (lead.two_numbers(payload), len(state.caller_turns), result)
             if result.get("heads_up") and state.policy.prepared:
                 state.warning = (lead.what_it_is(state.policy.prepared), str(result["heads_up"]))
         if name == "confirm_transfer" and result.get("allowed"):
@@ -343,7 +350,7 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         dropped = quoted and not state.policy.open_quotes and name == "verify_caller"
         state.tool_events.append({"name": name, "args": payload, "result": result, "dropped": dropped, "switched": switched})
         if state.ending and state.leading:
-            state.ending.line = lead.last_word(state, name, result)
+            state.ending.line, state.ending.alone = lead.last_word(state, name, result), name == "confirm_transfer"
             if state.ending.line:
                 state.ending.stop()
         elif state.ending:

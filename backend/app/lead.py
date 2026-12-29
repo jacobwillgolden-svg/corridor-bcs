@@ -32,7 +32,7 @@ ON = os.getenv("AGENT_LEADS", "").strip().lower() in {"1", "true", "yes", "on"}
 MODEL = os.getenv("AGENT_MODEL", "").strip()  # Empty: the same one as always.
 WAIT_SECONDS = 14.0
 ONE_TRY_SECONDS = 7.5  # Nine answers in ten are there in 5.5 s. What takes longer hangs, and is asked again.
-BRIDGE_SECONDS = 3.2  # A short pause is a person thinking. He says so only when it gets long, or it sounds like a machine too.
+BRIDGE_SECONDS = 4.2  # A short pause is a person thinking. After 3.2 s a third of his "one moments" came less than a second before the answer.
 AGAIN_SECONDS = 8.0  # What failed sooner than this is asked once more.
 SECOND_SECONDS = 5.0  # A read-back that is ready waits no longer for what else he has to say.
 MOST_TOKENS = 1000  # His thinking is counted in it.
@@ -319,8 +319,47 @@ def hand_over(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+ONCE_MORE = "Let me read that once more, so we both mean the same thing."
+TWO_VERSIONS = "I've got two versions of that in my ear now. Tell me the whole thing once more, and I'll read it back."
+FROM_THE_TOP = "Let's take that from the top. What shall I send, and to whom?"
+CHANGED = "changed amount after the read-back"  # Or another name, or another country.
+
+
+def two_numbers(args: dict[str, Any]) -> str:
+    return "|".join(re.sub(r"\D", "", str(args.get(key) or "")) for key in ("customer_id", "phone_last4"))
+
+
+def settled(state: CallState, name: str, args: dict[str, Any]) -> dict[str, Any] | None:
+    """What the rules have said to the same thing already, and the caller has said nothing new. Trying again took him up to 14 s, and a wrong ID
+    that code had checked before him counted twice."""
+    from app import who
+
+    at, why = state.refused
+    if name == "confirm_transfer" and at == len(state.caller_turns):
+        return {"allowed": False, "policy": "refused", "reason": why, "stage": state.policy.stage}
+    pair, at, result = state.not_theirs
+    if name == "verify_caller" and pair and pair == two_numbers(args) and not any(re.search(r"\d", who.write_digits(line)) for line in state.caller_turns[at:]):
+        return dict(result)
+    return None
+
+
+def _no_yes_yet(state: CallState, why: str) -> str:
+    """He can't make a yes of what was none. Code reads the transfer out again at once, and the next plain yes counts. What else is wrong he may
+    put right himself, but he doesn't try the same thing twice."""
+    from app.calls import _ASK_AGAIN, STILL_TALKING
+
+    again, state.refused = state.refused[0] == len(state.caller_turns), (len(state.caller_turns), why)
+    if why == STILL_TALKING:
+        return ""
+    if state.policy.prepared and (why in _ASK_AGAIN or again and why != CHANGED) and (back := _read_again(state)):
+        return f"{ONCE_MORE} {back}"
+    return "" if not again else TWO_VERSIONS if why == CHANGED else FROM_THE_TOP
+
+
 def last_word(state: CallState, name: str, result: dict[str, Any]) -> str:
     """Only the read-back is ours word for word. Everything else he tells them himself."""
+    if name == "confirm_transfer" and not result.get("allowed"):
+        return _no_yes_yet(state, str(result.get("reason")))
     if name != "prepare_transfer" or not result.get("readback"):
         return ""
     return f"{result.get('heads_up') or ''} {result['readback']}".strip()
@@ -477,12 +516,15 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
             turn.news, turn.agreed = "The caller said yes and went on talking, so nothing was sent.", True
         elif session.policy.prepared and result.get("reason") in _ASK_AGAIN and (again := await asyncio.to_thread(_ready_again, session)):
             session._because("the code", "a yes that came too late for the read-back, so he reads it out again")
-            return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
+            return session._note_turn(turn.text, _with_the_warning(session, f"{ONCE_MORE} {again}"))
+        elif session.policy.prepared and result.get("reason") == CHANGED:
+            session._because("the code", "a yes, but they had said something else before it, so he asks for the whole of it")
+            return session._note_turn(turn.text, TWO_VERSIONS)
         else:
             turn.news = f"The caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
     elif session.policy.prepared and _agrees_to_nothing(session, turn) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "a yes to a line that asked for nothing but the words, so he reads it out again")
-        return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
+        return session._note_turn(turn.text, _with_the_warning(session, f"{ONCE_MORE} {again}"))
     elif session.policy.prepared and _the_same_id(session, turn.text) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "the same two numbers once more, so he goes on with the read-back")
         return session._note_turn(turn.text, _with_the_warning(session, f"Got those already. {again}"))
@@ -765,15 +807,19 @@ def _the_same_id(session: CallSession, caller_text: str) -> bool:
 
 
 def _ready_again(session: CallSession) -> str:
+    return _read_again(session.state)
+
+
+def _read_again(state: CallState) -> str:
     """The same one once more, through all the checks: what was said since may sound like a scam. Empty: not any more."""
     from app.tools import run_tool
 
-    prepared = session.policy.prepared
-    with session.state.lock:
-        result = run_tool(session.policy, "prepare_transfer", {"quote_id": prepared.quote_id, "recipient_name": prepared.recipient_name})
-        session.state.guard.learned(result)
-        lead_guard.remember(session.state, result)
-    return last_word(session.state, "prepare_transfer", result) if result.get("allowed") else ""
+    prepared = state.policy.prepared
+    with state.lock:
+        result = run_tool(state.policy, "prepare_transfer", {"quote_id": prepared.quote_id, "recipient_name": prepared.recipient_name})
+        state.guard.learned(result)
+        lead_guard.remember(state, result)
+    return last_word(state, "prepare_transfer", result) if result.get("allowed") else ""
 
 
 def _sent_plainly(session: CallSession) -> str:
@@ -810,7 +856,8 @@ async def _ask(session: CallSession, turn: Turn, wrong: str = "", within: float 
         started = time.monotonic()
         task = asyncio.create_task(asyncio.to_thread(session._run_hermes, text, True))
         try:
-            if not bridged and not await _there(session, task, BRIDGE_SECONDS - (time.monotonic() - waits_since)) and not session.they_speak():
+            silent = BRIDGE_SECONDS - (time.monotonic() - waits_since)
+            if not bridged and not (within and silent >= within) and not await _there(session, task, silent) and not session.they_speak():
                 bridged, session.bridged_turn = True, session.turn_index
                 session.moment_turn = session.turn_index
                 await session._say_line(bridge(session), fixed=True)
@@ -886,6 +933,29 @@ _WANTS_TO_KNOW = re.compile(  # "Did somebody tell you to do this?" The transfer
 )
 
 
+_ASKS_FOR_A_YES = re.compile(  # In words of his own. It wouldn't count: there's something between the read-back and that yes.
+    r"\b(?:say|saying|hear|need|give me|want|waiting for|takes|just|only)(?: (?:me|you|to|is|a|an|the|your|that|one|just|clear|plain|simple|little|single|quick|word|explicit))* [\"'\u201c\u2018]?(?:yes|go-ahead)\b|"
+    r"\b(?:yes or no|is that a yes|say the word|give me the (?:word|nod))\b|\b(?:confirm|go ahead|ready|okay|good to go)\b[^.?!]*\?", re.IGNORECASE
+)
+_YES_ISH = re.compile(r"\b(?:yes|yeah|yep|yup|sure|okay|ok|go ahead|do it|send|swap|confirm\w*|said|told|again|already|want|please)\b", re.IGNORECASE)
+_OF_THE_TRANSFER = re.compile(r"\b(?:it|that|this|she|he|they|her|him|fees?|costs?|long|arriv\w*|rates?|transfer|money|gets?|receives?|amount|network|read|minutes?)\b", re.IGNORECASE)
+
+
+def _without_the_asking(said: list[str]) -> list[str]:
+    """"All I need is a yes. Then it goes out." The second one leans on the first."""
+    from app.session import _ASKS_TO_SEND
+
+    asks = [bool(_ASKS_TO_SEND.search(part) or _ASKS_FOR_A_YES.search(part)) for part in said]
+    return [part for at, part in enumerate(said) if not asks[at] and not (at and asks[at - 1] and re.match(r"\W*(?:and |so )?(?:then|after that)\b", part, re.IGNORECASE))]
+
+
+def _wanders(text: str) -> bool:
+    """"How does bitcoin work?" "Why do you need a yes?" That one gets its answer, and no read-back."""
+    asks = text.rstrip().endswith("?") or re.match(r"\W*(?:what|who|where|which|why|how|tell me|explain)\b", text, re.IGNORECASE)
+    why = re.search(r"\bwhy\b[^.?!]*\b(?:yes|ask\w*|confirm\w*|read)\b", text, re.IGNORECASE)
+    return bool(asks) and bool(why or not _YES_ISH.search(text) and not _OF_THE_TRANSFER.search(text))
+
+
 def with_read_back(session: CallSession, answer: str) -> str:
     """A yes counts only for the read-back, so whenever he asks for one, the read-back is the last thing he says."""
     from app.session import _ASKS_TO_SEND
@@ -897,10 +967,14 @@ def with_read_back(session: CallSession, answer: str) -> str:
     if ours and not after.strip():
         return answer
     twice = bool(session.turn) and session.turn.twice
+    asks = _ASKS_TO_SEND.search(answer) or _ASKS_FOR_A_YES.search(answer)
+    wanders = asks and not ours and not _this_turn(session, "prepare_transfer") and _wanders(session.turn.text if session.turn else "")
+    if wanders and (rest := _without_the_asking(sentences(answer))):
+        return " ".join(rest)  # The transfer waits until they come back to it.
     owed = not ours and (twice or not _WANTS_TO_KNOW.search(answer)) and _owes_it(session, prepared)
-    if not ours and not owed and not _ASKS_TO_SEND.search(answer) and "Please confirm" not in answer:
+    if not ours and not owed and not asks and "Please confirm" not in answer:
         return answer
-    rest = [part for part in sentences(before) if not _ASKS_TO_SEND.search(part) and not part.startswith("Please confirm") and not (owed and part.endswith("?"))]
+    rest = [part for part in _without_the_asking(sentences(before)) if not part.startswith("Please confirm") and not (owed and part.endswith("?"))]
     if rest and not owed and _this_turn(session, "look_up_rate", "look_at_account") and not _this_turn(session, "prepare_transfer"):
         return " ".join(rest)  # They asked about something else. A yes after it gets the read-back first.
     return " ".join([*(part for part in rest if not _says_it_too(part, prepared)), prepared.readback])
