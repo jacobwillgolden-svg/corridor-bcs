@@ -68,6 +68,17 @@ _SOMEBODY_ASKS = re.compile(  # What somebody else says, or what they may want i
     r"^\W*(?:(?:and|but|so|well|also|now)\W+)*(?:if|when|whenever|once) (?:(?:somebody|someone|anybody|anyone|they|he|she|a (?:stranger|caller|man|woman)|people|the (?:bank|police)|(?-i:[A-Z][a-z]+))(?:'s)?(?: \w+){0,3}? (?:tells?|telling|asks?|asking|says?|saying|calls?|calling|wants?|rush\w*|push\w*|pressur\w*|claim\w*|insist\w*|offer\w*|promis\w*)|"
     r"you(?:'d| would)?(?: \w+)? (?:want|make|mean|meant|prefer|rather|like|change|said))\b[^,.;!?]*,", _I
 )
+_IDIOMS = tuple((re.compile(said, _I), means) for said, means in (  # Money's words in no money's sense.
+    (r"\bfeel free\b(?: to)?", "please"), (r"\bfree (?:advice|spirit|speech|country|hand|will|time|evening|day|weekend|as a \w+)\b", "good advice"), (r"\b(?:i'm|i am|you're|you are|we're|she's|he's) free\b(?! (?:of charge|of fees))", "I have time"),
+    (r"\bnothing(?:'s| is| in life is| in life's) (?:ever |really |entirely )?free\b|\bno such thing as (?:a )?free\b(?: lunch)?|\b(?:doing )?nothing(?:'s| is) free\b", "that's life"),
+    (r"\bfree to (?=(?:ask|say|go|think|talk|change|leave|look|laugh|choose|call|wander)\b)", "welcome to "),
+    (r"\bno (?:upper )?limits? (?:to|on) (?:my|your|his|her|their|the) (?!account|transfers?|payments?|dollars|coins|swaps|daily|amount)\w+", "plenty of it"), (r"\b(?:off|the sky's the) limits?\b(?= )?", "far"), (r"\bthat's (?:the|my) limit\b(?= (?:of|for) (?:jokes|paper|patience))", "that's it"),
+    (r"\bas (?:much|far|little) as i (?:can|could|may|know|dare)(?: \w+)?\b", "all I can say"), (r"\byou're (?:quite |perfectly |absolutely |very much )?allowed to (?!send|swap|move|pay|transfer)\w+", "you may"),
+    (r"\b(?:cost(?:s|ing)?|los(?:e|es|ing)) (?:you |me |any |no |some |a little |much )*(?:sleep|time|patience|face|weight|hair|heart|nerve|nerves|breath)\b(?: over)?", "worries you"),
+    (r"\b(?:nothing|not much|little) to (?:worries you|lose sleep over|worry about)\b(?=[^.?!]*\W*$)", "fine"), (r"\b(?:goes|went|gone|sails|flew) (?:right |straight |clean )?(?:over|through|to|out of) (?:my|your) (?:head|mind)\b", "was lost on me"),
+    (r"\bi(?:'ve| have) (?:just |already )?let (?:go of (?:it|that)|you (?:talk|go on|finish|wait))\b", "that's behind me"), (r"\bi(?:'ve| have) (?:just |also |even )?brought (?:a|an|my|some|the)\b", "I have a"),
+    (r"\bno (?:customer )?ID (?:needed|required|necessary)\b(?! (?:to (?:send|swap|pay)|for (?:sending|swaps?|your)))", "no need"),
+))
 _CANT_SAY = re.compile(  # "Whether it'll work tomorrow I can't tell you." Either way round it tells nothing.
     r"\b(?:whether|if|which|who|what|why|how|when|where)\b(?:[^,;:.!?]|[,.](?=\d))*?,? (?:i|we)(?: (?:can't|cannot|couldn't|don't|won't|wouldn't|may not)(?: \w+)? (?:say|tell|know|see|promise)(?: you)?|'d have to (?:try|look|check|ask|guess))\b|"
     r"\b(?:i|we) (?:can't|cannot|couldn't|don't|won't|wouldn't)(?: \w+)? (?:say|tell|know|see|promise)(?: you)? (?:whether|if|which|why|how|when|what)\b[^,;:.!?]*", _I
@@ -151,6 +162,13 @@ def _after(state: CallState) -> float | None:
 
 def _near(one: float, other: float, much: float = 0.006) -> bool:
     return abs(one - other) <= much
+
+
+def without_idioms(text: str) -> str:
+    """"Feel free to think out loud." "There's no limit to my patience." Neither speaks of a fee or a limit."""
+    for said, means in _IDIOMS:
+        text = said.sub(means, text)
+    return text
 
 
 def without_small_talk(state: CallState, text: str) -> str:
@@ -575,7 +593,7 @@ _HE_DOES = frozenset(  # What a clerk with a few tools can have done. Nothing el
     "grown listened counted quoted tried waited caught used mentioned explained done set started stopped dropped left prepared lined remembered nothing no a an the your this that it to all both two three plenty some any one time room everything half only enough "
     "my more never not always still felt wondered worn sat stood spoken wanted needed changed repeated added corrected fixed mixed misheard mistaken misread swallowed laughed enjoyed liked loved held turned cut paper opinions four five six another".split()
 )
-_DONE = frozenset("put taken sent held cut let paid bought sold given told kept made set spoken written left lent got sped rung brought drawn frozen hidden thrown withdrawn undone split spent shut".split())  # "I have time" is no deed.
+_DONE = frozenset("put taken sent held cut let paid bought sold given told kept made set spoken written left lent got sped rung drawn frozen hidden thrown withdrawn undone split spent shut".split())  # "I have time" is no deed.
 _ONLY_TALK = {  # And these only of what is said, or of nothing at all.
     "taken": r"(?:the|that|it|this|your|a) (?:down|note|last|word|point|look|joke|time|first|second|name|hint)|note|it (?:in|down|as|out of the)|that (?:in|down|as)", "put": r"(?:it|that|this|them|the words?) (?:badly|well|down|like|in|together|another|plainly|simply)|together",
     "called": r"worse|worst|things|names|better|a \w+|it", "given": r"(?:you|it) (?:the (?:price|figures?|fee|short|long)|all|both|a (?:price|figure|hard|bit)|it|some|my|two|every)|up", "asked": r"(?:you|that|it|too|before|twice|once|already|a|for (?:your|the|a (?:yes|name))|myself|because|whose)\b",

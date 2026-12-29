@@ -198,3 +198,12 @@ SMALL_TALK = """
 def test_nothing_stops_his_small_talk(name):
     wrong = [line for line in (one.strip() for one in SMALL_TALK.strip().splitlines()) if checked(MAKE[name](), line)[1]]
     assert not wrong
+
+
+@pytest.mark.parametrize("name, line", [
+    ("hello", "Sending is free today."), ("hello", "There's no limit on your account."), ("hello", "You're allowed to send that."), ("hello", "No ID needed to send it."), ("hello", "No limit to what you can send."),
+    ("waits", "It's free, so feel free to say yes."), ("waits", "I've let it go out."), ("compared", "Feel free, there's no fee."), ("known", "There's no limit to the dollars you can send."),
+])
+def test_an_idiom_hides_no_claim(name, line):
+    """"Feel free", "there's no limit to my patience" and "no ID needed for being curious" are taken out before the check. These aren't those."""
+    assert checked(MAKE[name](), line)[1]
