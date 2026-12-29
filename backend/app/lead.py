@@ -370,20 +370,24 @@ def _why_again(state: CallState) -> str:
 _THE_YES_IN_IT = re.compile(r"\b(?:yes|yeah|yep|yup|send it|swap it|go ahead|do it)\b", re.IGNORECASE)  # "Okay" and "sure" are said to anything.
 _WANTS_MORE = re.compile(  # A question, another wish, or something about this one that he may have to change. In doubt it's one of them.
     r"\b(?:what|who|whom|whose|where|which|why|how|when|whether|tell me|explain|show me|remind me|can you|could you|would you|will you|check|confirm the|just the|make it|change|switch|instead|rather|actually|also|another|one more|the same|"
-    r"then|next|first|before|after|later|once|tomorrow|tonight|\w+day|week|month|half|double|twice|part|less|more|rest|all of it|bank|balance|account|card|network|base|solana|tron|arbitrum|coins?|bitcoin|btc|ether\w*|eth|usd[ct]?|tether|"
+    r"then|next|first|before|after|later|once|today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day|week|month|half|double|twice|part|less|more|rest|all of it|bank|balance|account|card|network|base|solana|tron|arbitrum|coins?|bitcoin|btc|ether\w*|eth|usd[ct]?|tether|"
     r"dollars?|name|address|number|country|spell\w*|to (?:my|our|her|his|their|the|a|an))\b", re.IGNORECASE
 )
 _SOMEBODY_ELSE_WANTS_IT = re.compile(  # Whether they are being pushed is for him to ask, and not for code to talk over. "I told you, yes" is their own.
     r"(?<!\bi )(?<!\bi've )(?<!\bi already )(?<!\bi just )\b(?:told|said|asked)\b|\b(?:says?|tells?|telling|ordered|somebody|someone|(?:wants?|needs?|makes?|making|made) me|police|officer|agent|boss|irs|court|lawyer|support|security|"
     r"arrest\w*|jail|prison|threat\w*|scam\w*|secret|prize|online|phone|must|(?:have|has|had|got|need|needs|supposed) to)\b", re.IGNORECASE
 )
+_SEND_IT = re.compile(r"\b(?:send it|swap it|go ahead|do it)\b", re.IGNORECASE)  # Said of the transfer, whatever he said last.
 MOST_BESIDE = 40  # Words. With more of them it's a story, or a television.
 
 
 def _yes_and_more(session: CallSession, turn: Turn) -> bool:
-    """"Yes, send it. It's for her rent." They answer the read-back, and it's no plain yes only for what they say beside it. Nothing is sent on that."""
+    """"Yes, send it. It's for her rent." They answer the read-back, or come back to it, and it's no plain yes only for what they say beside it.
+    Nothing is sent on that."""
     policy, said = session.policy, turn.text.replace("\u2019", "'")
-    if not policy.prepared or not policy.readback_played or policy.readback_played_at is None or not turn.line.rstrip().endswith(policy.prepared.readback):
+    if not policy.prepared or not policy.readback_played or policy.readback_played_at is None:
+        return False
+    if not turn.line.rstrip().endswith(policy.prepared.readback) and (_WANTS_TO_KNOW.search(turn.line) or not _SEND_IT.search(said)):
         return False
     if session.how.noisy and not session.typed_at or len(said.split()) > MOST_BESIDE:
         return False  # Songs say yeah too.
@@ -803,7 +807,8 @@ _SAYS_DONE = re.compile(
 
 def _and_its_done(session: CallSession, kept: list[str]) -> list[str]:
     """Money that has moved is told, whatever else he answers."""
-    if not kept or not _sent(session) or any(_SAYS_DONE.search(part) for part in kept):
+    warned = sentences(session.state.warning[1])  # "You already sent Maria the same amount today" is about the next one.
+    if not kept or not _sent(session) or any(_SAYS_DONE.search(part) and part not in warned for part in kept):
         return kept
     return [sentences(sent_plainly(session))[0], *kept]
 

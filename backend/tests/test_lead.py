@@ -648,6 +648,7 @@ async def test_a_transfer_that_is_going_out_is_told_with_the_answer(model, monke
     ("And send 100 to Juan.", "It's sent. Which country is Juan in?", "The transfer is sent. Which country is Juan in?"),
     ("And send 100 to Juan.", "Which country is Juan in?", "The transfer is sent. Which country is Juan in?"),
     ("And send 100 dollars to Juan Perez in Panama.", tool("prepare_transfer", **{**WISH, "amount_usd": 100, "recipient_name": "Juan Perez"}), "The transfer is sent. Please confirm: send $100 to Juan Perez in Panama"),
+    ("And another 250 dollars to Maria Gonzalez in Panama.", tool("prepare_transfer", **WISH), "The transfer is sent. You already sent Maria the same amount today, so this would be a second one."),
 ])
 async def test_what_went_out_is_told_whatever_they_add(model, monkeypatch, adds, says, told):
     from app.adapters import MemoryPaymentsAdapter
@@ -2394,3 +2395,24 @@ def _unplayed(transport):
         transport.events.append(event)
 
     return send_event
+
+
+@pytest.mark.parametrize("words", ["It's her birthday. Yes, send it.", "Yes, send it. Nice weather here, too.", "Yeah, go ahead, my friend, you're doing great."])
+@pytest.mark.parametrize("first", ["", "My cat is on the table."])
+async def test_also_when_they_have_chatted_in_between(model, words, first):
+    model.on("cat", "Sure.")
+    model.on(words, "I see.")
+    caller = await call(*READY, *([first] if first else []), words)
+    assert last(caller).startswith("I see. ") and last(caller).endswith(READ_BACK) and not sent(caller)
+    model.on("Yes.", "It's sent.")
+    await caller.says("Yes.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+async def test_but_not_when_it_answers_his_question(model):
+    model.on("cat", "Did somebody tell you to send it?")
+    model.on("Yes, go ahead", "Then we leave it here.")
+    caller = await call(*READY, "My cat is on the table.", "Yes, go ahead, my friend.")
+    assert last(caller) == "Then we leave it here."
+    await caller.hang_up()
