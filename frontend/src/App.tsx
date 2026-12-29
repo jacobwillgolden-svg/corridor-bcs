@@ -598,6 +598,14 @@ export default function App() {
       <header className="top">
         <p className="brand">{NAME}</p>
         {voiceName && !onCall ? <p className="top-note">{voiceName}</p> : null}
+        {onCall ? null : (
+          <p className="made-by">
+            <span>Made by Jacob Golden</span>
+            <a href="https://github.com/jacobwillgolden-svg/corridor-bcs" target="_blank" rel="noreferrer">
+              Code on GitHub<span className="sr-only">, in a new tab</span>
+            </a>
+          </p>
+        )}
       </header>
 
       <section
