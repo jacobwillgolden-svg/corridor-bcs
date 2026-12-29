@@ -258,6 +258,19 @@ a:focus-visible {
   font-size: 0.75rem;
 }
 
+.made-by {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.made-by a {
+  color: var(--text);
+  pointer-events: auto;
+}
+
 .hero {
   position: relative;
   min-height: 100svh;
@@ -402,6 +415,7 @@ a:focus-visible {
 }
 
 .hero-line {
+  margin-top: var(--space-4);
   font-size: 1.1rem;
   max-width: 32rem;
 }
@@ -457,8 +471,30 @@ a:focus-visible {
 .sim-note {
   width: fit-content;
   max-width: 26rem;
-  background: rgba(5, 11, 22, 0.72);
-  box-shadow: 0 0 14px 12px rgba(5, 11, 22, 0.72);
+  position: relative;
+  isolation: isolate;
+}
+
+.recorded-line::before,
+.sim-note::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -32px;
+  background: rgba(5, 11, 22, 0.86);
+  filter: blur(24px);
+}
+
+/* The backing fades out so slowly that it reaches their neighbours, and stays behind them. */
+.hero-copy > :not(.recorded-line, .sim-note) {
+  position: relative;
+  z-index: 1;
+}
+
+.recorded-line {
+  max-width: 30rem;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 /* A call that is started before the page is up. It has the place and the look of the call to come. */
@@ -497,6 +533,10 @@ a:focus-visible {
     padding-right: var(--phone-pad);
   }
 
+  .made-by > span {
+    display: none;
+  }
+
   .hero-canvas,
   .hero-soft,
   .hero .fallback {
@@ -523,6 +563,7 @@ a:focus-visible {
   }
 
   .hero-line {
+    margin-top: var(--space-1);
     font-size: 1rem;
   }
 }
