@@ -41,7 +41,9 @@ MOST_TOKENS = 1000  # His thinking is counted in it.
 HELLO = "Corridor, hello. I've read the fine print, so you don't have to. What can I do for you?"
 LOST = "Sorry, I lost my thread for a second there. Say that again for me?"
 TANGLED = "I got tangled up in my own fine print there. Ask me that once more?"
-WHO_IS_IT = "That one I can only do once I know who you are. What's your customer ID, and the last four digits of your phone?"
+_YOUR_ID = "What's your customer ID, and the last four digits of your phone?"
+TELL_WHO = f"I can only tell you that once I know who you are. {_YOUR_ID}"
+DO_WHO = f"I can only do that once I know who you are. {_YOUR_ID}"
 TRIED = "nothing can be sent before the caller says more"
 NOTHING_YET = "Nothing has gone out yet. What would you like me to do with it?"
 # Before the read-back, after a yes that had something else beside it.
@@ -604,6 +606,17 @@ def _let_in(session: CallSession, turn: Turn) -> bool:
     return True
 
 
+_ASKS_TO_BE_TOLD = re.compile(
+    r"^\W*(?:(?:so|and|but|oh|ok|okay|well|then|hi|hello|hey|please|yes|just|now)\W+)*(?:(?:can|could|would|will) you (?:please |just )?)?"
+    r"(?:tell|show|explain|what|how|when|which|who|where|why|(?:is|are|am|was|were|has|have|does|did) (?:(?:i|it|he|she|they|we|you|there|my|the|that|this)\b|(?-i:[A-Z]))|do (?:i|we|you|they)\b)", re.IGNORECASE
+)
+
+
+def who_is_it(asked: str) -> str:
+    """When nothing of his answer may be said, and he doesn't know them yet."""
+    return TELL_WHO if _ASKS_TO_BE_TOLD.match(asked) else DO_WHO
+
+
 async def _answer(session: CallSession, turn: Turn) -> str:
     if settled := await _by_code(session, turn):
         return settled
@@ -629,7 +642,7 @@ async def _answer(session: CallSession, turn: Turn) -> str:
     kept = _and_how_long(session, turn, _and_its_done(session, _and_nobody_picks_up(session, kept)))
     line = _with_the_warning(session, with_read_back(session, " ".join(kept)))
     if not line:
-        line = _sent_plainly(session) or (TANGLED if session.policy.verified else WHO_IS_IT)
+        line = _sent_plainly(session) or (TANGLED if session.policy.verified else who_is_it(turn.text))
         take_back(session.policy, turn)
     if session.history and session.history[-1].get("role") == "assistant":
         session.history[-1] = {"role": "assistant", "content": line}  # He remembers what was heard, not what was cut.
