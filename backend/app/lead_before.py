@@ -139,7 +139,7 @@ _READS_OTHERS = re.compile(r"\b(?:tell|read|give|show|say|look up|pull up|see|ch
 _THEIR_HISTORY = re.compile(  # What an account would have to tell: that they are with us, or what they have there.
     r"\b(?:already |still )?(?:got |has |have |with )(?:an? |his |her |their )?(?:\w+ )?(?:wallet|account|contact|card|profile)?(?: \w+)? ?(?:with us|with this desk|on our books|here with us)\b|\byou(?:'ve| have)(?: got)? (?:\w+ ){1,3}(?:saved|on file|linked)\b|"
     r"\b(?:account|profile|file|record)(?:'s| is)(?: \w+)? (?:there|open|real|active|empty|closed|here|old|new|fine|ready|in order)\b|"
-    r"\byou(?:'ve| have)(?: got)? (?:\w+ ){0,3}(?:payments?|transfers?) (?:waiting|open|pending|coming|out|on)\b|\b(?:(?-i:[A-Z][a-z]+)|she|he|they)(?:'s| is| are|'re) still waiting for (?:her|his|their|the) (?:money|payment|dollars)\b", _I
+    r"\b(?:two|three|four|five|six|several) (?:people|names|contacts|friends|payments|transfers)(?::| (?:in there|in here|on the list|saved))|byou(?:'ve| have)(?: got)? (?:\w+ ){0,3}(?:payments?|transfers?) (?:waiting|open|pending|coming|out|on)\b|\b(?:(?-i:[A-Z][a-z]+)|she|he|they)(?:'s| is| are|'re) still waiting for (?:her|his|their|the) (?:money|payment|dollars)\b", _I
 )
 _TOGETHER = re.compile(r"\b(?:(?:those|these|the|both) (?:two |both )?(?:numbers)?|they|that|it|the pair) ?(?:don't|didn't|doesn't|do not|did not|aren't|isn't|won't)(?: \w+){0,2} (?:match|go together|fit|work|agree|a match|add up|line up|belong together)\b", _I)
 _ONE_OF_THEM = re.compile(  # Which of the two is wrong he can't know.

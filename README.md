@@ -114,10 +114,10 @@ It has nine tools:
 | `get_quote` | Gives a price for one transfer or swap. |
 | `compare_ways` | Compares dollars, USDC, USDT and bitcoin for one sum to one country. It needs no ID and moves nothing. |
 | `look_up_rate` | Says what a coin or a currency is worth now. It needs no ID and moves nothing. |
-| `prepare_transfer` | Takes the whole wish, quotes it and gives back the read-back. |
+| `prepare_transfer` | Takes the whole wish, quotes it and gives back the read-back. "She needs 10,000 rupees" and "I've got 200, fee included" are enough: code works out the dollars. |
 | `confirm_transfer` | Sends what was read back, after a clear yes. |
 | `get_payment_status` | Looks up a past payment by its number. |
-| `look_at_account` | Says what a verified caller can still send today, or where their last three payments are. |
+| `look_at_account` | Says what a verified caller can still send today, where their last three payments are, or whom they have saved and what they usually send them. |
 | `hand_off_to_human` | Hands over to a person. In this demo nobody picks up. |
 
 `compare_ways`, `look_up_rate` and `look_at_account` are there only when the model leads. When an answer takes long he says so, and after two lost answers

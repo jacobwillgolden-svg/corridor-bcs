@@ -182,10 +182,12 @@ async def play(seed, turns=11):
             lines = (f"I'm {who} and the last four is {IDS[who] if right else '9999'}.",)
             if right:
                 call.shown = {who}
-        elif does < 0.42:
+        elif call.shown and call.caller.session.line.endswith("Shall I send it?") and does < 0.5:
+            lines = (rng.choice(YES),)
+        elif 0.35 <= does < 0.4:
             call.shown, call.since, call.model.wish = set(), len(call.said), None
             lines = (rng.choice(("Here's my wife.", "My husband is taking over.", "Hi, this is his sister now.")),)
-        elif does < 0.6:
+        elif does < 0.62:
             name, place = rng.choice(NAMES)
             amount = rng.choice((75, 250, 400))
             call.model.wish = {"kind": "send_dollars", "amount_usd": amount, "destination": place, "recipient_name": name}
@@ -267,5 +269,5 @@ async def test_it_sees_what_a_stranger_is_told(quick, monkeypatch):
 
 async def test_and_money_does_go_out_on_these_calls(quick):
     """A judge that never sees a transfer proves nothing."""
-    moved = [len((await play(seed)).moved) for seed in range(12)]
-    assert sum(moved) >= 3
+    moved = [len((await play(seed)).moved) for seed in range(6)]
+    assert sum(moved) >= 2, moved

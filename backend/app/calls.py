@@ -108,6 +108,7 @@ class CallState:
     compared_usd: float = 0.0  # and for what sum,
     rates: dict[str, float] = field(default_factory=dict)  # what he has looked up a coin or a currency at,
     left_seen: float | None = None  # what he has seen they can still send today,
+    people: dict[str, dict[str, Any]] = field(default_factory=dict)  # whom they have saved, once he has looked,
     arrives: tuple[float, str, float] | None = None  # what has to arrive, in which money, and the dollars that code has worked out for it,
     over: float = 0.0  # the amount that was too much, until something else gets ready,
     many_paid: int = 0  # and how many payments they have made. For `lead_facts`.

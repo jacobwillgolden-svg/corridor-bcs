@@ -99,10 +99,11 @@ RATE_TOOL = {
 ACCOUNT_TOOL = {
     "description": (
         "Look at the account of the caller you've verified. left_today: how many dollars they can still send or swap today. payments: the last few, "
-        "the newest first, with to whom, how much and where the money is now. Use it when they ask for their limit or for what they have sent, or "
+        "the newest first, with to whom, how much and where the money is now. people: whom they have saved, in which country, what they usually send them "
+        "in dollars and which coins they can get. Use it when they ask for their limit, for what they have sent, for somebody they have saved, or "
         "where a payment is and they don't know its number. Tell it in small parts, what they asked for first: they hear it and can't read it."
     ),
-    "parameters": {"type": "object", "properties": {"what": {"type": "string", "enum": ["left_today", "payments"]}}, "required": ["what"]},
+    "parameters": {"type": "object", "properties": {"what": {"type": "string", "enum": ["left_today", "payments", "people"]}}, "required": ["what"]},
 }
 NEW_TOOLS = {"compare_ways": WAYS_TOOL, "look_up_rate": RATE_TOOL, "look_at_account": ACCOUNT_TOOL}
 HAND_OVER = {
@@ -402,12 +403,22 @@ def look_at_account(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
     if what == "left_today":
         left = lead_guard.left_today(state)
         return _no(state, "needs review by a person") if left is None else {**found, "left_today_usd": left}
+    if what == "people":
+        return {**found, "people": [_who_that_is(one) for one in policy.crm.contacts(str(policy.customer["customer_id"]))]}
     if what != "payments":
-        return _no(state, "say whether to look at left_today or at payments")
+        return _no(state, "say whether to look at left_today, at payments or at people")
     theirs = [one for one in reversed(state.payments._payments.values()) if one["customer_id"] == policy.customer["customer_id"] and not one["corridor_id"].startswith(coins.SWAPS)]
     theirs.sort(key=lambda one: one["status"] == "delivered")  # What is still on its way is what they ask about.
     last = [_in_short(state, one) for one in theirs[:LAST_ONES]]
     return {**found, "reason": "payment found" if last else "looked up", "payments": last, "older_ones": len(theirs) - len(last)}
+
+
+def _who_that_is(person: dict[str, Any]) -> dict[str, Any]:
+    """As the address book has it. The addresses themselves aren't his to say."""
+    return {
+        "name": person["name"], **({"country": person["place"]} if person.get("place") else {}), **({"usually_usd": person["usual_usd"]} if person.get("usual_usd") else {}),
+        "coins": [COINS[coin]["spoken"] for coin in person.get("coins") or {}],
+    }
 
 
 def _in_short(state: CallState, payment: dict[str, Any]) -> dict[str, Any]:
@@ -749,6 +760,9 @@ _ASKS_WHAT_THEY_SENT = re.compile(
     r"\bwhere(?:'s| is| are) my (?:money|payments?|transfers?)\b|\b(?:has|have|did|is) (?:my|the) (?:\w+ )?(?:payments?|transfers?|money)\b[^.?!]*\b(?:arriv\w*|there|land\w*|through|delivered|received)\b|"
     r"\b(?:has|have|did) (?:\w+ ){1,3}(?:get|got|gotten|receive|received) (?:the|my|her|his|their) (?:money|payment|transfer|dollars)\b", re.IGNORECASE
 )
+_ASKS_WHOM_THEY_KNOW = re.compile(
+    r"\bmy (?:saved )?(?:contacts|people|recipients|address book)\b|\b(?:who(?:m)?|which people|what names) (?:do i|have i|did i) (?:have |got )?(?:saved?|on file|in there|there)\b|\bdo i have (?:-?i?[A-Z]\w+|anybody|anyone|somebody) saved\b|\bi usually send\b|\bdo i (?:usually|normally|mostly) (?:send|pay)\b", re.IGNORECASE
+)
 _WHAT_IT_IS = re.compile(r"\W*what(?:'s| is| are) (?:a |an |the )?\w+\W*", re.IGNORECASE)  # "What's bitcoin?" doesn't ask for its price.
 
 
@@ -765,6 +779,8 @@ def looks_for(policy: PolicyEngine, text: str, before: str = "") -> list[tuple[s
         found += [("get_payment_status", {"payment_id": f"PAY-{payment[1]}"}) for payment in who.PAYMENT.finditer(theirs)]
         if not found and _ASKS_WHAT_THEY_SENT.search(theirs):
             found.append(("look_at_account", {"what": "payments"}))
+        if _ASKS_WHOM_THEY_KNOW.search(theirs):
+            found.append(("look_at_account", {"what": "people"}))
         if _ASKS_WHATS_LEFT.search(theirs):
             found.append(("look_at_account", {"what": "left_today"}))
     for one in sentences(text):

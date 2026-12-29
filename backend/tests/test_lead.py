@@ -2762,3 +2762,73 @@ def test_what_he_says_of_it_is_checked_like_the_rest(line, fine):
     state = _verified("Priya Shah in India needs 10,000 rupees.")
     assert _back(state, they_receive=10_000)["allowed"]
     assert (checked(state, line)[1] is None) is fine
+
+
+# ---- Whom they have saved ----
+def _knows_people(*turns):
+    state = _verified(*turns)
+    found = _looks(state, what="people")
+    assert found["allowed"] and [(one["name"], one["country"], one["usually_usd"]) for one in found["people"]] == [("Maria Gonzalez", "Panama", 200.0), ("Priya Shah", "India", 90.0), ("Ada Obi", "Nigeria", 120.0)]
+    assert "Rk8v" not in str(found) and "networks" not in str(found), "no address, and nothing of one"
+    return state
+
+
+SAYS_OF_PEOPLE = {
+    True: """You usually send Maria about $200.
+        Maria's in Panama, and she usually gets $200.
+        About $200 to Maria, mostly, and $90 to Priya.
+        Priya's in India.
+        Priya Shah in India, Maria Gonzalez in Panama and Ada Obi in Nigeria.
+        Three people: Maria, Priya and Ada.
+        Ada can get bitcoin, ether or USDT.
+        Is it Priya in India you mean?
+        You normally send Ada $120.""",
+    False: """You usually send Maria $90.
+        You usually send Priya $200.
+        About $90 to Maria, mostly, and $200 to Priya.
+        Priya's in Nigeria.
+        Ada lives in Panama.
+        You have four people saved.
+        Juan's on your saved list too.
+        You usually send Maria $200 every week for free.
+        You sent Ada $120 last week.""",
+}
+
+
+def test_what_he_says_of_their_people_is_as_the_book_has_it():
+    from app.lead_guard import checked
+
+    state = _knows_people("Whom do I have saved?")
+    for true, said in SAYS_OF_PEOPLE.items():
+        for line in (one.strip() for one in said.splitlines()):
+            assert (checked(state, line)[1] is None) == true, line
+    state.record_caller("Here's my wife.")
+    for line in ("You usually send Maria about $200.", "Priya's in India.", "Three people: Maria, Priya and Ada."):
+        assert checked(state, line)[1], line
+
+
+def test_nobody_hears_of_them_before_the_id():
+    state = _state("Whom do I have saved?")
+    assert _looks(state, what="people")["reason"] == "unverified caller" and not state.people
+
+
+@pytest.mark.parametrize("words", ["Whom do I have saved?", "What do I usually send Maria?", "Who's in my contacts?"])
+async def test_whom_they_know_is_looked_up_at_once(model, words):
+    model.on(words, "You usually send Maria about $200.")
+    caller = await call(ID)
+    asked = len(model.asked)
+    await caller.says(words)
+    assert len(model.asked) == asked + 1 and '"usually_usd": 200.0' in _asked(model) and last(caller) == "You usually send Maria about $200."
+    assert caller.seen("tool")[-1]["name"] == "look_at_account" and "Priya" not in str(caller.seen("tool")[-1])
+    await caller.hang_up()
+
+
+async def test_the_usual_is_read_out_like_any_other(model):
+    model.on("the usual", tool("look_at_account", what="people"), "The usual for Maria, that's $200 to Panama?")
+    model.on("Yes, exactly", tool("prepare_transfer", **{**WISH, "amount_usd": 200}), "How much is it?")
+    caller = await call(ID, "Send Maria Gonzalez the usual.")
+    assert last(caller) == "The usual for Maria, that's $200 to Panama?" and not sent(caller)
+    await caller.says("Yes, exactly.")
+    print(caller.session.state.tool_events[-1]["result"])
+    assert "send $200 to Maria Gonzalez in Panama" in last(caller) and not sent(caller)
+    await caller.hang_up()

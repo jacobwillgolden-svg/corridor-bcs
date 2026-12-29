@@ -43,6 +43,8 @@ def learn(state: CallState, name: str, args: dict[str, Any], result: dict[str, A
         state.rates[(coins.which(str(result["what"])) or [""])[0]] = float(result["one_is_worth_in_dollars"])
     elif name == "look_at_account" and "left_today_usd" in result:
         state.left_seen = float(result["left_today_usd"])
+    elif name == "look_at_account" and "people" in result:
+        state.people = {str(one["name"]): one for one in result["people"]}
     elif name == "look_at_account" and "payments" in result:
         state.many_paid = len(result["payments"]) + int(result.get("older_ones") or 0)
     elif name == "confirm_transfer" and not result.get("idempotent"):
@@ -225,6 +227,8 @@ def worked_out(state: CallState, text: str) -> str:
     prepared, held, claims = state.policy.prepared, _held(state), state.guard.claims
     nothing_gone = not claims.transfer_confirmed and not state.paid
     text = _of_the_limit(state, text)
+    if _as_the_book_has_it(state, text):  # What else is in it is still checked.
+        text = re.sub(r"\$?\b\d[\d,]*(?:\.\d+)?\b(?: dollars)?", "that", text)
     text = re.sub(r"\bthere(?:'s| is| are)(?= (?:no|a|an|nothing|some|only|always|more|not)\b)", "we have", text, flags=_I)
     if state.left_seen is not None and not re.search(r"\b(?:balance|account|have|got|fees?|costs?|gets?|receives?|every|per|each|minutes?|week|month|hour|limit is|limit's|sent|gone|a time|bank|another|faster|on top|free|nothing)\b|'ve\b", text, _I):
         text = re.sub(r"\$(\d[\d,]*(?:\.\d+)?)", lambda said: "that" if _near(float(said[1].replace(",", "")), state.left_seen or 0.0) else said[0], text)
@@ -702,6 +706,8 @@ def untrue(state: CallState, text: str) -> str:
         return wrong
     if state.over and not prepared and _claims(_LETS_IT_THROUGH, text) and (not (numbers := extract_numbers(text)) or any(number >= state.over for number in numbers)) and not re.search(r"\b(?:less|smaller|instead|part of|half)\b", text, _I):
         return "said a limit that no tool gave"
+    if _as_the_book_has_it(state, text) is False:
+        return "said what they usually send, and it isn't so"
     if wrong := _account_wrong(state, text):
         return wrong
     ready = vars(prepared) if prepared else policy.confirmed_transfer if sent else None
@@ -789,6 +795,22 @@ def _another_coins_price(state: CallState, text: str) -> bool:
     return any(_near(value, price, price * 0.002) for value in _plain_figures(text) for price in prices.values() if price > 1.01)
 
 
+_USUALLY = re.compile(r"\b(?:usual\w*|normal\w*|mostly|as a rule|tends? to|typically)\b", _I)
+
+
+def _as_the_book_has_it(state: CallState, text: str) -> bool | None:
+    """"You usually send Maria about $200." True or not by their address book, once he has looked. None: it says nothing like that."""
+    if not state.people or not state.policy.verified or not _USUALLY.search(text) or not _plain_figures(text):
+        return None
+    of: list[dict[str, Any]] = []
+    for part in re.split(r"[,;:]\s+|\s+and\s+|\s+but\s+", text):
+        of = [one for name, one in state.people.items() if any(re.search(rf"\b{re.escape(word)}\b", part) for word in name.split())] or of
+        figures = _plain_figures(part)
+        if figures and (len(of) != 1 or not all(_near(number, float(of[0].get("usually_usd") or -1.0)) for number in figures)):
+            return False
+    return True
+
+
 def _of_people_and_places(state: CallState, text: str, heard: str, may_be: bool) -> str:
     """Where somebody lives, what they have or have said, and which money is used there. He has a name and a country, and the desk's own list."""
     policy = state.policy
@@ -804,7 +826,8 @@ def _of_people_and_places(state: CallState, text: str, heard: str, may_be: bool)
     for part in _BITS.split(text) if not text.endswith("?") else ():
         if not (where := _IS_IN.search(part)) or len(places := countries.places(part)) != 1:
             continue
-        theirs = {str(one.get("destination_name")) for one in state.paid.values() if where[1].lower() in str(one["recipient_name"]).lower().split()}
+        theirs = {str(one.get("country")) for name, one in state.people.items() if policy.verified and where[1].lower() in name.lower().split()} - {"None"}
+        theirs |= {str(one.get("destination_name")) for one in state.paid.values() if where[1].lower() in str(one["recipient_name"]).lower().split()}
         if policy.prepared and where[1].lower() in policy.prepared.recipient_name.lower().split():
             theirs.add(str(policy.prepared.destination_name))
         if theirs and places[0] not in theirs or not theirs and places[0].lower() not in heard and where[1].lower() not in ("it", "that", "there", "money", "this", "what", "everything", "nobody", "somebody"):
