@@ -7,6 +7,7 @@ import pytest
 
 from app import gemini, limits
 from app.db import EventLog
+from app.ears import Sound
 from app.session import CallSession
 from tests.test_backup import Caller, google  # noqa: F401
 from tests.test_noise import ID, SEND, hears  # noqa: F401
@@ -81,10 +82,10 @@ def quickly(monkeypatch):
 
 
 @pytest.mark.parametrize("known, after", [(False, 0.2), (None, 0.5)])
-async def test_he_goes_on_after_a_noise_before_it_is_known_to_be_one(google, hears, quickly, known, after):  # noqa: F811
+async def test_he_goes_on_after_a_noise_before_it_is_known_to_be_one(google, hears, quickly, monkeypatch, known, after):  # noqa: F811
     """He was silent for up to 3.8 s. `known`: whether a word has come of it, as far as can be told."""
     caller = await _asked_what()
-    caller.session.ears.came = lambda: known
+    monkeypatch.setattr(Sound, "came", lambda sound: known)
     hears.update(text="", seconds=1.5)
     began = time.monotonic()
     for message in (SCRAP, {"type": "speech_end", "left": 6.0, "k": 3}):
@@ -111,11 +112,11 @@ async def test_a_word_that_comes_after_that_still_stops_him(google, hears, quick
 
 
 @pytest.mark.parametrize("came", [True, None])
-async def test_he_waits_for_words_and_for_all_that_is_said_to_a_read_back(google, hears, quickly, came):  # noqa: F811
+async def test_he_waits_for_words_and_for_all_that_is_said_to_a_read_back(google, hears, quickly, monkeypatch, came):  # noqa: F811
     """If a word has come, there'll be more to hear. And with a transfer waiting he'd be at its end before a "yes" from its middle is written down."""
     caller = await _asked_what() if came else await _at_the_read_back()
     _speaks_on(caller)
-    caller.session.ears.came = lambda: came
+    monkeypatch.setattr(Sound, "came", lambda sound: came)
     hears.update(text="Yes.", seconds=1.0)
     for message in (SCRAP, {"type": "speech_end", "left": 6.0}):
         await caller.transport.inbox.put(message)

@@ -793,3 +793,42 @@ async def test_the_trace_has_each_line_and_one_answer(model):
     assert [(step["input"], step["output"]) for step in steps] == [("Do you send to India?", ""), ("And to Colombia?", "Both of them, sure.")]
     assert "Okay." in str(steps[1]["metadata"]["why"])
     await caller.hang_up()
+
+
+async def test_words_right_after_a_cough_are_answered_and_not_asked_for(model, hears):
+    """He said "I didn't catch that" to the cough, over the words that came after it, and they waited until he had said it."""
+    from app.config import MISHEARD
+
+    model.on("India", "India, sure.")
+    caller = await call()
+    hears += [0.4, "", 0.4, "Do you send to India?"]
+    await _puts(caller, SOUND, {"type": "speech_end"})
+    await asyncio.sleep(0.1)
+    await _puts(caller, SOUND)
+    await asyncio.sleep(0.5)
+    assert MISHEARD not in _answers(caller)
+    await _puts(caller, {"type": "speech_end"})
+    await _until(lambda: last(caller) == "India, sure.")
+    await _quiet(caller)
+    assert len(_answers(caller)) == 2
+    await caller.hang_up()
+
+
+async def test_nor_do_they_wait_for_a_line_whose_sound_isnt_there_yet(model, hears, monkeypatch):
+    from app.config import MISHEARD
+
+    def voice(line, live=False, **_kwargs):
+        time.sleep(1.5)
+        yield b"\x10\x10" * 4800
+
+    model.on("India", "India, sure.")
+    caller = await call()
+    monkeypatch.setattr("app.session.speak_stream", voice)
+    await _puts(caller, SOUND, {"type": "speech_end"})
+    await _until(lambda: last(caller) == MISHEARD)
+    began = time.monotonic()
+    hears.append("Do you send to India?")
+    await _puts(caller, SOUND, {"type": "speech_end"})
+    await _until(lambda: last(caller) == "India, sure.")
+    assert time.monotonic() - began < 1
+    await caller.hang_up()
