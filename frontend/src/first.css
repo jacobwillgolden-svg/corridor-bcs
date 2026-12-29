@@ -172,9 +172,19 @@ button {
   transition: background var(--press) var(--ease), border-color var(--press) var(--ease), color var(--press) var(--ease);
 }
 
-button:hover,
 button:focus-visible {
   border-color: var(--live);
+}
+
+@media (hover: hover) { /* On a phone the last button that was tapped would stay lit. */
+  button:hover {
+    border-color: var(--live);
+  }
+
+  .primary:hover {
+    background: var(--button-hover);
+    border-color: var(--button-hover);
+  }
 }
 
 button:focus-visible,
@@ -192,7 +202,6 @@ a:focus-visible {
   font-weight: 600;
 }
 
-.primary:hover,
 .primary:focus-visible {
   background: var(--button-hover);
   border-color: var(--button-hover);
@@ -356,6 +365,8 @@ a:focus-visible {
 }
 
 .hero h1:not(.sr-only) {
+  position: relative;
+  z-index: 1; /* Over the backing of the words below it. */
   font-family: Headline, var(--font);
   font-size: clamp(3rem, 6vw, 6.4rem);
   line-height: 0.95;
@@ -405,6 +416,7 @@ a:focus-visible {
 }
 
 .hero-line {
+  text-wrap: pretty; /* No single word on the last line. */
   font-size: 1.1rem;
   max-width: 32rem;
 }
@@ -458,8 +470,13 @@ a:focus-visible {
 /* These lines can reach the lit paper, where the shade is thin: they need a backing to be read. */
 .recorded-line,
 .sim-note {
-  width: fit-content;
   max-width: 26rem;
+}
+
+.hero-line,
+.recorded-line,
+.sim-note {
+  width: fit-content;
   background: rgba(5, 11, 22, 0.72);
   box-shadow: 0 0 14px 12px rgba(5, 11, 22, 0.72);
 }
