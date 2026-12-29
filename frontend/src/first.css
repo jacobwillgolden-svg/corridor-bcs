@@ -101,6 +101,8 @@ body,
 html {
   color-scheme: dark;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%; /* Or an iPhone on its side enlarges some lines and not others. */
+  text-size-adjust: 100%;
 }
 
 /* A thin signal-rail scrollbar: a hairline down the middle and a pill in the call's blue. */
@@ -159,6 +161,7 @@ input {
 
 button {
   cursor: pointer;
+  touch-action: manipulation; /* Two quick taps are two taps. Without it an iPhone zooms the page. */
   min-height: 44px;
   /* The edge is what shows a button on a panel of the same colour: 0.55 gives 3.4:1, the 0.3 line only 1.9:1. */
   border: 1px solid rgba(0, 196, 255, 0.55);

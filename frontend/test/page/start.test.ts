@@ -1,6 +1,15 @@
 // From frontend/: npm run test:page
 import assert from "node:assert/strict";
-import { asked, inBrowser, part, pause, rings, says, settles, SIZES, startCall, type Size } from "./page.ts";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { asked, built, inBrowser, part, pause, rings, says, settles, SIZES, startCall, type Size } from "./page.ts";
+
+test("an iPhone neither enlarges single lines nor zooms in on two quick taps", async () => {
+  const page = await readFile(join(await built(), "index.html"), "utf8"); // Only an iPhone does either, so this reads the rules.
+  assert.match(page, /html\{[^}]*-webkit-text-size-adjust:100%/);
+  assert.match(page, /button\{[^}]*touch-action:manipulation/);
+});
 
 inBrowser("on a slow line the words and the button don't wait for the 3D library", async (open) => {
   let arrives = () => {};
