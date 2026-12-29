@@ -113,6 +113,26 @@ inBrowser("a call that ended while the phone was locked says so when the phone i
   assert.equal(await page.evaluate(() => scrollY), 0);
 });
 
+for (const size of ["phone", "short phone", "phone on its side", "short phone on its side"] as const) {
+  inBrowser(`what ended a call, or why he can't listen, can be read without scrolling, ${size}`, async (open) => {
+    const reads = () => {
+      const notice = document.querySelector(".hero-copy .notice")?.getBoundingClientRect();
+      if (!notice) return "the start page says nothing";
+      const button = document.querySelector(".start-row .primary")!.getBoundingClientRect();
+      const apart = notice.top >= button.bottom || notice.left >= button.right;
+      return scrollY === 0 && notice.bottom <= innerHeight && notice.right <= innerWidth && button.bottom <= innerHeight && apart ? "" : `the notice ends at ${Math.round(notice.bottom)} of ${innerHeight}`;
+    };
+    const page = await open({ size, api: { "/api/hours": { mic: false, why: "visitor", opens: "2026-12-26T00:00:00Z" } } });
+    await settles(page, reads);
+    for (const why of ["line", "manners"]) { // The two longest.
+      await startCall(page);
+      await says(page, [...part(0), ...part(1), ...part(2), { type: "ended", why }]);
+      await settles(page, reads);
+      await pause(600); // Sooner, it would be the second half of a double tap.
+    }
+  });
+}
+
 inBrowser("sound that the browser holds back until a touch is asked for, and doesn't keep the call from starting", async (open) => {
   const page = await open();
   await page.evaluate(() => {

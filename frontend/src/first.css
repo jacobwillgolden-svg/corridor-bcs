@@ -527,6 +527,18 @@ a:focus-visible {
   }
 }
 
+/* An iPhone with Safari's bars: what he has to say comes before more about him, or it would be cut off below. */
+@media (max-width: 899px) and (max-height: 740px) {
+  .hero-copy:has(.notice) .hero-more {
+    display: none;
+  }
+
+  .hero-copy .notice {
+    padding: 8px 12px;
+    font-size: 0.9rem;
+  }
+}
+
 /* A phone on its side: the scene stands beside the words. They are few, so the button is on the screen with them. */
 @media (max-width: 899px) and (max-height: 500px) and (orientation: landscape) {
   .hero-copy {
@@ -544,6 +556,14 @@ a:focus-visible {
 
   .hero-more {
     display: none;
+  }
+
+  /* Why he can't listen, or what ended the call. Under the button it would be out of sight. */
+  .hero-copy .notice {
+    position: absolute;
+    top: 60px;
+    left: 100%;
+    width: 53%;
   }
 
   .hero:not(.in-call) .hero-canvas,
