@@ -951,6 +951,7 @@ class SpokenClaimsGuard:
         if re.search(r"\b(instant|instantly|immediately|right away)\b", text, re.IGNORECASE) and not _CLERK_ACTION.search(text):
             if not self._no_time_given(text) and not self._matches("duration", 0.0, None) and not self._has_matching_duration(text):
                 return "said an arrival time that does not match the quote on this call", FIXED_LINE
+        text = _without_the_countries(text)
         mentions = scan_money(text)
         places = {countries.PAYOUT_NAMES.get(place.lower(), place.title()) for place in _PLACES.findall(text)}
         if mentions and places and self.destination and self.destination not in places and any(
@@ -1347,6 +1348,20 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 def sentences(text: str) -> list[str]:
     return [part for part in _SENTENCE_END.split(text) if part]
+
+
+_COUNTRIES = len(set(countries.PAYOUT_NAMES.values()))
+_SO_MANY_COUNTRIES = re.compile(r"\b(?:(over|more than) )?((?:twenty|\d+)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?) (?:different )?countries\b", re.IGNORECASE)
+
+
+def _without_the_countries(text: str) -> str:
+    """"To about twenty-seven countries" is no amount. Only with the right number."""
+
+    def said(match: re.Match[str]) -> str:
+        many = (extract_numbers(match[2]) or [0])[0]
+        return "many countries" if (0 < many < _COUNTRIES if match[1] else many == _COUNTRIES) else match[0]
+
+    return _SO_MANY_COUNTRIES.sub(said, text)
 
 
 class Guard:
