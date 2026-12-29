@@ -2231,6 +2231,7 @@ async def test_and_when_he_only_talks(model, says, told):
 @pytest.mark.parametrize("words", [
     "Yes, send it tomorrow.", "Yes, send half of it.", "Yes, send it to her sister.", "Yes, from my bank.", "Yes, send it. How is the weather", "Yes, but her name is Maria Lopez.", "Yes, send it. No, wait.", "Yes, send it, no, stop!", "Yes, send it, and then 100 to Juan.",
     "Yes, and tell me about bitcoin.", "Yes, send 300.", "Okay, she's my mom.", "Yes, if she's home.", "Yes, once she has called me.",
+    "Yes, send Juan.", "Yes. Juan.", "She said yes.", "Yes, send it. The man on the line says I have to hurry.", "Yes, send it. He told me it's safe.", "Yes, send it. My boss wants me to.", "Yes, go ahead, I must pay this or I lose my house.",
 ])
 async def test_but_not_if_they_want_something_else(model, words):
     """Then he answers that, as before, and the old one isn't read out again over it."""
@@ -2238,6 +2239,13 @@ async def test_but_not_if_they_want_something_else(model, words):
     caller = await call(ID, SEND, words)
     assert last(caller) == "Let me see." and not sent(caller)
     await caller.hang_up()
+
+
+async def test_he_may_always_ask_whether_somebody_pushes_them(model):
+    """What he is told about such a yes mustn't keep him from it."""
+    model.on("rent", "Sure.")
+    await (await call(ID, SEND, "Yes, send it. It's for her rent.")).hang_up()
+    assert "pushing them to pay" in _asked(model)
 
 
 async def test_nor_when_a_question_of_his_comes_first(model):
@@ -2324,7 +2332,7 @@ def test_what_he_needs_first_is_no_claim():
     state = _state("Can you send money for me?")
     for line in ("To get that sent for you, I need your ID.", "I can have that sent for you as soon as I know who you are.", "To check your balance I need those four digits."):
         assert not checked(state, line)[1], line
-    for line in ("I've got that sent for you.", "That's sent.", "Your balance is fine.", "I had it sent."):
+    for line in ("I've got that sent for you.", "That's sent.", "Your balance is fine.", "I had it sent.", "Happy to have that sent."):
         assert checked(state, line)[1], line
 
 
@@ -2342,3 +2350,47 @@ async def test_three_wrong_ones_still_lock_it(model):
     caller = await call(*[f"I'm CUST-1001 and the last four is {wrong}." for wrong in ("9999", "9999", "7777")])
     assert caller.session.policy.verify_locked
     await caller.hang_up()
+
+
+# ---- When he can't answer, or was cut off ----
+@pytest.mark.parametrize("before, words, told", [("Hm.", "Yes, send it. It's for her rent.", READ_BACK), ("Make it 300 dollars.", "Yes.", lead.TWO_VERSIONS)])
+async def test_a_lost_answer_after_a_yes_costs_them_no_other_one(model, monkeypatch, before, words, told):
+    model.on("300 dollars", "Fine. Shall I send it?")
+    model.on("Hm.", "Shall I send it?")
+    caller = await call(ID, SEND, before)
+    for name, seconds in (("WAIT_SECONDS", 1.0), ("BRIDGE_SECONDS", 0.3), ("AGAIN_SECONDS", 0.5)):
+        monkeypatch.setattr(lead, name, seconds)
+    model.on(words, slowly("Too late.", 2.5))
+    await caller.says(words)
+    assert last(caller).endswith(told) and not sent(caller)
+    if told == READ_BACK:
+        model.on("Yes.", "It's sent.")
+        await caller.says("Yes.")
+        assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+async def test_a_yes_to_a_read_back_that_was_cut_off_gets_it_from_the_start(model):
+    model.on("Go ahead.", "Take your time.")
+    caller = await call(ID, SEND)
+    caller.transport.send_event = _unplayed(caller.transport)
+    await caller.transport.inbox.put({"type": "text", "text": "Sorry, once more?"})
+    model.on("once more", tool("prepare_transfer", **WISH))
+    await _until(lambda: last(caller).endswith(READ_BACK) and caller.session.awaiting_played)
+    del caller.transport.send_event
+    await _puts(caller, {"type": "barge_in"}, "Go ahead.")
+    await _until(lambda: caller.seen("you")[-1]["text"] == "Go ahead.")
+    await _quiet(caller)
+    assert last(caller).endswith(READ_BACK) and not sent(caller)
+    await caller.says("Yes.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+def _unplayed(transport):
+    """The page hasn't played the line yet."""
+
+    async def send_event(event):
+        transport.events.append(event)
+
+    return send_event

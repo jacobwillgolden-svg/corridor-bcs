@@ -373,6 +373,10 @@ _WANTS_MORE = re.compile(  # A question, another wish, or something about this o
     r"then|next|first|before|after|later|once|tomorrow|tonight|\w+day|week|month|half|double|twice|part|less|more|rest|all of it|bank|balance|account|card|network|base|solana|tron|arbitrum|coins?|bitcoin|btc|ether\w*|eth|usd[ct]?|tether|"
     r"dollars?|name|address|number|country|spell\w*|to (?:my|our|her|his|their|the|a|an))\b", re.IGNORECASE
 )
+_SOMEBODY_ELSE_WANTS_IT = re.compile(  # Whether they are being pushed is for him to ask, and not for code to talk over. "I told you, yes" is their own.
+    r"(?<!\bi )(?<!\bi've )(?<!\bi already )(?<!\bi just )\b(?:told|said|asked)\b|\b(?:says?|tells?|telling|ordered|somebody|someone|(?:wants?|needs?|makes?|making|made) me|police|officer|agent|boss|irs|court|lawyer|support|security|"
+    r"arrest\w*|jail|prison|threat\w*|scam\w*|secret|prize|online|phone|must|(?:have|has|had|got|need|needs|supposed) to)\b", re.IGNORECASE
+)
 MOST_BESIDE = 40  # Words. With more of them it's a story, or a television.
 
 
@@ -383,12 +387,33 @@ def _yes_and_more(session: CallSession, turn: Turn) -> bool:
         return False
     if session.how.noisy and not session.typed_at or len(said.split()) > MOST_BESIDE:
         return False  # Songs say yeah too.
-    if not _THE_YES_IN_IT.search(said) or _NOT_ONLY_A_YES.search(said) or _WANTS_MORE.search(without_how_often(said)):
+    if not _THE_YES_IN_IT.search(said) or _NOT_ONLY_A_YES.search(said) or _WANTS_MORE.search(without_how_often(said)) or _SOMEBODY_ELSE_WANTS_IT.search(said):
+        return False
+    if _names_another(policy.prepared, said):
         return False
     if any(_TAKES_BACK.search(part) for part in re.split(r"[.!?,;:]+\s*|\s+[-\u2013\u2014]+\s+", said)):
         return False
     since = [without_how_often(one) for one in policy.caller_turns[policy.readback_played_at :]]
     return not (policy._later_turn_changed_amount(since) or policy._asked_for_another(since))
+
+
+def _names_another(prepared: Any, said: str) -> bool:
+    """"Yes, send Juan." Every word with a capital inside a sentence may be a name, and so may a sentence of one word."""
+    ours = {*f"{prepared.recipient_name} {prepared.destination_name or ''}".lower().split(), "i", "cust"}
+    for one in sentences(said):
+        words = re.findall(r"[^\W\d_]+", one)
+        if any(word[0].isupper() and word.lower() not in ours for word in words[1:]) or len(words) == 1 and words[0].lower() not in ours | _SMALL_WORDS:
+            return True
+    return False
+
+
+def _yes_to_half_of_it(session: CallSession, turn: Turn) -> bool:
+    """He was cut off while he read it out, and what they said to that is a clear yes."""
+    from app import hearing
+
+    policy = session.policy
+    cut = policy.prepared and not policy.readback_played and not turn.added and turn.line.rstrip().endswith(policy.prepared.readback)
+    return bool(cut) and policy._clear_yes(hearing.clean(turn.text))
 
 
 def _and_once_more(session: CallSession, turn: Turn, answer: str) -> str:
@@ -570,11 +595,14 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
     elif session.policy.prepared and _the_same_id(session, turn.text) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "the same two numbers once more, so he goes on with the read-back")
         return session._note_turn(turn.text, _with_the_warning(session, f"Got those already. {again}"))
+    elif _yes_to_half_of_it(session, turn) and (again := await asyncio.to_thread(_ready_again, session)):
+        session._because("the code", "a yes to a read-back that they haven't heard to its end, so he reads it out again")
+        return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
     elif _yes_and_more(session, turn):
         turn.agreed, turn.again = True, await asyncio.to_thread(_ready_again, session)
         turn.news = (
             "The caller said yes with more beside it, so nothing is sent yet. Code reads the transfer out again right after your answer, and says that it takes a plain yes. "
-            "Answer only what else they said, in one short sentence, and ask nothing."
+            "Answer only what else they said, in one short sentence, and ask nothing, unless it sounds as if somebody is pushing them to pay: then ask about that."
             if turn.again else "The caller said yes with more beside it, and nothing was sent. Call prepare_transfer again with the same wish."
         )
     elif (desk := session._identity_turn(turn.text)) and desk.phone and turn.checked != (desk.customer, desk.phone):
@@ -664,6 +692,11 @@ async def _answer(session: CallSession, turn: Turn) -> str:
     await asyncio.to_thread(_look_ahead, session, turn)
     said = await _ask(session, turn)
     if said is None:
+        if session.live and (line := TWO_VERSIONS if turn.two_versions else _and_once_more(session, turn, "")):  # That much code knows without him.
+            session.misses += 1
+            session._because("the code", "a yes that didn't count, and the model didn't answer in time")
+            session.history = list(turn.before)
+            return session._note_turn(turn.text, _with_the_warning(session, line))
         return await _without_him(session, turn.text, turn.before)
     if _left_open(session, turn, said):
         turn.twice, first, session.history = True, session.history, list(turn.before)
