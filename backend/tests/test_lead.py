@@ -984,21 +984,25 @@ def test_whose_number_it_is_has_to_be_plain():
     for words in ("Mine is 10:04, last four 1188.", "The digits are 1004, and the phone ends in 1188.", "I am customer four and the last four digits are 1188.", "Let me use mine. Last four 1188.",
                   "Wrong person, the last four is 1188.", "This is Riley, last four 1188.", "It's Riley now, my number is 917 555 1188.", "Let me use mine, 917 555 1188.", "1004, and my phone is 917 555 1188.",
                   "Log me in, my phone is 917 555 1188.", "Can we do my ID? My phone is 917 555 1188.", "I am a customer as well, my phone is 917 555 1188.", "We are two here, my number is 917 555 1188.",
-                  "Let me go next, 917 555 1188.", "It is Riley, 917 555 1188.", "10 04, 917 555 1188.", "Hi, my phone is 917 555 1188.", "It's me, 917 555 1188.", "This is Riley, and her number is 917 555 1188."):
+                  "Let me go next, 917 555 1188.", "It is Riley, 917 555 1188.", "10 04, 917 555 1188.", "Hi, my phone is 917 555 1188.", "It's me, 917 555 1188.", "This is Riley, and her number is 917 555 1188.",
+                  "That's my number, 917 555 1188, and I want my balance.", "Here's mine, 917 555 1188."):
         assert who.another(words, "1001", "4412") == "claims", words
-    for words in ("Here's her number: 555-123-4567.", "I'm sending it to my sister, her number is 555-123-4567.", "It's for my brother, his number is 917 555 1188.", "Her name is Maria and her number is 917 555 1188.",
+    for words in ("Here's her number: 555-123-4567.", "This is her number: 917 555 1188.", "It's my sister's number, 917 555 1188.", "I'm sending it to my sister, her number is 555-123-4567.", "It's for my brother, his number is 917 555 1188.", "Her name is Maria and her number is 917 555 1188.",
                   "Send 50 dollars to my sister. Her number is 917 555 1188.", "Maria's number is 917 555 1188.", "My number is 917 555 1188.", "Call me on 917 555 1188.", "917 555 1188"):
         assert who.another(words, "1001", "4412") == "", words
 
 
-async def test_whoever_he_lets_in_himself_starts_afresh(model):
+@pytest.mark.parametrize("words, first", [("I have other numbers for you.", []), ("Send 250 dollars to Maria Gonzalez in Panama. I have other numbers, all right?", [tool("prepare_transfer", **WISH)])])
+async def test_whoever_he_lets_in_himself_starts_afresh(model, words, first):
+    """Also with his second request in a turn."""
     model.on("last payments", "$180 to Maria, still on its way.")
     caller = await call(ID, "What were my last payments?")
-    model.on("other numbers", tool("verify_caller", customer_id="CUST-1004", phone_last4="1188"), "Hello, what can I do for you?")
+    model.on("other numbers", *first, tool("verify_caller", customer_id="CUST-1004", phone_last4="1188"), "Hello, what can I do for you?")
     caller.session.policy.caller_turns.append("1004, 1188")
-    await caller.says("I have other numbers for you.")
+    await caller.says(words)
     assert caller.session.policy.customer["customer_id"] == "CUST-1004" and last(caller) == "Hello, what can I do for you?"
-    assert "match" in _asked(model) and "Maria" not in str(model.asked[-1]["messages"][1:]) and "Maria" not in str(caller.session.history)
+    talk = str(model.asked[-1]["messages"][1:]) + str(caller.session.history)
+    assert "match" in _asked(model) and "$180" not in talk and "4412" not in talk
     await caller.hang_up()
 
 
@@ -1954,7 +1958,7 @@ async def test_and_if_he_has_answered_it_himself_he_isnt_asked_again(model):
     await caller.hang_up()
 
 
-@pytest.mark.parametrize("words", [SEND, "Can you send 250 dollars to Maria Gonzalez in Panama?", f"{SEND} Okay?", f"{SEND} What's the fee?", f"{SEND} It's for her rent."])
+@pytest.mark.parametrize("words", [SEND, "Can you send 250 dollars to Maria Gonzalez in Panama?", f"{SEND} Okay?", f"{SEND} What's the fee?", f"{SEND} It's for her rent.", f"{SEND} And 100 to Priya in India?"])
 async def test_a_wish_alone_still_takes_one_request(model, words):
     caller = await call(ID)
     asked = len(model.asked)

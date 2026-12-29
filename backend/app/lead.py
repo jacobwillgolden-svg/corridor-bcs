@@ -377,7 +377,7 @@ def prompt(session: CallSession, caller_text: str, news: str = "") -> str:
 
 
 class SaidMore(Exception):
-    """They said more before he had an answer."""
+    """They said more before he had an answer, or somebody else is on the line now. Either way he begins anew."""
 
 
 @dataclass
@@ -449,7 +449,7 @@ async def answer(session: CallSession, turn: Turn) -> str:
         take_back(session.policy, turn)
         await session._emit_tools()  # What it has done comes before what they said since.
         await session.take_in_more(turn)
-        log.info("turn %s: they said more, so he thinks about all of it", session.turn_index)
+        log.info("turn %s: %s", session.turn_index, "he has let somebody else in, so he begins anew" if _let_in(session, turn) else "they said more, so he thinks about all of it")
         session.history = list(turn.before)
 
 
@@ -554,9 +554,13 @@ def _look_ahead(session: CallSession, turn: Turn) -> None:
             run_payment_tool(session.state.agent_id, name, args)
 
 
+def _switched(session: CallSession, turn: Turn) -> bool:
+    return not turn.stranger and any(one.get("switched") for one in session.state.tool_events[session.turns_tools :])
+
+
 def _let_in(session: CallSession, turn: Turn) -> bool:
     """He has checked another ID by himself, and all he knew until then was the last one's."""
-    if turn.stranger or not any(one.get("switched") for one in session.state.tool_events[session.turns_tools :]):
+    if not _switched(session, turn):
         return False
     session.history = []
     session._somebody_new(turn, turn.text)
@@ -564,13 +568,10 @@ def _let_in(session: CallSession, turn: Turn) -> bool:
 
 
 async def _answer(session: CallSession, turn: Turn) -> str:
-    _let_in(session, turn)  # Before they said more.
     if settled := await _by_code(session, turn):
         return settled
     await asyncio.to_thread(_look_ahead, session, turn)
     said = await _ask(session, turn)
-    if _let_in(session, turn):
-        return await _answer(session, turn)
     if said is None:
         return await _without_him(session, turn.text, turn.before)
     if _left_open(session, turn, said):
@@ -614,6 +615,7 @@ _IN_THE_READ_BACK = re.compile(
     r"(?: (?:all|cost|charge|take|me|be|for (?:it|that|this)|in total))*|how much (?:will|does|do|would) (?:she|he|they|(?-i:[A-Z]\w+)|my \w+) (?:get|receive|have))\W*$", re.IGNORECASE
 )
 _A_TIME = re.compile(r"\b(?:minutes?|hours?|days?)\b", re.IGNORECASE)
+_TO_SOMEBODY = re.compile(r"\b(?:to|for) (?:my\b|(?-i:[A-Z]))", re.IGNORECASE)  # "And 100 to Priya in India?" is the next wish.
 
 
 def _questions(session: CallSession, text: str) -> list[str]:
@@ -622,7 +624,7 @@ def _questions(session: CallSession, text: str) -> list[str]:
 
     amount = session.policy.prepared.amount_usd if session.policy.prepared else None
     asked = [one for one in sentences(text) if one.endswith("?") and (len(one.split()) > 2 or _WHAT.match(one))]
-    return [one for one in asked if not _CAN_YOU.search(one) and amount not in extract_numbers(one) and not _IN_THE_READ_BACK.search(one)]
+    return [one for one in asked if not _CAN_YOU.search(one) and amount not in extract_numbers(one) and not _IN_THE_READ_BACK.search(one) and not (extract_numbers(one) and _TO_SOMEBODY.search(one))]
 
 
 def _takes(session: CallSession, asked: str = "") -> int:
@@ -833,6 +835,8 @@ async def _ask(session: CallSession, turn: Turn, wrong: str = "", within: float 
             return None
         backup.worked()
         log.info("turn %s: the model took %.1f s", session.turn_index, time.monotonic() - started)
+        if _switched(session, turn):
+            raise SaidMore  # What it says now it says with the last one's talk in mind.
         messages = list(result.get("messages") or session.history)
         if note:  # That was us, and not something the caller said. Hermes joins it to their last words.
             messages = [{**message, "content": message["content"].replace(note, "").strip()} if note.strip() in str(message.get("content")) else message for message in messages]

@@ -184,3 +184,22 @@ async def test_what_a_sure_to_type_it_to_me_is_about(google, hears, words, typed
     assert len(caller.session.state.transfers()) == goes
     assert goes or caller.seen("agent")[-1]["text"].endswith("Shall I send it?")
     await caller.hang_up()
+
+
+async def test_and_over_its_last_words(google, hears):  # noqa: F811
+    """What the page keeps until he has finished comes back as if it were typed."""
+    caller = Caller()
+    await caller.turn()
+    await caller.says(ID)
+    await caller.says(SEND)
+    await caller.session._ask_again(loud.BE_CERTAIN, "a test")
+    _speaks_on(caller)
+    caller.session._start(caller.session._ask_again(loud.BE_CERTAIN, "a test"))
+    await _until(lambda: caller.seen("agent")[-1]["text"] == loud.TYPE_IT and caller.session.awaiting_played)
+    hears.update(text="Sure.", seconds=0)
+    for message in (SCRAP, {"type": "speech_end", "left": 0.4}):
+        await caller.transport.inbox.put(message)
+    await _until(lambda: caller.seen("carry_on"))
+    assert caller.seen("carry_on")[-1]["yes"] == ""
+    await caller.transport.inbox.put({"type": "played"})
+    await caller.hang_up()
