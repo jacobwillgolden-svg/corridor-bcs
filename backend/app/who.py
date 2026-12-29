@@ -76,12 +76,13 @@ def _last_four(match: re.Match[str]) -> str:
 _A_PHONE = "wholephone"
 _THEIR_PHONE = re.compile(rf"(?:\b(?:her|his|their)\b|\b(?!(?:it|that|what|here|there|let|who|how|he|she)'s)\w+'s\b|\b(?:call|text|reach|ring|message|ask) (?:her|him|them)\b)[^.?!]*\b{_A_PHONE}\b", re.IGNORECASE)
 _NOTHING_ELSE = re.compile(  # "My number is 917 555 1188." "You can call me on 917 555 1188."
-    rf"(?!.*\b(?:it's|it is|that's) me\b)(?:\W|\b(?:{_A_PHONE}|my|the|a|number|phone|cell|mobile|telephone|is|it's|that's|you|can|could|please|call|text|reach|ring|me|on|at|if|that|helps|just|in|case|need|it|to|and|or|so|plus)\b)*", re.IGNORECASE
+    rf"(?:\W|\b(?:(?:call|text|reach|ring) me|{_A_PHONE}|my|the|a|number|phone|cell|mobile|telephone|is|it's|that's|you|can|could|please|on|at|if|that|helps|just|in|case|need|it|to|and|or|so|plus)\b)*", re.IGNORECASE
 )
 _SOMEBODY = re.compile(  # What people say of themselves, and nobody of the one who gets the money.
+    r"(?<!\btell )(?<!\bgive )(?<!\bshow )\bme\b(?! (?:give|tell|read|get|see|check|look|think|spell|grab|repeat)\b)|\bmyself\b|\bam i\b|(?-i:[A-Z])\w+ (?:here|speaking)\b|\b(?:use|try) (?:this|that|it)\b|\bbank (?:here|with you)\b|\bwe both\b|"
     r"\bmy (?:\w+ )?(?:number|phone|cell|mobile)\b|\bthis is (?:her|his|their|my)\b(?! (?:\w+ )?number)|"
-    r"\b(?:i'?m|i am)\b(?! (?:\w+ing|not|sure|at|on|in|afraid|sorry|just|only)\b)|\b(?:this is|it's|it is) (?:me\b|mine\b|(?-i:[A-Z])[\w-]+(?!'s|\w))|\bwe(?:'re| are)\b|\b(?:mine|log|sign|verify|identify|customer|client|caller|switch|ids?)\b|"
-    r"\b(?:check|do|try|help|take|serve) (?:me|us|him|her|them)\b|\b(?:my|our|an|another|other) (?:own |other )?(?:account|name|turn)\b|\b(?:me|us|we|i'm|am|are|go|going|is) (?:now|next|too)\b|\b(?:wrong|other|another|different|next|new) (?:person|one|account)\b", re.IGNORECASE
+    r"\b(?:i'?m|i am)\b(?! (?:\w+ing|not|sure|at|on|in|afraid|sorry|just|only)\b)|\b(?:this is|it's|it is) (?:me\b|mine\b|(?-i:[A-Z])[\w-]+(?!'s|\w))|\bwe(?:'re| are)\b(?! \w+ing\b)|\b(?:mine|log|sign|verify|identify|customer|client|caller|switch|ids?)\b|"
+    r"\b(?:check|do|try|help|take|serve) (?:me|us|him|her|them)\b|\b(?:my|our|an|another|other) (?:own |other )?(?:account|name|turn)\b|\b(?:me|us|we|i'm|am|are|go|going|is) (?:now|next|too)\b|\b(?:wrong|other|another|different|next|new) (?:person|one|account)\b|\bchange (?:the |my )?accounts?\b", re.IGNORECASE
 )
 
 
