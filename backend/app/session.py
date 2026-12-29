@@ -278,6 +278,7 @@ class CallSession:
         self.bridges = self.misses = self.bridged_turn = 0  # For `lead`: his "one moment", and answers of the model's that never came.
         self.moment_turn = 0  # In which he last asked them for a moment.
         self.silent_yet = self.cut_waits = False  # His voice is being made, and nothing of the line has been heard. And they have typed over that.
+        self.sounds_until = 0.0  # When all that he has said so far will have been heard.
         self.bridge_from = int(self.call_id, 16) % len(lead.BRIDGES)  # Not the same first one on every call.
 
     async def run(self, live: bool = False, backup: bool = False) -> None:
@@ -579,8 +580,8 @@ class CallSession:
                 self.cut_waits = False
                 if kind == "text" and self.silent_yet and self._typed_again(" ".join(str(message.get("text") or "").split())):
                     await self.transport.flush()  # The page had let go of this line, and nobody has heard any of it yet.
-                    await self.transport.send_event({"type": "agent", "text": shown.words(self.unsaid), "fixed": False})
-                    await self._state("speaking")
+                    if self.sounds_until > self.clock():  # His "one moment" was still to be heard, and the words that waited behind it went with it.
+                        await self.transport.send_event({"type": "agent", "text": shown.words(self.unsaid), "fixed": False})
                     continue
                 await self._barge_in()
             if kind == "played":
@@ -1504,6 +1505,7 @@ class CallSession:
                 self.speaking = True
                 await self._report_latency()
                 await self.transport.send_audio(pcm)
+                self.sounds_until = max(self.sounds_until, self.clock()) + whole_voice.seconds(pcm)
         except Exception as exc:
             log.warning("voice failed: %s", type(exc).__name__)
             if pieces:
