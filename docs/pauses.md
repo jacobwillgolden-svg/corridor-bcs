@@ -91,6 +91,7 @@ to the real server as the page does.
 ```sh
 hermes/src/.venv/bin/python tools/bad_day/run.py                 # Every kind of day, 44 calls, about three minutes.
 hermes/src/.venv/bin/python tools/bad_day/run.py --only model    # One of them.
+hermes/src/.venv/bin/python tools/bad_day/run.py --only mixed --share 0.4 --seeds 11   # Many calls on a day that is worse.
 hermes/src/.venv/bin/python tools/bad_day/caller.py --bad model:hang:once --bad voice:any:0.2   # One call, as JSON.
 ```
 
@@ -98,17 +99,18 @@ Before is `main` at 8fc42b2, after is this. "Bad" is each of the four in turn: i
 
 | Day | First word, middle | Longest silence | Silences over 4 s | Slowest answer | Answers over 9 s |
 | --- | --- | --- | --- | --- | --- |
-| A normal day | 3.1 → 3.1 s | 4.4 → 3.6 s | 2 → 0 of 18 | 4.4 → 4.9 s | 0 → 0 |
-| Hearing: the first request of each turn is bad | 3.6 → 3.5 s | 6.6 → 3.6 s | 2 → 0 of 16 | 6.6 → 5.0 s | 0 → 0 |
-| Hearing: all of them are | 0.4 → 0.7 s | 7.2 → 3.6 s | 6 → 0 of 24 | 7.2 → 5.6 s | 0 → 0 |
-| The model: the first | 4.2 → 3.6 s | 5.9 → 3.6 s | 13 → 0 of 16 | 11.2 → 6.0 s | 6 → 0 |
-| The model: all | 4.2 → 3.6 s | 10.2 → 3.6 s | 13 → 0 of 19 | 15.9 → 8.4 s | 10 → 0 |
-| The voice: the first | 7.1 → 3.4 s | 8.4 → 3.6 s | 11 → 0 of 16 | 8.4 → 5.0 s | 0 → 0 |
-| The voice: all | 5.4 → 3.3 s | 8.4 → 3.6 s | 8 → 0 of 16 | 8.4 → 6.4 s | 0 → 0 |
-| All three: the first | 5.3 → 3.6 s | 11.2 → 3.7 s | 15 → 0 of 18 | 20.3 → 8.4 s | 8 → 0 |
-| All three: all | 0.4 → 0.7 s | 7.2 → 3.6 s | 6 → 0 of 24 | 7.2 → 5.3 s | 0 → 0 |
-| A loud room, and the second ear is bad | 3.5 → 3.6 s | 5.1 → 3.6 s | 2 → 0 of 12 | 5.1 → 5.3 s | 0 → 0 |
-| One request in five is bad, whichever | 3.5 → 3.5 s | 11.8 → 3.6 s | 16 → 0 of 36 | 17.6 → 8.6 s | 4 → 0 |
+| A normal day | 3.1 → 3.1 s | 4.4 → 3.6 s | 2 of 18 → 0 of 18 | 4.4 → 5.0 s | 0 → 0 |
+| Hearing: the first request of each turn is bad | 3.6 → 3.5 s | 6.6 → 3.6 s | 2 of 16 → 0 of 16 | 6.6 → 5.0 s | 0 → 0 |
+| Hearing: all of them are | 0.4 → 0.4 s | 7.2 → 3.6 s | 6 of 24 → 0 of 24 | 7.2 → 5.6 s | 0 → 0 |
+| The model: the first | 4.2 → 3.6 s | 5.9 → 3.6 s | 13 of 16 → 0 of 16 | 11.2 → 6.0 s | 6 → 0 |
+| The model: all | 4.2 → 3.6 s | 10.2 → 3.7 s | 13 of 19 → 0 of 19 | 15.9 → 8.2 s | 10 → 0 |
+| The voice: the first | 7.1 → 3.4 s | 8.4 → 3.6 s | 11 of 16 → 0 of 16 | 8.4 → 5.0 s | 0 → 0 |
+| The voice: all | 5.4 → 3.3 s | 8.4 → 3.6 s | 8 of 16 → 0 of 16 | 8.4 → 6.5 s | 0 → 0 |
+| All three: the first | 5.3 → 3.6 s | 11.2 → 3.6 s | 15 of 16 → 0 of 18 | 20.3 → 8.2 s | 8 → 0 |
+| All three: all | 0.4 → 0.4 s | 7.2 → 3.6 s | 6 of 24 → 0 of 24 | 7.2 → 5.7 s | 0 → 0 |
+| A loud room, and the second ear is bad | 3.5 → 3.5 s | 5.1 → 3.6 s | 2 of 12 → 0 of 12 | 5.1 → 5.3 s | 0 → 0 |
+| One request in five is bad, whichever | 3.5 → 3.5 s | 11.8 → 3.6 s | 16 of 37 → 0 of 36 | 17.6 → 8.2 s | 4 → 0 |
+| Two in five | 4.3 → 3.6 s | 12.9 → 3.7 s | 98 of 153 → 0 of 150 | 17.6 → 8.3 s | 44 → 0 |
 
 An answer is also an honest line that there is none, and his words on the screen when the voice is gone for good. After three lost answers in a row
 the call goes on in writing, as before. With two requests for one answer on a normal day, such as a price he has to look up, he now asks for a moment

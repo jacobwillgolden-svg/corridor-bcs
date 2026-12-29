@@ -52,7 +52,7 @@ async def answer(session: CallSession, turn: lead.Turn) -> str:
     if backup.failed("no answer in time") or backup.gemini_out():
         await session._go_to_backup()
     if not session._just_sent() and (line := await _without_the_model(session, turn)):
-        session.history = list(turn.before)
+        session.history, session.misses = list(turn.before), session.misses + 1
         return session._note_turn(turn.text, lead._with_the_warning(session, line))
     return await lead._without_him(session, turn.text, turn.before)
 
