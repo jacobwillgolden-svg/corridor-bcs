@@ -71,7 +71,7 @@ _CANT_SAY = re.compile(  # "Whether it'll work tomorrow I can't tell you." Eithe
     r"\b(?:i|we) (?:can't|cannot|couldn't|don't|won't|wouldn't)(?: \w+)? (?:say|tell|know|see|promise)(?: you)? (?:whether|if|which|why|how|when|what)\b[^,;:.!?]*", _I
 )
 _MAY_DIFFER = re.compile(r"\b(?:may|might|could|will|'ll|can) (?:\w+ )?(?:be|look) (?:\w+ )?(?:different|something else|another one|new)(?: (?:tomorrow|later|tonight|by then|next \w+|in \w+ \w+))?\b", _I)
-_ONCE_ANYTHING = re.compile(r"\b(?:once|after|when|if) (?:something|anything|one|a (?:payment|transfer))(?:'s| is| has)(?: been)? (?:gone(?: out)?|sent|out|left)\b", _I)
+_ONCE_ANYTHING = re.compile(r"\b(?:once|when|after|until|till|as soon as) (?:i|we)(?:'ve| have|'m| am|'re) (?:finished|done|through|there)\b|\b(?:once|after|when|if) (?:something|anything|one|a (?:payment|transfer))(?:'s| is| has)(?: been)? (?:gone(?: out)?|sent|out|left)\b", _I)
 _UNDER_SO_LONG = re.compile(r"\b(?:less than|under|within|at most|no more than|inside) ((?:[\w-]+ )?[\w-]+) minutes\b", _I)
 _LEAVE_IT = re.compile(r"\bleave it (?:there|at that|open|for now|here)\b|\bgets? it in (?:her|his|their) own (?:money|currency)\b", _I)
 _LESS_THAN_A_PART = re.compile(r"\b(?:less than|under|below|not even) (\w+) percent(?: of (?:it|that|the \w+))?\b", _I)

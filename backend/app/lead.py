@@ -428,8 +428,17 @@ def _and_once_more(session: CallSession, turn: Turn, answer: str) -> str:
     prepared = session.policy.prepared
     if not turn.again or not prepared or prepared.readback in answer or _this_turn(session, "prepare_transfer") or _WANTS_TO_KNOW.search(answer):
         return ""
-    rest = [part for part in _without_the_asking(sentences(answer)) if not part.endswith("?") and not _says_it_too(part, prepared)]
+    said = sentences(answer)
+    if why := next((part for part in said if _SAYS_WHY_AGAIN.search(part) and not part.endswith("?")), ""):  # In his own words, and the read-back right behind them.
+        before = [part for part in _without_the_asking(said[: said.index(why)]) if not part.endswith("?") and not _says_it_too(part, prepared)]
+        return " ".join([*before, why, turn.again])
+    rest = [part for part in _without_the_asking(said) if not part.endswith("?") and not _says_it_too(part, prepared)]
     return " ".join([*rest, _why_again(session.state), turn.again])
+
+
+_SAYS_WHY_AGAIN = re.compile(  # "I'm fussy: read-back first, then a yes with nothing around it."
+    r"\byes\b[^.?!]*\b(?:after|once|when|behind|by itself|on its own|nothing (?:else|around|beside|with)|alone|without|read|hear)\b|\b(?:after|once|when|read|hear|again|once more|one more time)\b[^.?!]*\byes\b", re.IGNORECASE
+)
 
 
 # ---- What he is told in each turn ----
@@ -607,8 +616,9 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
     elif _yes_and_more(session, turn):
         turn.agreed, turn.again = True, await asyncio.to_thread(_ready_again, session)
         turn.news = (
-            "The caller said yes with more beside it, so nothing is sent yet. Code reads the transfer out again right after your answer, and says that it takes a plain yes. "
-            "Answer only what else they said, in one short sentence, and ask nothing, unless it sounds as if somebody is pushing them to pay: then ask about that."
+            "The caller said yes with more beside it, so nothing is sent yet. Code reads the transfer out again right after your answer. "
+            "Answer what else they said, in one short sentence, and then lead into it in your own words: once you've read it out, a yes with nothing else beside it sends it. "
+            "Ask nothing, unless it sounds as if somebody is pushing them to pay: then ask about that."
             if turn.again else "The caller said yes with more beside it, and nothing was sent. Call prepare_transfer again with the same wish."
         )
     elif (desk := session._identity_turn(turn.text)) and desk.phone and turn.checked != (desk.customer, desk.phone):

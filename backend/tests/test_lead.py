@@ -2430,3 +2430,18 @@ async def test_he_asks_who_they_are_only_when_it_takes_that(model, asks, says, t
     caller = await call(asks)
     assert last(caller) == told
     await caller.hang_up()
+
+
+@pytest.mark.parametrize("says, told", [
+    ("Rent day, I see. I'm fussy, so I read it out and then your yes has to stand by itself.", ""), ("Lucky her. Once more, and this time just a yes when I've finished.", ""),
+    ("One more time, because the yes has to come after I've read it.", ""), ("Lucky her. It's sent, and a yes after that is nice.", "Lucky her. "),
+])
+async def test_why_he_reads_it_again_he_may_say_himself(model, says, told):
+    """He told them so with the same two sentences on every call. What sends it is still a plain yes to the read-back that they heard last."""
+    model.on("Yes, send it.", "It's sent.")
+    model.on("rent", says)
+    caller = await call(ID, SEND, "Yes, send it. It's for her rent.")
+    assert last(caller) == (f"{told}{lead.ONCE_MORE[0]} {READ_BACK}" if told else f"{says} {READ_BACK}") and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
