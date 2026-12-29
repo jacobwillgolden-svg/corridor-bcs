@@ -586,6 +586,10 @@ a:focus-visible {
     width: 53%;
   }
 
+  .hero-shade {
+    background: linear-gradient(90deg, var(--ground) 42%, transparent 70%);
+  }
+
   .hero:not(.in-call) .hero-canvas,
   .hero:not(.in-call) .hero-soft,
   .hero:not(.in-call) .fallback {
