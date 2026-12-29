@@ -2445,3 +2445,29 @@ async def test_why_he_reads_it_again_he_may_say_himself(model, says, told):
     await caller.says("Yes, send it.")
     assert sent(caller) == [(250.0, "Maria Gonzalez")]
     await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks", ["Hang on, is it 250 or 300 now?", "Then which one is it, the 250 or the 300?"])
+async def test_which_of_the_two_it_is_he_may_ask_himself(model, asks):
+    model.on("Make it 300", "Fine. Shall I send it?")
+    model.on("Yes.", asks)
+    model.on("The 300", tool("prepare_transfer", **{**WISH, "amount_usd": 300}))
+    model.on("Yes, send it.", "It's sent.")
+    caller = await call(ID, SEND, "Make it 300.", "Yes.")
+    assert last(caller) == asks and not sent(caller)
+    await caller.says("Yes.")
+    assert not sent(caller), "that answers his question, and not the read-back of the 250"
+    await caller.says("The 300.")
+    assert "send $300 to Maria Gonzalez" in last(caller) and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(300.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", ["Then I'll send it.", "Shall I send it?", "So we're good?", "Is that a yes to the 250?"])
+async def test_but_he_may_not_take_the_yes_for_one(model, says):
+    model.on("Make it 300", "Fine. Shall I send it?")
+    model.on("Yes.", says)
+    caller = await call(ID, SEND, "Make it 300.", "Yes.")
+    assert last(caller) == lead.TWO_VERSIONS and not sent(caller)
+    await caller.hang_up()

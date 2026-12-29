@@ -601,7 +601,7 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
             return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
         elif session.policy.prepared and result.get("reason") == NOT_THE_SAME:
             turn.two_versions = True
-            turn.news = "The caller said yes, but they had named another sum, person or country before that, so nothing was sent. If you know what they want now, call prepare_transfer with the whole of it."
+            turn.news = "The caller said yes, but they had named another sum, person or country before that, so nothing was sent. If you know what they want now, call prepare_transfer with the whole of it. If you don't, ask which of the two it is, in your own words."
         else:
             turn.news = f"The caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
     elif session.policy.prepared and _agrees_to_nothing(session, turn) and (again := await asyncio.to_thread(_ready_again, session)):
@@ -713,6 +713,15 @@ def who_is_it(asked: str) -> str:
     return TELL_WHO if _ASKS_TO_BE_TOLD.match(asked) else DO_WHO
 
 
+_WHICH = re.compile(r"\$|\d|\b(?:which|or|instead|still|how much|who|whom|where|hundred|thousand|\w+ty|both)\b", re.IGNORECASE)
+
+
+def _asks_which(session: CallSession, line: str) -> bool:
+    """"So is it 250 or 300?" That settles it, and a "yes" to it sends nothing: what they have named since stands against the old read-back."""
+    prepared, last = session.policy.prepared, (sentences(line) or [""])[-1]
+    return last.endswith("?") and bool(_WHICH.search(last)) and not _asks_for_a_yes(line) and not (prepared and prepared.readback in line)
+
+
 def _needs_their_id(session: CallSession, asked: str, wrong: str) -> bool:
     """Whether it's their ID that he can't answer without. A price, a rate or how it all works he can tell anybody."""
     from app.policy import _ASKS_FOR_IT
@@ -752,8 +761,8 @@ async def _answer(session: CallSession, turn: Turn) -> str:
         session._replaced("The guard", f"left out a sentence: {wrong}", said, " ".join(kept))
     kept = _and_how_long(session, turn, _and_its_done(session, _and_nobody_picks_up(session, kept)))
     line = _with_the_warning(session, _and_once_more(session, turn, " ".join(kept)) or with_read_back(session, " ".join(kept)))
-    if turn.two_versions and not _this_turn(session, "prepare_transfer"):
-        line = TWO_VERSIONS  # Another yes wouldn't count either, whatever he asks them.
+    if turn.two_versions and not _this_turn(session, "prepare_transfer") and not _asks_which(session, line):
+        line = TWO_VERSIONS  # Another yes wouldn't count either.
     if not line:
         line = sent_plainly(session) or (who_is_it(turn.text) if _needs_their_id(session, turn.text, wrong) else TANGLED)
         take_back(session.policy, turn)
