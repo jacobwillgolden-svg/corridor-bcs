@@ -172,7 +172,7 @@ inBrowser("the second half of a double tap doesn't end an early call, and after 
 });
 
 inBrowser("a file that is lost on the way is asked for again", async (open) => {
-  const page = await open({ lose: /assets\/.*\.(js|css)$/ });
+  const page = await open({ lose: /assets\/.*\.(js|css)$/, api: { "/api/hours": { mic: true, why: "", opens: "" } } }); // Safari loads the page again, once the server answers.
   await settles(page, () => (document.documentElement.dataset.up === "" ? "" : "the page doesn't come up"), undefined, 10);
   await startCall(page);
   await says(page, part(0));
