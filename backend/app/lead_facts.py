@@ -157,6 +157,8 @@ def without_small_talk(state: CallState, text: str) -> str:
     text = _HOURS.sub(_in_minutes, _QUARTER.sub(r"\1 $0.25", text))
     text = _CANT_SAY.sub("I can't say", _GONE_QUIET.sub("it's quiet", _HAS_TO.sub(" must", text)))
     text = _CALL_AGAIN.sub("call again", _YOUR_QUESTION.sub("your question", _MAY_DIFFER.sub("may change", text)))
+    if text.endswith("?"):
+        text = re.sub(r"\b(want|like|need) (?:it|that|this|her money|the money) sent\b", r"\1 me to send it", text, flags=_I)
     text = _ONCE_ANYTHING.sub("later", _LEAVE_IT.sub("leave that", text))
     if state.minutes:
         text = _UNDER_SO_LONG.sub(lambda said: "a few minutes" if (found := extract_numbers(said[1])) and found[-1] not in state.minutes and max(state.minutes[-1:]) <= found[-1] <= 2 * max(state.minutes[-1:]) else said[0], text)

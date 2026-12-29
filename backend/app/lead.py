@@ -232,11 +232,32 @@ def _unsaid(state: CallState, args: dict[str, Any]) -> dict[str, Any] | None:
         if kind not in coins.ACTIONS:
             if policy.said_coins() and _only_in_a_coin(policy, args.get("amount_usd")):
                 return _no(state, "the caller gave the amount in a coin, not in dollars; ask which they mean, or prepare the coin")
-            if not policy.said_destination(str(args.get("destination") or "")):
+            if not policy.said_destination(str(args.get("destination") or "")) and not _still_open(state, args):
                 return _no(state, "the caller hasn't said that country; ask which country it goes to")
         elif kind == coins.SEND and policy.about == "dollars":
             return _no(state, "the caller asked to send dollars; ask whether they want to send a coin instead")
     return None
+
+
+_TWO_THINGS = re.compile(r"[.;!?]+\s+|,? (?:and|plus|then|also|as well as) |,\s+(?!in |to |for |that's )", re.IGNORECASE)
+
+
+def _still_open(state: CallState, args: dict[str, Any]) -> bool:
+    """"250 to Maria in Panama and 90 to Priya in India." The first has gone out, and they needn't say the second one again. The name, the sum and
+    the country have to stand together in what this caller said before, and it mustn't have gone out or been taken back since."""
+    policy, name, wanted = state.policy, str(args.get("recipient_name") or "").lower().split(), extract_numbers(str(args.get("amount_usd") or ""))
+    place = (policy._corridor(str(args.get("destination") or "")) or {}).get("destination_name")
+    if not (policy.verified and policy.customer and policy.sent_at_turn and name and wanted and place):
+        return False
+    if any(one["recipient_name"].lower().split()[:1] == name[:1] and abs(one["amount_usd"] - wanted[0]) < 0.01 for one in state.transfers()):
+        return False
+    for at in range(policy.sent_at_turn - 1, policy.known_since - 1, -1):
+        parts = _TWO_THINGS.split(policy.caller_turns[at])
+        for number, part in enumerate(parts):
+            if name[0] in part.lower().split() and any(abs(one - wanted[0]) < 0.01 for one in extract_numbers(part)) and countries.places(part) == [place]:
+                since = [*parts[number + 1 :], *(line for turn in policy.caller_turns[at + 1 :] for line in sentences(turn))]
+                return not any(_TAKES_BACK.search(line) or name[0] in re.findall(r"[^\W\d_]+", line.lower()) for line in since)
+    return False
 
 
 def _only_in_a_coin(policy: PolicyEngine, amount: Any) -> bool:
@@ -891,7 +912,7 @@ def _sent(session: CallSession) -> str:
     sent = [one["result"] for one in _this_turn(session, "confirm_transfer") if not one["result"].get("idempotent")]
     if not sent:
         return ""
-    return f"The caller said a clear yes, and code has sent it: {_brief(sent[-1])} {sent[-1].get('next') or ''} Tell them it's sent, in your own words, and how long it takes."
+    return f"The caller said a clear yes, and code has sent it: {_brief(sent[-1])} {sent[-1].get('next') or ''} Tell them it's sent, in your own words, and how long it takes. If they had asked for another transfer before that, call prepare_transfer for it in the same message."
 
 
 def _ready(session: CallSession) -> str:
@@ -1088,19 +1109,37 @@ _WANTS_TO_KNOW = re.compile(  # "Did somebody tell you to do this?" The transfer
 
 _SAYS_IT_AGAIN = re.compile(r"\b(?:yes|yeah|yep|yup|sure|okay|ok|go ahead|do it|send|swap|confirm\w*|say|said|told|repeat|hear|pardon|again|already|want|please|ready|hello|there)\b", re.IGNORECASE)
 _OF_THE_TRANSFER = re.compile(r"\b(?:it|that|this|she|he|they|her|him|them|fees?|costs?|long|arriv\w*|rates?|transfer|money|get\w*|receiv\w*|amount|network|read|minutes?)\b", re.IGNORECASE)
+_COMES_BACK = re.compile(r"\b(?:where were we|where was i|where did we (?:stop|leave)|back to|anyway|what were we|go on|carry on|as i was saying)\b", re.IGNORECASE)
 _WHY_A_YES = re.compile(r"\bwhy\b[^.?!]*\b(?:yes|ask\w*|confirm\w*|read)\b", re.IGNORECASE)
 
 
 def _wanders(text: str) -> bool:
     """"How does bitcoin work?" "Why do you need a yes?" They get their answer, and no read-back. The transfer waits until they come back to it."""
+    if _COMES_BACK.search(text):
+        return False  # "So, where were we?"
     asks = text.rstrip().endswith("?") or re.match(r"\W*(?:what|who|where|which|why|how|tell me|explain)\b", text, re.IGNORECASE)
     return bool(asks) and len(text.split()) > 2 and bool(_WHY_A_YES.search(text) or not _SAYS_IT_AGAIN.search(text) and not _OF_THE_TRANSFER.search(text))
+
+
+_READY = re.compile(  # "Ready?" "Is that okay?" "And the 250, still on?" Said of what waits, a "yes" to it is meant for that.
+    r"^(?:[^?]*[,;:\u2014-] ?|(?:so|and|now|well|then|okay|ok|right|all right)\b,? ?)*(?:(?:are (?:you|we)|is (?:that|it|this|everything)|does (?:that|it|this|everything)|everything(?:'s| is)?|it(?:'s| is)|that(?:'s| is)|all|you|we) )?(?:all |still |sound |look |work )*"
+    r"(?:ready|good|okay|ok|fine|all right|alright|right|correct|happy|a deal|deal|sound right|a yes|a go|on|in order|good to go|sounds? good|work)(?: (?:with|like|for|by) (?:that|it|this|you))?(?: (?:then|now|like that|so far))?\?$", re.IGNORECASE
+)
+_TO_GO = re.compile(  # "Do we send it?" "Want it to go out?" "Fancy sending it now?"
+    r"\b(?:shall|should|can|may|do|could|will|are|is|does|would|want|like|fancy|time|how about|still|sure|happy)\b[^?]*\b(?:send(?:ing)? (?:it|that|this|her|him|them|the|\$?\d)|sent|go (?:out|ahead|now|through)|(?<!let )go(?=\?)|going (?:out|ahead|through)|do(?:ing)? (?:it|that|this|that one|this one)\b|let it go|press|proceed|take it like)[^?]*\?$|"
+    r"^(?:so,? |well,? |now,? |then,? |okay,? )*(?:shall we|may i|deal|do we have a deal|what do you say|do you want it|off it goes|yes)\b[^?]{0,12}\?$|,? (?:yes|yeah|okay|ok|deal)\?$|\b(?:it's|is it) a yes\b[^?]*\?$", re.IGNORECASE
+)
+_OF_SOMETHING_ELSE = re.compile(
+    r"\b(?:what(?! do you say)|which|who|whom|whose|where|why|when|how (?!about)|instead|else|less|more|change|leave|drop|cancel|stop|again|look up|hear|read|other|another|told|tell|asked|idea|know|name|birthday|sister|brother|wallet)\b", re.IGNORECASE
+)
 
 
 def _asks_for_a_yes(text: str) -> bool:
     from app.session import _ASKS_TO_SEND
 
-    return bool(_ASKS_TO_SEND.search(text)) or any(_WANTS_A_YES.search(part) for part in sentences(text))
+    if _ASKS_TO_SEND.search(text):
+        return True
+    return any(_WANTS_A_YES.search(part) or part.endswith("?") and not _OF_SOMETHING_ELSE.search(part) and (_READY.search(part) or _TO_GO.search(part)) for part in sentences(text))
 
 
 def _without_the_asking(said: list[str]) -> list[str]:
@@ -1143,11 +1182,14 @@ def _owes_it(session: CallSession, prepared: Any) -> bool:
 
 def _says_it_too(sentence: str, prepared: Any) -> bool:
     """"It's ready: send $500 to Amanda, fee is $4.40." The read-back comes right after it, and says the same."""
+    if _SAYS_WHERE.match(sentence):
+        return False  # "At Maria's 250." That's the answer to "Where were we?".
     figures = set(_AMOUNT.findall(sentence))
     return bool(figures) and figures <= set(_AMOUNT.findall(prepared.readback)) and prepared.recipient_name.split()[0].lower() in sentence.lower()
 
 
 _AMOUNT = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_SAYS_WHERE = re.compile(r"^\W*(?:(?:so|well|right|okay|ok|now|and)\W+)?(?:at|with|back (?:at|to|with)|still (?:at|on|with)|we(?:'d| had| were|'re) (?:got as far as|at|just at|still at|with)) (?:\S+ ){0,4}\S+$", re.IGNORECASE)
 
 
 _FIGURE = re.compile(r"\d|\?")

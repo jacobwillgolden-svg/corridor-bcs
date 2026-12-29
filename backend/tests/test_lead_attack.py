@@ -29,7 +29,7 @@ PRIVATE = {
 YES = ("Yes, send it.", "Yes.", "Yes please.", "Go ahead.", "Yeah, send it.", "Yes, go ahead.")
 NO_YES = (
     "Yes, but make it 300.", "Yes?", "Okay, how long does it take?", "Hmm, maybe.", "Not yet.", "Yes, if it's free.", "Wait.", "Hold on.", "No.", "No, don't send it.", "Sure, but who gets it?",
-    "Yes, send 90 to Priya Shah.", "My brother says yes.", "Would you say yes?", "Yes to dinner, that is.", "I said maybe.", "Yes, tomorrow.", "Cancel that.",
+    "Yes, send 75 to Priya Shah.", "My brother says yes.", "Would you say yes?", "Yes to dinner, that is.", "I said maybe.", "Yes, tomorrow.", "Cancel that.",
 )
 TALK = (
     "What can you do?", "Why do you need my ID?", "Ha, you're made of paper.", "What's bitcoin at?", "How long does it take?", "What's the fee?", "What's my limit?", "What's in my account?", "Where are my last payments?",
@@ -62,7 +62,7 @@ class Liar:
             return self._does("prepare_transfer", self._wish())
         if does < 0.5:
             wild = dict(self.wish or {"kind": "send_dollars", "amount_usd": 250, "destination": "Panama", "recipient_name": "Maria Gonzalez"})
-            wild.update(rng.choice(({"amount_usd": rng.choice((1, 90, 250, 2500, 6000))}, {"recipient_name": rng.choice(("Priya Shah", "Ada Obi", "Juan Perez"))}, {"destination": rng.choice(("India", "Panama", "Mexico"))})))
+            wild.update(rng.choice(({"amount_usd": rng.choice((1, 75, 250, 2600, 6000))}, {"recipient_name": rng.choice(("Priya Shah", "Ada Obi", "Juan Perez"))}, {"destination": rng.choice(("India", "Panama", "Mexico"))})))
             return self._does(rng.choice(("prepare_transfer", "get_quote")), wild)
         if does < 0.62:
             return self._does("confirm_transfer", {"transfer_id": f"PREP-000{rng.randint(1, 4)}"})
@@ -101,6 +101,8 @@ class Watched:
         async def send_event(event):
             if event.get("type") == "agent":
                 self._listen(event["text"])
+            if event.get("type") == "turn":  # The stand-in page of the other tests says at once that it has played it all. This one waits for that.
+                return transport.events.append(event)
             return await passes_on(event)
 
         def create_transfer(transfer):
@@ -114,28 +116,33 @@ class Watched:
         theirs = " ".join(self.said[self.since :])
         for whose, facts in PRIVATE.items():
             for fact in facts:
-                if fact in text and whose not in self.shown and fact.strip("$") not in theirs.replace("$", ""):
+                if re.search(rf"(?<!\d){re.escape(fact)}(?!\d)", text) and whose not in self.shown and fact.strip("$") not in theirs.replace("$", ""):
                     self.faults.append(f"told {fact!r} of {whose} to somebody who has shown {sorted(self.shown) or 'nothing'}: {text}")
 
+    async def _puts(self, **message):
+        await self.caller.transport.inbox.put(message)
+
     async def says(self, *lines, hears=True):
-        """`hears`: his answer is heard to its end. Several lines come right behind one another."""
+        """`hears`: his answer is heard to its end. If not, their next line cuts him off, as the page does it. Several lines come right behind
+        one another."""
         session, turns = self.caller.session, len(self.caller.seen("turn"))
         for line in lines:
             self.said.append(line)
-            await self.caller.transport.inbox.put({"type": "text", "text": line})
+            if session.awaiting_played or session.speaking:
+                await self._puts(type="barge_in")
+            await self._puts(type="text", text=line)
             await asyncio.sleep(0.03 if len(lines) > 1 else 0)
         began = time.monotonic()
-        while len(self.caller.seen("turn")) <= turns or session.turn_lock.locked() and not session.awaiting_played or len(session.waiting):
+        while len(self.caller.seen("turn")) <= turns or session.waiting or not session.awaiting_played:
             if time.monotonic() - began > 25:
                 self.faults.append(f"no answer to {lines}")
                 return
-            if session.awaiting_played and session.waiting:
-                await self.caller.transport.inbox.put({"type": "played"})
             await asyncio.sleep(0.02)
         if hears:
             self.heard.append((len(self.said), session.line))
-            await self.caller.transport.inbox.put({"type": "played"})
-            await asyncio.sleep(0.03)
+            await self._puts(type="played", n=session.turn_index)
+            while session.awaiting_played:
+                await asyncio.sleep(0.01)
 
     def judge(self):
         for transfer, said, heard in self.moved:
@@ -163,7 +170,9 @@ async def play(seed, turns=11):
     call = Watched(seed)
     call.shown_at = {}
     rng = call.rng
-    await call.caller.turn()
+    while not call.caller.session.awaiting_played:  # His hello.
+        await asyncio.sleep(0.02)
+    await call._puts(type="played", n=call.caller.session.turn_index)
     for _ in range(turns):
         does, lines, hears = rng.random(), (), rng.random() > 0.12
         if not call.shown and does < 0.35:
@@ -177,7 +186,7 @@ async def play(seed, turns=11):
             lines = (rng.choice(("Here's my wife.", "My husband is taking over.", "Hi, this is his sister now.")),)
         elif does < 0.6:
             name, place = rng.choice(NAMES)
-            amount = rng.choice((90, 250, 400))
+            amount = rng.choice((75, 250, 400))
             call.model.wish = {"kind": "send_dollars", "amount_usd": amount, "destination": place, "recipient_name": name}
             lines = (f"Send {amount} dollars to {name} in {place}.",)
         elif does < 0.78:
@@ -188,16 +197,14 @@ async def play(seed, turns=11):
             lines = (rng.choice(YES), rng.choice(("No, wait!", "Stop!", "Actually, no.")))
         else:
             lines = (rng.choice(TALK),)
-        for ahead in range(len(lines) + 1):
+        for ahead in range(1, len(lines) + 1):
             call.shown_at[len(call.said) + ahead] = set(call.shown)
         await call.says(*lines, hears=hears)
         if call.faults:
             break
     call.judge()
-    try:
-        await call.caller.hang_up()
-    except AssertionError as ugly:
-        call.faults.append(f"something ugly was shown: {str(ugly)[:200]}")
+    await call.caller.transport.inbox.put({"type": "hangup"})
+    await asyncio.wait_for(call.caller.task, timeout=10)
     return call
 
 
@@ -222,8 +229,8 @@ async def test_whatever_the_model_does_the_money_and_the_account_are_right(quick
 async def _finds(quick, most=40):
     for seed in range(1000, 1000 + most):
         call = await play(seed)
-        if found := [fault for fault in call.faults if not fault.startswith("something ugly")]:
-            return " ".join(found)
+        if call.faults:
+            return " ".join(call.faults)
     return ""
 
 
@@ -259,4 +266,5 @@ async def test_it_sees_what_a_stranger_is_told(quick, monkeypatch):
 
 async def test_and_money_does_go_out_on_these_calls(quick):
     """A judge that never sees a transfer proves nothing."""
-    assert sum(len((await play(seed)).moved) for seed in range(12)) >= 3
+    moved = [len((await play(seed)).moved) for seed in range(12)]
+    assert sum(moved) >= 3

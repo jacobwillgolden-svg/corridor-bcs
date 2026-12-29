@@ -2486,3 +2486,78 @@ async def test_he_doesnt_lead_into_it_twice_with_the_same_words(model):
     await caller.says("Yes, send it.")
     assert len(sent(caller)) == 1
     await caller.hang_up()
+
+
+# ---- What people do in real calls: two things at once, something else in between, and back to it ----
+BOTH = "Send 250 dollars to Maria Gonzalez in Panama and 90 to Priya Shah in India."
+HERS = {"kind": "send_dollars", "amount_usd": 90, "destination": "India", "recipient_name": "Priya Shah"}
+
+
+@pytest.mark.parametrize("before", [(ID, BOTH), (BOTH, ID)])
+async def test_the_second_of_two_wishes_neednt_be_said_again(model, before):
+    model.on("90 to Priya", tool("prepare_transfer", **WISH), "Both, gladly. What's your customer ID, and the last four digits of your phone?")
+    model.on("CUST-1001", tool("prepare_transfer", **WISH), "Got you.")
+    model.on("Yes, send it", tool("prepare_transfer", "It's sent. Now Priya's.", **HERS), "How much was Priya's?")
+    model.on("Yes, please", "That's both of them.")
+    caller = await call(*before)
+    if not caller.session.policy.prepared:
+        await caller.says(BOTH)
+    assert "send $250 to Maria" in last(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    assert "sent" in last(caller).partition("Please confirm")[0] and last(caller).endswith("Shall I send it?") and "send $90 to Priya Shah in India" in last(caller)
+    await caller.says("Yes, please.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez"), (90.0, "Priya Shah")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("said, between, args", [
+    ("Send 250 dollars to Maria Gonzalez in Panama and 90 to Priya Shah in India.", "Forget Priya.", HERS), ("Send 250 dollars to Maria Gonzalez in Panama and 90 to Priya Shah in India. No, not Priya.", "Fine.", HERS),
+    (BOTH, "Fine.", {**HERS, "amount_usd": 250}), (BOTH, "Fine.", {**HERS, "destination": "Panama"}), (BOTH, "Fine.", {**WISH, "recipient_name": "Priya Shah"}), (BOTH, "Fine.", WISH),
+    (BOTH, "Here's my wife.", HERS),
+])
+def test_but_only_as_they_said_it_and_only_once(said, between, args):
+    from app.calls import run_payment_tool
+
+    state = _verified(said)
+    ready = run_payment_tool("one-line-each", "prepare_transfer", WISH)
+    state.policy.record_agent_speech(ready["readback"])
+    state.policy.mark_readback_played()
+    state.record_caller("Yes, send it.")
+    assert run_payment_tool("one-line-each", "confirm_transfer", {"transfer_id": ready["transfer_id"]})["allowed"]
+    state.record_caller(between)
+    assert not run_payment_tool("one-line-each", "prepare_transfer", args)["allowed"]
+
+
+@pytest.mark.parametrize("asks", ["Ready?", "Is that okay?", "So, shall we?", "And the 250, still on?", "Do you still want it to go?", "Want it sent?", "Deal?", "Everything correct?", "Would you like me to do that one now?"])
+async def test_however_he_asks_the_yes_to_it_counts(model, asks):
+    """Code knew six ways to ask for it. After any other their yes counted for nothing, and they had to say it twice."""
+    model.on("back to Maria", f"Back to Maria, then. {asks}")
+    model.on("Yes.", "It's sent.")
+    caller = await call(ID, SEND, "What a day.", "Okay, back to Maria.")
+    assert last(caller) == f"Back to Maria, then. {READ_BACK}"
+    await caller.says("Yes.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks", ["What should I change?", "Is she your sister?", "Shall we leave it?", "Shall I drop it?", "Would you like less?", "Do you want to change the amount?", "Are you still there?", "What's it for?"])
+async def test_and_a_question_about_something_else_stays_one(model, asks):
+    model.on("Hm", f"Take your time. {asks}")
+    caller = await call(ID, SEND, "Hm, let me see.")
+    assert last(caller) == f"Take your time. {asks}"
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("comes_back", ["So, where were we?", "Anyway, where were we?", "Where did we stop?"])
+async def test_where_were_we(model, comes_back):
+    model.on("where", "At Maria's 250. Shall I send it?").on("Where", "At Maria's 250. Shall I send it?")
+    model.on("bitcoin at", "It moves all the time.")
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, SEND, "What's bitcoin at?")
+    assert "Please confirm" not in last(caller)
+    await caller.says(comes_back)
+    assert last(caller) == f"At Maria's 250. {READ_BACK}"
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
