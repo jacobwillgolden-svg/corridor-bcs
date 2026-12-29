@@ -451,10 +451,11 @@ def take_back(policy: PolicyEngine, turn: Turn | None) -> None:
 
 
 _TAKES_BACK = re.compile(  # "No, wait!" "Don't send it yet." And not "There's no rush", or "I can wait".
-    r"^\W*(?:(?:oh|ah|um+|uh+|er+|well|sorry|actually|but|and|so|okay|ok|please|hey|yes|yeah|right)\W+)*(?:(?:no|nope|nah|not)(?=\W*(?:$|[,.!;-])| (?:wait|stop|don't|do not|not|thanks|thank you|that|this|it|i)\b)|stop|wait|hold (?:on|it|up)|hang on|cancel|scrap|"
-    r"never ?mind|forget (?:it|that|about (?:it|that))|leave it|let's not|not (?:yet|now|that|this|so fast)\b|(?:don't|do not)(?=\W*$))\b|"
+    r"^\W*(?:(?:oh|ah|um+|uh+|er+|well|sorry|actually|but|and|so|okay|ok|please|hey|yes|yeah|right|on second thought)\W+)*(?:(?:no|nope|nah|not)(?=\W*(?:$|[,.!;-])| (?:no|nope|way|please|today|wait|stop|don't|do not|not|thanks|thank you|that|this|it|i)\b)|stop|wait|hold (?:on|it|up)|hang on|cancel|scrap|"
+    r"never ?mind(?! the (?:fee|cost|wait|time)\b)|never(?=\W*$)|undo|forget (?:it|that|about (?:it|that))|(?:scratch|skip|drop) (?:it|that)|take (?:it|that) back|leave it|let's not|not (?:yet|now|that|this|so fast)\b|(?:don't|do not)(?=\W*$| (?:send|do) anything\b))\b|"
     r"\b(?:don't|do not|not|never|shouldn't|rather not) (?:want (?:to|you to) |yet |just |actually )*(?:send|pay|do|transfer|move|wire|go ahead)\b(?! (?:anything|the paperwork))|\b(?:cancel|stop|hold) (?:it|that|this|the (?:transfer|payment|money)|everything)\b|"
-    r"\bchanged my mind\b|\b(?:wrong|not the right) (?:one|amount|sum|person|name|country|number|network|coin)\b|\b(?:that|this|it)(?:'s| is) (?:all )?(?:wrong|not right)\b|\bnot (?:yet|now)\W*$", re.IGNORECASE
+    r"\bi(?: want|'d like| would like| need) to (?:cancel|stop)\b|\b(?:can|could) you (?:cancel|stop)\b|\bi (?:don't|do not) want (?:to|this|that|it)(?: any ?more)?\W*$|\bsa(?:id|ys) (?:no|stop|wait)\W*$|\bthat's a no\b|\blet me think\b|\b(?:rather|better|maybe) not\W*$|"
+    r"\bchanged my mind\b|\b(?:wrong|not the right) (?:one|amount|sum|person|name|country|number|network|coin)\b|\b(?:that|this|it)(?:'s| is) (?:all )?(?:wrong|not right)\b|\b(?:that|this|it) (?:isn't|is not) right\b|\bnot (?:yet|now)\W*$", re.IGNORECASE
 )
 
 

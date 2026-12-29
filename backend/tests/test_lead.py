@@ -1813,10 +1813,13 @@ async def test_and_actually_is_none(model, hears):
 ADDS = (
     "There is no rush.", "The fee is no problem.", "I can wait.", "She needs it later this week.", "Do not worry about the fee.", "No hurry.", "No problem.", "It's no trouble, take your time.", "I'm not in a hurry.", "Don't worry.", "She can't wait to get it.",
     "It's not for me.", "No need to rush.", "I don't know her account number.", "Later today is fine.", "Actually, how long does it take?",
+    "I don't want to wait.", "She never says no to money.", "You don't send anything before I say so, right?", "No questions from me.", "She'd like to stop worrying.", "It's not a lot.", "Never mind the fee.", "I can't stop smiling.",
 )
 TAKES_BACK = (
-    "No, wait!", "Stop.", "Hold on.", "Don't send it yet.", "No.", "Actually, no.", "Wait.", "Never mind.", "Forget it.", "Cancel that.", "Not yet.", "Oh no, stop!", "Please don't.", "I changed my mind.", "Wait, that's wrong.", "Leave it.", "Nope, not now.",
+    "No, wait!", "Stop.", "Hold on.", "Don't send it yet.", "No.", "Actually, no.", "Wait.", "Never mind.", "Never mind the transfer.", "Forget it.", "Cancel that.", "Not yet.", "Oh no, stop!", "Please don't.", "I changed my mind.", "Wait, that's wrong.", "Leave it.", "Nope, not now.",
     "Hang on a second.", "That's the wrong amount.", "Not that one.", "Stop the transfer.", "I don't want to send it.", "Let's not.",
+    "No no no!", "No no, wait.", "No please don't.", "No way.", "Nope nope.", "Not today.", "Never.", "Do not send anything.", "I said no.", "I said stop.", "My wife says no.", "I want to cancel.", "I'd like to cancel.", "I want to stop.",
+    "Can you cancel?", "That's a no.", "On second thought, no.", "I'd rather not.", "Better not.", "Maybe not.", "I don't want to.", "I don't want this any more.", "Scratch that.", "Undo that.", "Take it back.", "Let me think about it.", "That's not right.", "That isn't right.",
 )
 
 
@@ -1827,6 +1830,21 @@ def test_what_they_add_and_what_takes_it_back():
         return turn.agreed
 
     assert not [words for words in ADDS if agreed(words) is False] and not [words for words in TAKES_BACK if agreed(words) is not False]
+
+
+@pytest.mark.parametrize("words", ["No, wait!", "No no no!", "I want to cancel."])
+async def test_a_no_right_behind_a_yes_gets_no_read_back(model, hears, words):
+    """He said that it stays where it is, and then asked for a yes to it."""
+    model.on(words, "All right, it stays here.")
+    caller = await call(ID, SEND)
+    hears += ["Yes, send it.", words]
+    await _puts(caller, SOUND, BYE, SOUND, SOUND)
+    await asyncio.sleep(0.4)
+    await _puts(caller, SOUND, BYE)
+    await asyncio.sleep(0.3)
+    await _quiet(caller)
+    assert last(caller) == "All right, it stays here." and not sent(caller)
+    await caller.hang_up()
 
 
 @pytest.mark.parametrize("words, says, told", [
