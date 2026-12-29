@@ -101,6 +101,8 @@ body,
 html {
   color-scheme: dark;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%; /* Or an iPhone on its side enlarges some lines and not others. */
+  text-size-adjust: 100%;
 }
 
 /* A thin signal-rail scrollbar: a hairline down the middle and a pill in the call's blue. */
@@ -159,6 +161,7 @@ input {
 
 button {
   cursor: pointer;
+  touch-action: manipulation; /* Two quick taps are two taps. Without it an iPhone zooms the page. */
   min-height: 44px;
   /* The edge is what shows a button on a panel of the same colour: 0.55 gives 3.4:1, the 0.3 line only 1.9:1. */
   border: 1px solid rgba(0, 196, 255, 0.55);
@@ -169,9 +172,19 @@ button {
   transition: background var(--press) var(--ease), border-color var(--press) var(--ease), color var(--press) var(--ease);
 }
 
-button:hover,
 button:focus-visible {
   border-color: var(--live);
+}
+
+@media (hover: hover) { /* On a phone the last button that was tapped would stay lit. */
+  button:hover {
+    border-color: var(--live);
+  }
+
+  .primary:hover {
+    background: var(--button-hover);
+    border-color: var(--button-hover);
+  }
 }
 
 button:focus-visible,
@@ -189,7 +202,6 @@ a:focus-visible {
   font-weight: 600;
 }
 
-.primary:hover,
 .primary:focus-visible {
   background: var(--button-hover);
   border-color: var(--button-hover);
@@ -408,6 +420,7 @@ a:focus-visible {
   animation: none;
 }
 
+.made-by,
 .hero-line,
 .recorded-line,
 .sim-note {
@@ -416,6 +429,7 @@ a:focus-visible {
 
 .hero-line {
   margin-top: var(--space-4);
+  text-wrap: pretty; /* No single word on the last line. */
   font-size: 1.1rem;
   max-width: 32rem;
 }
@@ -489,6 +503,13 @@ a:focus-visible {
 .hero-copy > :not(.recorded-line, .sim-note) {
   position: relative;
   z-index: 1;
+}
+
+/* On a computer the words about him reach the paper as well, so it goes up behind them. */
+@media (min-width: 900px) {
+  .recorded-line::before {
+    inset: -9rem -32px -32px;
+  }
 }
 
 .recorded-line {
@@ -568,11 +589,47 @@ a:focus-visible {
   }
 }
 
-/* A phone on its side: the scene stands beside the words. */
+/* An iPhone with Safari's bars: what he has to say comes before more about him, or it would be cut off below. */
+@media (max-width: 899px) and (max-height: 740px) {
+  .hero-copy:has(.notice) .hero-more {
+    display: none;
+  }
+
+  .hero-copy .notice {
+    padding: 8px 12px;
+    font-size: 0.9rem;
+  }
+}
+
+/* A phone on its side: the scene stands beside the words. They are few, so the button is on the screen with them. */
 @media (max-width: 899px) and (max-height: 500px) and (orientation: landscape) {
   .hero-copy {
     max-width: 62%;
-    padding-bottom: var(--space-5);
+    padding-block: 60px var(--space-5);
+  }
+
+  .hero h1:not(.sr-only) {
+    font-size: clamp(1.6rem, 6.2vw, 3rem);
+  }
+
+  .hero h1 span {
+    display: inline-block;
+  }
+
+  .hero-more {
+    display: none;
+  }
+
+  /* Why he can't listen, or what ended the call. Under the button it would be out of sight. */
+  .hero-copy .notice {
+    position: absolute;
+    top: 60px;
+    left: 100%;
+    width: 53%;
+  }
+
+  .hero-shade {
+    background: linear-gradient(90deg, var(--ground) 42%, transparent 70%);
   }
 
   .hero:not(.in-call) .hero-canvas,
@@ -582,6 +639,8 @@ a:focus-visible {
     right: 0;
     width: 60%;
     height: 100svh;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%); /* Or its left edge is a line through the picture. */
+    mask-image: linear-gradient(90deg, transparent, #000 40%);
   }
 }
 

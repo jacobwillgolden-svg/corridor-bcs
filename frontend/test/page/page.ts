@@ -14,8 +14,10 @@ const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javas
 /** What a visitor sees of the page: the window without the browser's own bars. */
 export const SIZES = {
   phone: { width: 390, height: 664 },
+  "short phone": { width: 375, height: 553 },
   "small phone": { width: 320, height: 568 },
   "phone on its side": { width: 750, height: 342 },
+  "short phone on its side": { width: 667, height: 331 },
   laptop: { width: 1366, height: 650 },
   "wide screen": { width: 1920, height: 960 },
   "very wide screen": { width: 2560, height: 1300 },
