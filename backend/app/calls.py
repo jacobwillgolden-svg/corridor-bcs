@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.adapters import MemoryCRMAdapter, MemoryPaymentsAdapter
-from app import countries, hearing, lead, lead_guard, tracing
+from app import countries, hearing, lead, lead_facts, lead_guard, tracing
 from app.coins import ACTIONS, SEND, SWAPS
 from app.funding import how_long
 from app.config import CLEAR_YES, HANDED_OVER, LOCKED_SECONDS, OVER_LIMIT, OVER_LIMIT_SWAP, OVER_TODAY, OVER_TODAY_SWAP, PICKED, PICKED_TWO, SCAM, SCAM_STOP, SENT_BEFORE, SWAPPED, WHICH_COUNTRY
@@ -103,6 +103,13 @@ class CallState:
     it: dict[str, Any] | None = None  # the one he has just sent or looked up,
     it_at: int = 0  # after how many lines of theirs,
     about: list[dict[str, Any]] | None = None  # and the one he has just spoken of.
+    ways: dict[str, tuple[float, float]] = field(default_factory=dict)  # The fee and the minutes of each way he has compared last,
+    ways_keep: set[float] = field(default_factory=set)  # how often they keep their promise,
+    compared_usd: float = 0.0  # and for what sum,
+    rates: dict[str, float] = field(default_factory=dict)  # what he has looked up a coin or a currency at,
+    left_seen: float | None = None  # what he has seen they can still send today,
+    over: float = 0.0  # the amount that was too much, until something else gets ready,
+    many_paid: int = 0  # and how many payments they have made. For `lead_facts`.
     warning: tuple[tuple[Any, ...], str] = ((), "")  # For which transfer, and what has to be said before it's read out, until they have heard that.
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
     tried_at: int = -1  # How much they had said when he last tried to send it and couldn't. Once is enough until they say more.
@@ -342,6 +349,7 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         state.guard.learned(result)
         if state.leading:
             lead_guard.remember(state, result)
+            lead_facts.learn(state, name, payload, result)
             if result.get("heads_up") and state.policy.prepared:
                 state.warning = (lead.what_it_is(state.policy.prepared), str(result["heads_up"]))
         if name == "confirm_transfer" and result.get("allowed"):
