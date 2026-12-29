@@ -231,8 +231,10 @@ async def test_what_he_couldnt_make_out_after_a_read_back_he_asks_for(google, mo
     await caller.hang_up()
 
 
-async def test_taps_while_his_voice_is_on_its_way(google, monkeypatch):  # noqa: F811
-    """The same button again, before a sound of his answer is there. Each tap threw it away and asked for it once more."""
+@pytest.mark.parametrize("behind", [False, True])
+async def test_taps_while_his_voice_is_on_its_way(google, monkeypatch, behind):  # noqa: F811
+    """The same button again, before a sound of his answer is there. Each tap threw it away and asked for it once more. `behind`: his "one
+    moment" can still be heard, so the page hasn't shown the words of the answer yet, and the first tap takes them away. After the next ones they stand there."""
     asked = []
 
     def stream(line, live, model=""):
@@ -247,13 +249,16 @@ async def test_taps_while_his_voice_is_on_its_way(google, monkeypatch):  # noqa:
     line, lines, sounds = "What does it cost to send 250 dollars to Panama?", len(caller.seen("agent")), len(caller.transport.audio)
     await caller.transport.inbox.put({"type": "text", "text": line})
     await _until(lambda: len(caller.seen("agent")) > lines)
+    if behind:
+        caller.session.sounds_until = caller.session.clock() + 5
     for _ in range(3):
         await asyncio.sleep(0.25)
         for message in ({"type": "barge_in"}, {"type": "text", "text": line}):
             await caller.transport.inbox.put(message)
     await _until(lambda: len(caller.transport.audio) > sounds, 1.5)
     assert len(asked) == 1 and len(caller.transport.audio) > sounds
-    assert len(caller.seen("you")) == 1 and len({event["text"] for event in caller.seen("agent")[lines:]}) == 1, "one answer, and the page has its words again"
+    words = [event["text"] for event in caller.seen("agent")[lines:]]
+    assert len(caller.seen("you")) == 1 and len(set(words)) == 1 and len(words) == (2 if behind else 1)
     await caller.transport.inbox.put({"type": "text", "text": "And to India?"})
     await _until(lambda: caller.seen("you")[-1]["text"] == "And to India?")
     await caller.hang_up()
