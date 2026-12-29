@@ -713,12 +713,12 @@ async def test_a_noise_while_he_thinks_doesnt_hold_him_up(model, hears, monkeypa
     monkeypatch.setattr("app.session.NO_WORD_SECONDS", 0.1)
     monkeypatch.setattr("app.session.UNKNOWN_SECONDS", 0.3)
     model.on("bitcoin", slowly("It's a coin.", 0.3))
-    caller = await call()
+    caller = await call("Hello.")  # Hermes loads much of itself in its first turn.
     hears += [3, ""]
     began = time.monotonic()
     await _puts(caller, "What's bitcoin?", SOUND, {"type": "speech_end"})
-    await _until(lambda: len(_answers(caller)) > 1)
-    assert time.monotonic() - began < 1.5 and last(caller) == "It's a coin."
+    await _until(lambda: last(caller) == "It's a coin.")
+    assert time.monotonic() - began < 1.5
     await caller.hang_up()
 
 
@@ -822,7 +822,7 @@ async def test_nor_do_they_wait_for_a_line_whose_sound_isnt_there_yet(model, hea
         yield b"\x10\x10" * 4800
 
     model.on("India", "India, sure.")
-    caller = await call()
+    caller = await call("Hello.")
     monkeypatch.setattr("app.session.speak_stream", voice)
     await _puts(caller, SOUND, {"type": "speech_end"})
     await _until(lambda: last(caller) == MISHEARD)
@@ -832,3 +832,116 @@ async def test_nor_do_they_wait_for_a_line_whose_sound_isnt_there_yet(model, hea
     await _until(lambda: last(caller) == "India, sure.")
     assert time.monotonic() - began < 1
     await caller.hang_up()
+
+
+# One request where two did the same. A price took 4.2 seconds, and another network 5.2.
+VERIFIED = [ID]
+
+
+@pytest.mark.parametrize("before, words, tool_name, fact", [
+    ([], "What's bitcoin at?", "look_up_rate", "one_is_worth_in_dollars"), ([], "How much is one ether right now?", "look_up_rate", "one_is_worth_in_dollars"),
+    ([], "What's the rate for India?", "look_up_rate", "one_dollar_is"), ([], "What does it cost to send 250 dollars to Panama?", "compare_ways", "keeps_promise_in_100"),
+    (VERIFIED, "Where's my payment 24018?", "get_payment_status", "PAY-24018"),
+])
+async def test_what_they_clearly_ask_is_looked_up_before_he_is_asked(model, before, words, tool_name, fact):
+    model.on(words[:12], "Here it is.")
+    caller = await call(*before)
+    asked = len(model.asked)
+    await caller.says(words)
+    assert len(model.asked) == asked + 1 and fact in _asked(model) and last(caller) == "Here it is."
+    assert caller.seen("tool")[-1]["name"] == tool_name, "and the page shows it like any other step"
+    assert "desk's system" not in str(caller.session.history)
+    await caller.hang_up()
+
+
+async def test_and_he_may_say_what_was_found(model):
+    from app.ticker import get_ticker
+
+    price = get_ticker().quote("BTC")["mid"]
+    model.on("bitcoin at", f"One bitcoin is ${price:,.2f} right now. And you'd pay $75 for it.")
+    caller = await call("What's bitcoin at?")
+    assert last(caller) == f"One bitcoin is ${price:,.2f} right now.", "but not what nobody has looked up"
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("words, found", [
+    ("What's bitcoin at?", [("look_up_rate", "bitcoin")]), ("Bitcoin price?", [("look_up_rate", "bitcoin")]), ("What's bitcoin at? And how much is ether?", [("look_up_rate", "bitcoin"), ("look_up_rate", "ether")]),
+    ("What\u2019s the exchange rate to Colombia?", [("look_up_rate", "Colombia")]), ("What's the cheapest way to get 250 dollars to Maria in Panama?", [("compare_ways", 250, "Panama")]),
+    ("I want to send 300 to my brother in Nigeria. What's the best way?", [("compare_ways", 300, "Nigeria")]), ("How long does it take to send 500 to India?", [("compare_ways", 500, "India")]),
+    # He does that himself, or there's nothing to look up.
+    ("What's bitcoin?", []), ("Should I buy bitcoin now?", []), ("How much does it cost to send bitcoin?", []), ("Send 50 dollars worth of bitcoin to Maria.", []), ("Send 250 dollars to Maria in Panama.", []),
+    ("What does it cost to send money to Panama?", []), ("What does it cost to send 250 to Panama or 300 to India?", []), ("What does it cost to send 250 dollars to Atlantis?", []), ("Where's my payment 24018?", []),
+    ("Tell me a joke.", []), ("", []),
+])
+def test_only_what_is_clear_is_looked_up(words, found):
+    assert [(name, *args.values()) for name, args in lead.looks_for(_state(words).policy, words)] == found
+
+
+async def test_too_much_isnt_priced_first(model):
+    """With a verified caller the limit comes before any price."""
+    caller = await call(ID)
+    assert not lead.looks_for(caller.session.policy, "What does it cost to send 6000 dollars to Panama?")
+    assert lead.looks_for(caller.session.policy, "What does it cost to send 250 dollars to Panama?")
+    await caller.hang_up()
+
+
+def _quotes(**wish):
+    """As the real model does: a quote first."""
+    return tool("get_quote", "Panama it is.", **wish)
+
+
+async def test_a_quote_for_what_they_want_done_is_the_read_back(model):
+    model.on("250 dollars", _quotes(**WISH))
+    model.on("make it 300", _quotes(kind="send_dollars", amount_usd=300, destination="Panama"))
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID)
+    asked = len(model.asked)
+    await caller.says("Send 250 dollars to Maria Gonzalez in Panama.")
+    assert len(model.asked) == asked + 1 and last(caller) == f"Panama it is. {READ_BACK}"
+    assert caller.seen("tool")[-1]["name"] == "prepare_transfer"
+    await caller.says("Actually, make it 300 dollars.")
+    assert len(model.asked) == asked + 2 and "send $300 to Maria Gonzalez in Panama" in last(caller) and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(300.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+async def test_another_network_takes_one_request(model):
+    wish = {"kind": "send_coin", "coin": "USDC", "coin_amount": 50}
+    model.on("50 USDC", _quotes(**wish, recipient_name="Priya Shah"))
+    model.on("on Base", _quotes(**wish))
+    caller = await call(ID, "Send 50 USDC to Priya Shah.")
+    first, asked = caller.session.policy.prepared.network, len(model.asked)
+    await caller.says("Can you send it on Base instead?")
+    assert (first, caller.session.policy.prepared.network) == ("Solana", "Base") and len(model.asked) == asked + 1
+    assert last(caller).endswith("Shall I send it?") and "on the Base network" in last(caller)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("turns, wish", [
+    (["What does it cost to send 250 dollars to Maria Gonzalez in Panama?"], WISH),  # Only asks.
+    (["Send 250 dollars to Panama."], {**WISH, "recipient_name": ""}),  # Nobody knows to whom,
+    (["Send 250 dollars to Panama."], WISH),  # or nobody has said so.
+    (["Send 250 dollars to Maria Gonzalez in Panama.", "And what would 450 cost?"], {**WISH, "amount_usd": 450}),
+])
+async def test_a_quote_stays_one_if_they_only_ask_or_something_is_missing(model, turns, wish):
+    model.on(turns[-1][:20], _quotes(**wish), "That's the price.")
+    caller = await call(ID, *turns)
+    assert last(caller) == "That's the price." and caller.session.policy.prepared is None
+    assert caller.seen("tool")[-1]["name"] == "get_quote"
+    await caller.hang_up()
+
+
+async def test_nor_does_a_stranger_get_a_transfer_ready_that_way(model):
+    model.on("250 dollars", _quotes(**WISH), "Who am I talking to?")
+    caller = await call("Send 250 dollars to Maria Gonzalez in Panama.")
+    assert last(caller) == "Who am I talking to?" and caller.session.policy.prepared is None
+    await caller.hang_up()
+
+
+def test_he_is_told_that_one_step_is_enough():
+    from app.hermes_runtime import make_agent
+
+    tools = {tool["function"]["name"]: tool["function"] for tool in make_agent("told", live=True).tools}
+    assert "call prepare_transfer instead" in tools["get_quote"]["description"] and "kind send_coin" in tools["get_quote"]["description"]
+    assert "never get a quote before it" in tools["prepare_transfer"]["description"] and "network" in tools["prepare_transfer"]["description"]

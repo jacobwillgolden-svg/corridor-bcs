@@ -283,6 +283,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
             result = {"allowed": False, "policy": "refused", "reason": STILL_TALKING, "stage": state.policy.stage}
         elif name in lead.NEW_TOOLS:
             result = getattr(lead, name)(state, payload)
+        elif state.leading and name == "get_quote" and (ready := lead.at_once(state, payload)):
+            name, result = "prepare_transfer", ready
         elif state.leading and name == "prepare_transfer":
             result = lead.prepare(state, payload)
         elif state.leading:

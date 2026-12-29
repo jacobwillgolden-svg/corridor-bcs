@@ -12,12 +12,13 @@ import logging
 import os
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from app import backup, coins, explainers, lead_guard
+from app import backup, coins, countries, explainers, lead_guard
 from app.guard import sentences
 from app.lead_prompt import PROMPT
+from app.numbers import extract_numbers
 from app.seed import COINS
 
 if TYPE_CHECKING:
@@ -79,20 +80,27 @@ def tools() -> tuple[str, ...]:
 
 
 def schema(name: str, usual: dict[str, Any], quote: dict[str, Any]) -> dict[str, Any]:
-    """`prepare_transfer` takes the whole wish, so that one request leads to the read-back."""
-    if not ON or name != "prepare_transfer":
+    """`prepare_transfer` takes the whole wish, so that one request leads to the read-back. With a quote first the caller waits twice."""
+    if not ON or name not in ("get_quote", "prepare_transfer"):
         return usual
+    wish = {"type": "object", "properties": {"recipient_name": {"type": "string"}, **quote["parameters"]["properties"]}, "required": ["kind"]}
+    if name == "get_quote":
+        kinds = "".join(usual["description"].partition("kind send_dollars")[1:])
+        return {
+            "description": (
+                "What one thing would cost, for somebody who only wants to know: the fee, the time and what arrives. When they want it done, call "
+                f"prepare_transfer instead and not this: it quotes by itself, and with both they wait twice as long. {kinds}"
+            ),
+            "parameters": wish,
+        }
     return {
         "description": (
-            "Get a transfer or swap ready. Give the whole wish: it's quoted on the way, so no quote is needed before. "
+            "Get a transfer or swap ready. Give the whole wish, with the kinds as in get_quote: it's quoted on the way, so never get a quote before it. "
             "Needs a verified caller, and for a send the recipient's name as the caller said it. Code then reads it back to the caller word for word, "
-            "and your turn ends there. Call it again when anything changes."
+            "and your turn ends there. Call it again, and nothing else, when anything changes. A coin's network goes by the caller's own words: if they name "
+            "another one, call it again with the same wish."
         ),
-        "parameters": {
-            "type": "object",
-            "properties": {"recipient_name": {"type": "string"}, **quote["parameters"]["properties"]},
-            "required": ["kind"],
-        },
+        "parameters": wish,
     }
 
 
@@ -130,6 +138,25 @@ def prepare(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
     if state.caller_turns and _names_nobody_said(policy, args):
         return _no(state, "the caller hasn't said that name; ask for the recipient's name, and don't suggest one")
     return run_tool(policy, "prepare_transfer", {"quote_id": quote["quote_id"], "recipient_name": args.get("recipient_name") or ""})
+
+
+def at_once(state: CallState, args: dict[str, Any]) -> dict[str, Any] | None:
+    """He asks for a quote, and the caller wants it done. Then it's got ready in the same step, or they'd wait for a second request. Nothing, if
+    they only ask what it costs, or something is missing that he has to ask for."""
+    from app.policy import _ASKS_FOR_IT, _CAN_YOU, _ONLY_ASKS, asks_what_it_costs
+
+    policy, waiting = state.policy, state.policy.prepared
+    turns = policy.caller_turns[max(policy.known_since, policy.sent_at_turn) :]
+    if not policy.verified or not turns or _ONLY_ASKS.search(turns[-1]) and not _CAN_YOU.search(turns[-1]):
+        return None
+    if not waiting and (asks_what_it_costs(turns) or not any(_ASKS_FOR_IT.search(turn) for turn in turns)):
+        return None
+    kind = str(args.get("kind") or "")
+    alike = waiting and (waiting.kind or "send_dollars") == (kind or "send_dollars")
+    name = str(args.get("recipient_name") or "") or (waiting.recipient_name if waiting and alike else "")
+    if _unsaid(state, args) or kind not in coins.SWAPS and not (name and policy.said_the_name(name)):
+        return None
+    return prepare(state, {**args, "recipient_name": name})
 
 
 def _unsaid(state: CallState, args: dict[str, Any]) -> dict[str, Any] | None:
@@ -272,6 +299,7 @@ class Turn:
     tools_from: int = 0  # The first tool of this turn.
     stranger: bool = False  # Somebody else has the phone now.
     checked: tuple[str, str] = ("", "")  # The two numbers of an ID, so that wrong ones count once.
+    looked: list[tuple[str, dict[str, Any]]] = field(default_factory=list)  # What code has looked up for it.
     news: str = ""  # What code did, for him to know.
     added: int = 0  # How often they said more before they had heard a word of his.
     cut: bool = False  # He didn't get to the end of his answer.
@@ -323,9 +351,51 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
     return ""
 
 
+MOST_AHEAD = 3  # Things that are looked up for one turn.
+_WHICH_WAY = re.compile(r"\b(?:cheap\w*|fast\w*|quick\w*|best|better|safest|which way)\b", re.IGNORECASE)
+_WHAT_IT_IS = re.compile(r"\W*what(?:'s| is| are) (?:a |an |the )?\w+\W*", re.IGNORECASE)  # "What's bitcoin?" doesn't ask for its price.
+
+
+def looks_for(policy: PolicyEngine, text: str) -> list[tuple[str, dict[str, Any]]]:
+    """The tools he'd use for what they clearly ask, and what he'd give them. In doubt none: then he looks it up himself, as before."""
+    from app import who
+    from app.policy import _ASKS_FOR_IT, _ASKS_PRICE, _ONLY_ASKS
+
+    text = text.replace("\u2019", "'")
+    found: list[tuple[str, dict[str, Any]]] = []
+    if policy.verified:
+        found += [("get_payment_status", {"payment_id": f"PAY-{payment[1]}"}) for payment in who.PAYMENT.finditer(text)]
+    for one in sentences(text):
+        if coins.PRICE.search(one) and not _ASKS_FOR_IT.search(re.sub(r"\bexchange (?=rates?\b)", "", one, flags=re.IGNORECASE)) and not _WHAT_IT_IS.fullmatch(one):
+            named = [COINS[coin]["spoken"] for coin in dict.fromkeys(coins.which(one))] or _payout_places(one)
+            found += [("look_up_rate", {"what": what}) for what in named]
+    places, amounts = _payout_places(text), [number for number in extract_numbers(text) if number >= 1]
+    asks = _ONLY_ASKS.search(text) and (_ASKS_PRICE.search(text) or _WHICH_WAY.search(text))
+    if asks and not found and not coins.which(text) and len(places) == len(amounts) == 1:
+        if not policy.verified or policy._over_the_limit(amounts[0]) is None:  # Too much comes first, and he hears that from a quote.
+            found.append(("compare_ways", {"amount_usd": amounts[0], "destination": places[0]}))
+    return found[:MOST_AHEAD]
+
+
+def _payout_places(text: str) -> list[str]:
+    return [place for place in dict.fromkeys(countries.places(text)) if place in countries.PAYOUT_NAMES.values()]
+
+
+def _look_ahead(session: CallSession, turn: Turn) -> None:
+    """What they clearly ask for is there before he is asked. He'd look it up himself, and that's a second request: a price took 4 to 7 seconds."""
+    from app.calls import run_payment_tool
+
+    for name, args in looks_for(session.policy, turn.text):
+        if (name, args) not in turn.looked:
+            turn.looked.append((name, args))
+            session.state.ending, session.state.leading = None, True
+            run_payment_tool(session.state.agent_id, name, args)
+
+
 async def _answer(session: CallSession, turn: Turn) -> str:
     if settled := await _by_code(session, turn):
         return settled
+    await asyncio.to_thread(_look_ahead, session, turn)
     said = await _ask(session, turn)
     if said is None:
         return await _without_him(session, turn.text, turn.before)
@@ -361,10 +431,11 @@ def _sent(session: CallSession) -> str:
     return f"The caller said a clear yes, and code has sent it: {_brief(sent[-1])} {sent[-1].get('next') or ''} Tell them it's sent, in your own words, and how long it takes."
 
 
-def _looked_up(session: CallSession, turn: Turn) -> str:
-    """Before they said more. He needn't do it twice."""
-    found = _this_turn(session, "look_up_rate", "compare_ways", "get_payment_status") if turn.added else []
-    return f"You have looked this up for them just now: {json.dumps([{one['name']: one['result']} for one in found])}" if found else ""
+def _looked_up(session: CallSession) -> str:
+    """By code, or by him before they said more. He needn't do it again."""
+    found = [{one["name"]: {key: value for key, value in one["result"].items() if key not in ("allowed", "policy", "reason", "stage")}}
+             for one in _this_turn(session, "look_up_rate", "compare_ways", "get_payment_status")]
+    return f"This has been looked up for them just now, so answer from it and don't look it up again: {json.dumps(found)}" if found else ""
 
 
 def _confirm(session: CallSession) -> dict[str, Any]:
@@ -434,7 +505,7 @@ async def _ask(session: CallSession, turn: Turn, wrong: str = "") -> str | None:
     if session.said_more.is_set():
         raise SaidMore
     began, bridged = time.monotonic(), session.bridged_turn == session.turn_index
-    told = " ".join(part for part in (turn.news, _sent(session), _looked_up(session, turn)) if part)
+    told = " ".join(part for part in (turn.news, _sent(session), _looked_up(session)) if part)
     if wrong:
         told = f"your last answer wasn't spoken, because it {wrong}. Answer the caller again without that. For any figure, use a tool first or leave it out."
         session.history = session.history[: -1] if session.history and session.history[-1].get("role") == "assistant" else session.history
@@ -523,7 +594,7 @@ def with_read_back(session: CallSession, answer: str) -> str:
     if not ours and not owed and not _ASKS_TO_SEND.search(answer) and "Please confirm" not in answer:
         return answer
     rest = [part for part in sentences(before) if not _ASKS_TO_SEND.search(part) and not part.startswith("Please confirm")]
-    if rest and not owed and _looked_up_a_rate(session.history):
+    if rest and not owed and _this_turn(session, "look_up_rate") and not _this_turn(session, "prepare_transfer"):
         return " ".join(rest)  # They asked about something else. A yes after it gets the read-back first.
     return " ".join([*(part for part in rest if not _says_it_too(part, prepared)), prepared.readback])
 
@@ -538,16 +609,6 @@ def _says_it_too(sentence: str, prepared: Any) -> bool:
     """"It's ready: send $500 to Amanda, fee is $4.40." The read-back comes right after it, and says the same."""
     figures = set(_AMOUNT.findall(sentence))
     return bool(figures) and figures <= set(_AMOUNT.findall(prepared.readback)) and prepared.recipient_name.split()[0].lower() in sentence.lower()
-
-
-def _looked_up_a_rate(messages: list[dict[str, Any]]) -> bool:
-    """In this turn, and nothing was prepared in it."""
-    used = set()
-    for message in reversed(messages):
-        if message.get("role") == "user":
-            break
-        used |= {str((call.get("function") or {}).get("name")) for call in message.get("tool_calls") or []}
-    return "look_up_rate" in used and "prepare_transfer" not in used
 
 
 _AMOUNT = re.compile(r"\d[\d,]*(?:\.\d+)?")
