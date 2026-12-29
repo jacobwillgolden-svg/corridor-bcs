@@ -1340,6 +1340,8 @@ class CallSession:
         return line
 
     def _run_hermes(self, caller_text: str, live: bool, news: str = "") -> dict[str, Any]:
+        if lead.FOR_AGENT.get() not in (None, self.agents):
+            raise RuntimeError("the turn was given up before it began")
         leads = live and self.leads
         self.state.leading = self.policy.open_prices = leads
         if self.agent is None:

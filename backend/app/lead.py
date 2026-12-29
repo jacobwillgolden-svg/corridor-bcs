@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -315,7 +316,7 @@ def _in_short(state: CallState, payment: dict[str, Any]) -> dict[str, Any]:
 
 def hand_over(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
     """The summary is in his words, and goes with the step. What was sent and what waits stands beside it as the rules have it."""
-    from app.tools import run_tool
+    from app.calls import run_tool  # The same way in as for every other step.
 
     policy = state.policy
     result = run_tool(policy, "hand_off_to_human", {"reason": str(args.get("reason") or "")[:200]})
@@ -406,6 +407,9 @@ def prompt(session: CallSession, caller_text: str, news: str = "") -> str:
 
 
 # ---- One turn ----
+
+
+FOR_AGENT: ContextVar[int | None] = ContextVar("for_agent", default=None)  # A thread that starts late may find the next request's agent, and spoil its talk.
 
 
 class SaidMore(Exception):
@@ -845,7 +849,9 @@ async def _ask(session: CallSession, turn: Turn, wrong: str = "", within: float 
     text = f"{'' if wrong else turn.text.replace('[', '(')}{note}"  # Nobody can write such a note but the desk.
     while True:
         started = time.monotonic()
+        meant = FOR_AGENT.set(session.agents)
         task = asyncio.create_task(asyncio.to_thread(session._run_hermes, text, True))
+        FOR_AGENT.reset(meant)
         try:
             if not bridged and not await _there(session, task, BRIDGE_SECONDS - (time.monotonic() - waits_since)) and not session.they_speak():
                 bridged, session.bridged_turn = True, session.turn_index

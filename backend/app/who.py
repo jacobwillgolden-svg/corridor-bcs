@@ -74,23 +74,30 @@ def _last_four(match: re.Match[str]) -> str:
 
 
 _A_PHONE = "wholephone"
-_THEIR_PHONE = re.compile(rf"(?:\b(?:her|his|their)\b|\b(?!(?:it|that|what|here|there|let|who|how|he|she)'s)\w+'s\b|\b(?:call|text|reach|ring|message|ask) (?:her|him|them)\b)[^.?!]*\b{_A_PHONE}\b", re.IGNORECASE)
-_NOTHING_ELSE = re.compile(  # "You can call me on 917 555 1188." "My number is" is how people say who they are.
-    rf"(?:\W|\b(?:(?:call|text|reach|ring) me|{_A_PHONE}|the|a|number|phone|cell|mobile|telephone|is|it's|that's|you|can|could|please|on|at|if|that|helps|just|in|case|need|it|to|and|or|so|plus)\b)*", re.IGNORECASE
+_THEIR_PHONE = re.compile(  # "Her number is 917 555 1188." "It's my sister's number, 917 555 1188, if that helps." "You can text her on 917 555 1188."
+    r"(?:\b(?:and|also|oh|ok|okay|so|well|by the way|here's|here is|this is|it's|it is|that's|that is|let me give you|you can|please)\b[\s,.:]*)*"
+    r"(?:\b(?:her|his|their|(?:(?:my|our|the) (?:\w+ )?)?(?!(?:it|that|what|here|there|let|who|how|he|she)'s)\w+'s) (?:(?:new|old|other|own|work|home|cell|mobile|phone|telephone) )*(?:number|phone|cell|mobile|telephone)(?: is| would be)?|\b(?:call|text|reach|ring|message) (?:her|him|them) (?:on|at))"
+    rf"[\s,:]*{_A_PHONE}\b(?:[\s,]*\b(?:if that helps|if you need it|by the way|just in case|please|thanks|thank you)\b)*", re.IGNORECASE
 )
-_SOMEBODY = re.compile(  # What people say of themselves, and nobody of the one who gets the money.
-    r"(?<!\btell )(?<!\bgive )(?<!\bshow )\bme\b(?! (?:give|tell|read|get|see|check|look|think|spell|grab|repeat)\b)|\bmyself\b|\bam i\b|(?-i:[A-Z])\w+ (?:here|speaking)\b|\b(?:use|try) (?:this|that|it)\b|\bbank (?:here|with you)\b|\bwe both\b|"
-    r"\bmy (?:\w+ )?(?:number|phone|cell|mobile)\b|\bthis is (?:her|his|their|my)\b(?! (?:\w+ )?number)|"
-    r"\b(?:i'?m|i am)\b(?! (?:\w+ing|not|sure|at|on|in|afraid|sorry|just|only)\b)|\b(?:this is|it's|it is) (?:me\b|mine\b|(?-i:[A-Z])[\w-]+(?!'s|\w))|\bwe(?:'re| are)\b(?! \w+ing\b)|\b(?:mine|log|sign|verify|identify|customer|client|caller|switch|ids?)\b|"
-    r"\b(?:check|do|try|help|take|serve) (?:me|us|him|her|them)\b|\b(?:my|our|an|another|other) (?:own |other )?(?:account|name|turn)\b|\b(?:me|us|we|i'm|am|are|go|going|is) (?:now|next|too)\b|\b(?:wrong|other|another|different|next|new) (?:person|one|account)\b|\bchange (?:the |my )?accounts?\b", re.IGNORECASE
+_OF_THE_PAYMENT = re.compile(  # What may stand beside it, for the account to stay as it is.
+    r"\b(?:send|sending|pay|paying|wire|wiring|transfer|transferring) (?:it|that|this|some|money|cash|the|her|him|them|to|an?|\$?\d)\b|\b(?:it's|it is|this is|that's) for (?:my|our) \w+|\b(?:goes|going) to (?:my|our) \w+|\b(?:her|his|their) name is \w+|"
+    r"\$ ?\d|\b\d[\d,.]* ?(?:dollars|bucks)\b|\bwhat (?:it|that) costs\b", re.IGNORECASE
+)
+_OF_AN_ACCOUNT = re.compile(  # Or somebody has the phone, or they want to see somebody's.
+    r"\b(?:accounts?|balance|hers|mine|yours|theirs|she|he|they|who|whose|did|does|has|have|had|got|last|sent|history|payments|limits?|now|next|turn|instead|wrong|switch|show|check|see|look|open|do|try|use|log|sign|verify|identify|help|from|behalf|person|phone|call|line|yourself|"
+    r"customer|client|caller|ids?|me now|myself|i'm (?!sending|paying|wiring|transferring)\w+|i am (?!sending|paying|wiring|transferring)\w+|here|speaking|"
+    r"(?:and|about|with|for) (?:her|him|them)(?! \w)|now (?:her|him|them)|this is (?:my|his|her|our) \w+)\b|\b(?:let|take|serve) (?:me|us|him|her|them)\b|\b(?:her|him|them) (?:in|on|over|through|first|too|also)\b", re.IGNORECASE
 )
 
 
 def _only_a_phone(text: str) -> bool:
-    """"My sister's number is 555-123-4567." By itself that says nothing about who is on the line. In doubt it does: a false alarm costs a question,
-    and a miss costs somebody's secrets."""
+    """"My sister's number is 555-123-4567." By itself, or beside what they say of the payment, that says nothing about who is on the line. Anything
+    else does: a false alarm costs a question, and a miss costs somebody's secrets."""
     numbers = re.search(r"(?<![\d$.,])\d{4}(?![\d.,]*\d)(?!\s*(?:dollars?|bucks|usd[ct]?)\b)", text, re.IGNORECASE) or IN_PAIRS.search(text)
-    return _A_PHONE in text and not numbers and bool(_NOTHING_ELSE.fullmatch(text) or _THEIR_PHONE.search(text) and not _SOMEBODY.search(text))
+    beside, found = _THEIR_PHONE.subn(" ", text)
+    if not found or numbers or _A_PHONE in beside or _OF_AN_ACCOUNT.search(beside):
+        return False
+    return all(_OF_THE_PAYMENT.search(part) for part in re.split(r"[.?!;:,]+(?!\d)", beside) if re.search(r"\w", part))
 
 
 def another(text: str, customer: str, phone: str = "", line: str = "") -> str:
@@ -100,8 +107,11 @@ def another(text: str, customer: str, phone: str = "", line: str = "") -> str:
 
     said = hearing.without_account_numbers(PAYMENT.sub(lambda said: " " * len(said[0]), (text or "").replace("\u2019", "'")))
     text = write_digits(said)
-    if lead.ON and _only_a_phone(alone := write_digits(said, _A_PHONE)):  # While the model leads. It knows whose number that is.
-        text = alone.replace(_A_PHONE, " ")
+    if lead.ON and _A_PHONE in (alone := write_digits(said, _A_PHONE)):
+        if _only_a_phone(alone):  # The model knows whose number that is.
+            text = alone.replace(_A_PHONE, " ")
+        elif phone and set(re.findall(r"\blastfour (\d{4})\b", text)) - {phone}:
+            return "claims"
     if re.search(r"\b(?:id|cust(?:omer)?|phone)\b", said, re.IGNORECASE):
         text = IN_PAIRS.sub(r"\1\2", text)
     for both in _BOTH_NUMBERS.finditer(text):

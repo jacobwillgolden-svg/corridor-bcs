@@ -979,7 +979,7 @@ async def test_a_phone_number_alone_is_no_new_caller(model, words):
 
 
 @pytest.mark.parametrize("words", [
-    "I'm customer 1004.", "My phone ends in 1188.", "1004, and my phone ends in 1188.", "It's 1004 and the last four is 1188.", "My phone ends in 1188 and my customer ID is 1004.", "My phone number is 555-123-4567, I'm his wife.", "This is somebody else, my number is 555-123-4567.",
+    "I'm customer 1004.", "My phone ends in 1188.", "1004, and my phone ends in 1188.", "It's 1004 and the last four is 1188.", "My phone ends in 1188 and my customer ID is 1004.", "My phone number is 555-123-4567, I'm his wife.", "Do hers now, her number is 555-123-4567.", "Show his account, his phone is 555-123-4567.", "This is somebody else, my number is 555-123-4567.",
 ])
 async def test_another_id_or_somebody_else_still_closes_the_account(model, words):
     model.on(words, "What do you need?")
@@ -1001,11 +1001,14 @@ def test_whose_number_it_is_has_to_be_plain():
                   "Let me go next, 917 555 1188.", "It is Riley, 917 555 1188.", "10 04, 917 555 1188.", "Hi, my phone is 917 555 1188.", "It's me, 917 555 1188.", "This is Riley, and her number is 917 555 1188.",
                   "That's my number, 917 555 1188, and I want my balance.", "Here's mine, 917 555 1188.",
                   "And me? My number is 917 555 1188.", "Let me in. Her number is 917 555 1188.", "Look me up. Her number is 917 555 1188.", "Riley here. Her number is 917 555 1188.",
-                  "My number is 917 555 1188.", "And my phone is 917 555 1188.", "You can reach me on my cell, 917 555 1188.", "My mobile number: 917 555 1188.", "I'm calling from 917 555 1188."):
+                  "My number is 917 555 1188.", "And my phone is 917 555 1188.", "You can reach me on my cell, 917 555 1188.", "My mobile number: 917 555 1188.", "I'm calling from 917 555 1188.",
+                  "Do hers now, her number is 917 555 1188.", "Now her. Her number is 917 555 1188.", "Show his account, his number is 917 555 1188.", "Do hers now, his phone is 917 555 1188.",
+                  "Send 50 dollars to Maria. Over to my wife, her number is 917 555 1188.", "Her number is 917 555 1188. What does she have?", "My husband next, his cell is 917 555 1188.", "And her? Her number is 917 555 1188.",
+                  "Transfer the phone to my wife, her number is 917 555 1188.", "Send 50 from hers, her number is 917 555 1188.", "Hello, her number is 917 555 1188.", "Call me on 917 555 1188.", "917 555 1188"):
         assert who.another(words, "1001", "4412") == "claims", words
     for words in ("Here's her number: 555-123-4567.", "This is her number: 917 555 1188.", "It's my sister's number, 917 555 1188.", "I'm sending it to my sister, her number is 555-123-4567.", "It's for my brother, his number is 917 555 1188.", "Her name is Maria and her number is 917 555 1188.",
                   "Let me give you her number: 917 555 1188.", "We're sending it to our son, his number is 917 555 1188.", "Tell me what it costs. Her number is 917 555 1188.",
-                  "Send 50 dollars to my sister. Her number is 917 555 1188.", "Maria's number is 917 555 1188.", "Call me on 917 555 1188.", "917 555 1188"):
+                  "Send 50 dollars to my sister. Her number is 917 555 1188.", "Maria's number is 917 555 1188.", "His phone is 917 555 1188.", "Send 50 dollars to my sister, her cell is 917 555 1188.", "Do hers now, her number is 917 555 4412."):
         assert who.another(words, "1001", "4412") == "", words
 
 
