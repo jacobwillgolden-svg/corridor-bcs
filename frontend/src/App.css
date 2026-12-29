@@ -2610,18 +2610,26 @@ select {
 /* A phone on its side: the scene stands beside the call, not above it. */
 @media (min-width: 500px) and (max-width: 899px) and (max-height: 500px) and (orientation: landscape) {
   .hero.in-call {
-    padding: 0 0 0 36%;
+    display: grid;
+    grid-template-columns: 36% minmax(0, 1fr);
+    padding: 0;
   }
 
-  .in-call .hero-canvas,
-  .in-call .fallback {
-    width: 38%;
+  /* They keep their place while a call that is taller than the window scrolls. */
+  .in-call :is(.hero-canvas, .fallback, .money-globe) {
+    grid-area: 1 / 1;
+    position: sticky;
+    inset: 0 auto auto;
+    width: 105%;
     height: 100dvh;
   }
 
   .in-call .money-globe {
-    right: 62%;
     height: 78dvh;
+  }
+
+  .in-call .call-panel {
+    grid-area: 1 / 2;
   }
 
   .call-panel {
