@@ -1298,6 +1298,23 @@ def test_one_is_sent_and_the_next_waits():
         assert not checked(state, line)[1], line
 
 
+@pytest.mark.parametrize("asks, looks, true, false", [
+    ("What's the cheapest way to send 250 dollars to Panama?", ("compare_ways", {"amount_usd": 250, "destination": "Panama"}),
+     ("It costs $2.40 and keeps its promise 99 times in 100.", "Tether tries to stay worth a dollar."), ("It costs $3.40 and keeps its promise 99 times in 100.", "It costs $100.", "Tether is worth $1.10.")),
+    ("What does it cost to send 250 dollars to Panama?", ("get_quote", {"kind": "send_dollars", "amount_usd": 250, "destination": "Panama"}),
+     ("Two dollars forty, and it's there in about twelve minutes.",), ("It's there in about three minutes.", "It's there already.", "The fee is a dollar.")),
+    ("What were my last payments?", ("look_at_account", {"what": "payments"}), ("The $180 to Maria needs about 8 more minutes.",), ("The $180 to Maria needs about 3 more minutes.",)),
+])
+def test_what_he_says_every_day_passes(asks, looks, true, false):
+    """What he is stopped for costs a second request, two or three seconds each time."""
+    from app.calls import run_payment_tool
+    from app.lead_guard import checked
+
+    state = _verified(asks)
+    assert run_payment_tool("one-line-each", *looks)["allowed"]
+    assert not [line for line in true if checked(state, line)[1]] and not [line for line in false if not checked(state, line)[1]]
+
+
 async def test_what_leans_on_a_sentence_goes_with_it(model):
     model.on("last payments", "The $90 to Priya cost $1.20. It has arrived. The $180 to Maria is still on its way.")
     caller = await call(ID, "What were my last payments?")

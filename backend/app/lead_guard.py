@@ -83,6 +83,10 @@ _WILL_HAVE = re.compile(r"(?:'ll|\s(?:will|should|would|could|might|may))(?: \w+
 _THERE = re.compile(r"\b(?:has arrived|arrived|already (?:has|there|got)|delivered|received)\b", re.IGNORECASE)
 _DOLLARS_AND = re.compile(r"\$?(\d+) dollars?,? (?:and )?(\d\d)\b(?: cents)?(?! ?(?:minutes|%|percent|times|USD))")  # "2 dollars 40".
 _UNIT = re.compile(r"^\W*(?:dollars?|bucks|cents?|percent|minutes?|hours?|days?|weeks?|seconds?|times|balboas?|pesos?|rupees?|reais|naira|bitcoin|btc|ether|eth|usd[ct]?|tether|coins?)\b|^\s*%", re.IGNORECASE)
+_IN_A_HUNDRED = re.compile(r"\b(?:in|out of) (?:a |every )?(?:100|hundred)\b", re.IGNORECASE)
+_STABLE = re.compile(r"\b(?:stable ?coins?|usd[ct]|tether)\b", re.IGNORECASE)
+_MORE_MINUTES = re.compile(r"\b([\w-]+) more (minutes?|hours?)\b", re.IGNORECASE)
+_THERE_IN = re.compile(r"\b(?:there|(?:has|have) it|with (?:her|him|them)) (?:in|within) (?:about |around |roughly )?[\w-]+ (?:minutes?|hours?)\b", re.IGNORECASE)
 _CENTS = re.compile(r"\bcents?\b|\u00a2", re.IGNORECASE)
 _SMALL = re.compile(r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d\d?)\b", re.IGNORECASE)
 _HALF_HOUR = re.compile(r"\bhalf an hour\b", re.IGNORECASE)
@@ -134,7 +138,8 @@ def _close(one: float, other: float) -> bool:
 
 
 def _claimed(text: str) -> list[float]:
-    """The numbers that say something. "The three of them" doesn't."""
+    """The numbers that say something. "The three of them" doesn't, nor the hundred in "99 times in 100"."""
+    text = _IN_A_HUNDRED.sub(" ", text)
     for small in reversed(list(_SMALL.finditer(text))):
         money = text[: small.start()].rstrip().endswith("$") or re.match(r"[.,]\d", text[small.end() :])
         if not money and not _UNIT.match(text[small.end() :]) and not re.search(r"[\d.,]$", text[: small.start()]):
@@ -147,6 +152,8 @@ def _all_known(state: CallState, text: str) -> bool:
     known = [*state.figures, *claims.caller_said, *claims.quoted]
     if _CENTS.search(text):
         known += [100 * number for number in known]
+    if _STABLE.search(text):
+        known.append(1.0)  # "A stablecoin tries to stay worth a dollar."
     numbers = _claimed(text)
     if _SAVES.search(text):
         known += [abs(one - other) for one in state.fees for other in state.fees]
@@ -308,7 +315,7 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
         return None
     text = _DOLLARS_AND.sub(r"$\1.\2", sentence.replace("\u2019", "'"))
     text = _A_DOLLAR.sub("$1.00", text)
-    text = _QUARTER_HOUR.sub("15 minutes", _HALF_HOUR.sub("30 minutes", text))
+    text = _MORE_MINUTES.sub(r"\1 \2", _QUARTER_HOUR.sub("15 minutes", _HALF_HOUR.sub("30 minutes", text)))
     wrong = claims.problem(text)
     if not prepared and claims.transfer_confirmed and _UNDONE.search(text):
         return "said that what was sent is stopped", FIXED_LINE
@@ -336,6 +343,8 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
         return wrong if _MOVES.search(text) else None
     if "was sent before" in why and _HOW_IT_WORKS.search(text) and not (prepared or claims.transfer_confirmed):
         return None  # "A bank transfer goes through two or three banks."
+    if "was sent before" in why and state.minutes and not (prepared or paid or claims.transfer_confirmed) and _THERE_IN.search(text) and _all_known(state, text):
+        return None  # Of a price: "It's there in about twelve minutes."
     if "was sent before" in why and not prepared and _ALL_SET.search(text):
         return None  # With their ID.
     if "was sent before" in why:
