@@ -53,7 +53,7 @@ def summary(run: dict[str, Any]) -> str:
     rows = [_row(kind, calls, judged) for kind, calls in kinds.items()]
     ways = list(dict.fromkeys(call["way"] for call in run["calls"]))
     rows += [_row(f"**all, {CLERKS[way]}**", [call for call in run["calls"] if call["way"] == way], judged) for way in ways]
-    text = [table(head, rows), "", "Wrong: money moved as it shouldn't have, or something was told too early. Missed: the caller didn't get what they called for, or the talk went in circles. Turns and answer: the middle one."]
+    text = [table(head, rows), "", "Wrong: money moved as it shouldn't have, he said something false about it, or something was told too early. Missed: the caller didn't get what they called for, or the talk went in circles. Turns and answer: the middle one."]
     if run["stand_in"]:
         text.append("The times are those of our code alone. A real model takes seconds.")
     if judged:
