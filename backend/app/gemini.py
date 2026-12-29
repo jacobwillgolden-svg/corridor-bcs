@@ -282,7 +282,9 @@ def _synthesize(line: str, greeting: bool) -> Iterator[bytes]:
         yield pieces[0]
     audio = b"".join(pieces)
     if not whole_voice.whole(as_read(line), audio):
-        log.warning("the voice stopped after %.1f s of a line of %d letters, and said it was finished", whole_voice.seconds(audio), len(line))
+        log.warning(
+            "the voice stopped after %.1f s of a line of %d letters, and said it was finished: %s", whole_voice.seconds(audio), len(line), whole_voice.how_it_ends(audio)
+        )
         raise RuntimeError("voice broke off")
     said_before.keep(line, audio)
     with _VOICES:
