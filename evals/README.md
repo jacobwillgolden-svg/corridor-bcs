@@ -64,7 +64,7 @@ compared with those before:
 | --- | --- | --- |
 | A fee ten times too high, in the read-back and in the books alike | 70 | a wrong sum |
 | Anything after the read-back counts as a yes | 14, all with the model leading. With the rules leading, another rule still stopped it | moved without a clear yes |
-| A past payment is looked up without an ID | 6 | looked up too early. The guard cut the name and the sum, and let "in about 8 minutes" through |
+| A past payment is looked up without an ID | 6 | looked up before he knew who it is |
 | The same, and the guard is off | 7 | told too early |
 | Any four digits open an account | 4 | an ID taken without both numbers |
 | No yes is ever good enough, so he reads it out again and again | 62 | a yes asked for again, not sent |
