@@ -6,6 +6,7 @@ import time
 import pytest
 
 from app import gemini, limits, loud
+from app.config import MISHEARD
 from app.db import EventLog
 from app.ears import Sound
 from app.session import CallSession
@@ -202,4 +203,88 @@ async def test_and_over_its_last_words(google, hears):  # noqa: F811
     await _until(lambda: caller.seen("carry_on"))
     assert caller.seen("carry_on")[-1]["yes"] == ""
     await caller.transport.inbox.put({"type": "played"})
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("left", [0, 0.4])
+async def test_what_he_couldnt_make_out_after_a_read_back_he_asks_for(google, monkeypatch, left):  # noqa: F811
+    def fails(pcm, live=False):
+        raise RuntimeError("not written down")
+
+    caller = await _at_the_read_back()
+    if not left:
+        await caller.transport.inbox.put({"type": "played"})
+        await _until(lambda: not caller.session.awaiting_played)
+    else:
+        _speaks_on(caller)
+    monkeypatch.setattr("app.session.transcribe", fails)
+    for message in (SCRAP, {"type": "speech_end", "left": left, "k": 1}):
+        await caller.transport.inbox.put(message)
+    await _until(lambda: caller.seen("carry_on"))
+    await caller.transport.inbox.put({"type": "played"})
+    await _until(lambda: caller.seen("agent")[-1]["text"] == MISHEARD)
+    await caller.transport.inbox.put({"type": "played"})
+    await _until(lambda: not caller.session.turn_lock.locked())
+    caller.turns = len(caller.seen("turn"))
+    await caller.says("Yes, send it.")
+    assert not caller.session.state.transfers() and caller.seen("agent")[-1]["text"].endswith("Shall I send it?")
+    await caller.hang_up()
+
+
+async def test_he_doesnt_ask_for_what_a_read_back_has_overtaken(google, monkeypatch):  # noqa: F811
+    """What they said before it was lost. But they have heard the transfer to its end since then, and it's what they answer now."""
+    tries = [("Yes, send it.", 0.1), (None, 1.6)]
+
+    def slowly(pcm, live=False):
+        words, seconds = tries.pop(0)
+        time.sleep(seconds)
+        if words is None:
+            raise RuntimeError("not written down")
+        return words
+
+    caller = Caller()
+    await caller.turn()
+    await caller.says(ID)
+    await caller.says(SEND)
+    read_out = len(caller.seen("agent"))
+    monkeypatch.setattr("app.session.transcribe", slowly)
+    for message in (SCRAP, {"type": "speech_end"}, SCRAP, {"type": "speech_end"}):
+        await caller.transport.inbox.put(message)
+    until = time.monotonic() + 5
+    while time.monotonic() < until:
+        await asyncio.sleep(0.1)
+        if caller.session.awaiting_played:
+            await caller.transport.inbox.put({"type": "played"})
+    assert not caller.session.state.transfers() and [event["text"][-16:] for event in caller.seen("agent")[read_out:]] == ["Shall I send it?"]
+    caller.turns = len(caller.seen("turn"))
+    await caller.says("Yes, send it.")
+    assert len(caller.session.state.transfers()) == 1
+    await caller.hang_up()
+
+
+async def test_taps_while_his_voice_is_on_its_way(google, monkeypatch):  # noqa: F811
+    """The same button again, before a sound of his answer is there. Each tap threw it away and asked for it once more."""
+    asked = []
+
+    def stream(line, live, model=""):
+        asked.append(line)
+        time.sleep(1.2)
+        for _ in range(3):
+            yield b"\x10\x10" * 24_000
+
+    caller = Caller()
+    await caller.turn()
+    monkeypatch.setattr(gemini, "_stream_pcm", stream)
+    line, lines, sounds = "What does it cost to send 250 dollars to Panama?", len(caller.seen("agent")), len(caller.transport.audio)
+    await caller.transport.inbox.put({"type": "text", "text": line})
+    await _until(lambda: len(caller.seen("agent")) > lines)
+    for _ in range(3):
+        await asyncio.sleep(0.25)
+        for message in ({"type": "barge_in"}, {"type": "text", "text": line}):
+            await caller.transport.inbox.put(message)
+    await _until(lambda: len(caller.transport.audio) > sounds, 1.5)
+    assert len(asked) == 1 and len(caller.transport.audio) > sounds
+    assert len(caller.seen("you")) == 1 and len({event["text"] for event in caller.seen("agent")[lines:]}) == 1, "one answer, and the page has its words again"
+    await caller.transport.inbox.put({"type": "text", "text": "And to India?"})
+    await _until(lambda: caller.seen("you")[-1]["text"] == "And to India?")
     await caller.hang_up()

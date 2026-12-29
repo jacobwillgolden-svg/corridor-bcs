@@ -18,7 +18,9 @@ LETTERS_A_SECOND = 13.5  # A little slower than he speaks, so he rather says a s
 TOO_FAST = 25.0  # Letters a second. Nobody reads like that: some of the line is missing.
 IN_A_HURRY = 32.0  # But a short line has hardly a pause in it. On real calls "Still with you, one moment." took 0.9 s, on both tries.
 SHORT = 80  # Letters.
-_EXACT = re.compile(r"\bplease confirm\b|\b(?:dollars?|cents?|percent|hundred|thousand|million|point|minutes?|hours?|days?)\b", re.IGNORECASE)
+_EXACT = re.compile(  # Also what is left of a read-back that he takes up again: a yes may hang on its last word.
+    r"\bplease confirm\b|\bshall i (?:send|swap) it\b|\bcan't be called back\b|\bfrom your (?:bank|balance)\b|\b(?:dollars?|cents?|percent|hundred|thousand|million|point|minutes?|hours?|days?)\b", re.IGNORECASE
+)
 QUIET = 0.1  # Of how loud he is at most, 20 decibels less.
 FRAME = 480  # Samples: 50 looks a second.
 PAUSE = 6  # Looks. The "t" in the middle of a word is shorter.

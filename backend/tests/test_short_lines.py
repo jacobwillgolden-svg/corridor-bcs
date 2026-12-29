@@ -36,7 +36,7 @@ def test_it_can_be_heard_whether_a_quick_one_is_whole(line, sound, is_whole):
     assert WHOLE(as_read(line), sound) is is_whole
 
 
-@pytest.mark.parametrize("line", [READ_BACK, "The fee is $2.40.", "It takes 12 minutes.", "One ether is $2,500.00 right now."])
+@pytest.mark.parametrize("line", [READ_BACK, "It can't be called back. Shall I send it?", "The fee is $2.40.", "It takes 12 minutes.", "One ether is $2,500.00 right now."])
 def test_one_with_a_transfer_or_a_figure_has_to_be_as_long_as_before(line):
     """A yes counts for what was heard to its end, so there nobody goes by how it sounds."""
     read = as_read(line)

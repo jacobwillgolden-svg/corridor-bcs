@@ -425,7 +425,7 @@ export function startCall(events: CallEvents, talk = true): Call {
       case "agent":
         saidAll = spoke = false;
         if (deaf) break;
-        forgetYes(); // It was said to the line before this one.
+        if (!said.fixed) forgetYes(); // It was said to the line before this one. Not when he only asks to make certain.
         record.begins(text.length, voice.holes());
         voice.then(() => events.agent(text));
         break;
