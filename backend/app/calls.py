@@ -100,6 +100,7 @@ class CallState:
     minutes: list[float] = field(default_factory=list)
     paid: dict[str, dict[str, Any]] = field(default_factory=dict)  # Their payments that he has seen on this call, each with a status of its own,
     it: dict[str, Any] | None = None  # the one he has just sent or looked up,
+    it_at: int = 0  # after how many lines of theirs,
     about: list[dict[str, Any]] | None = None  # and the one he has just spoken of.
     warning: tuple[tuple[Any, ...], str] = ((), "")  # For which transfer, and what has to be said before it's read out, until they have heard that.
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
