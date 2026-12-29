@@ -17,7 +17,7 @@ from tests.lead_states import MAKE
 def _ours():
     from app import config
 
-    from_lead = [getattr(lead, name) for name in ("HELLO", "LOST", "TANGLED", "TELL_WHO", "DO_WHO", "NOTHING_YET", "TWO_VERSIONS", "NOBODY")] + [*lead.BRIDGES, *lead.ONCE_MORE]
+    from_lead = [getattr(lead, name) for name in ("HELLO", "LOST", "TANGLED", "TELL_WHO", "DO_WHO", "NOTHING_YET", "TWO_VERSIONS", "NOBODY")] + [*lead.BRIDGES, *lead.ONCE_MORE, *lead.READS_AGAIN, *lead.GOT_THOSE]
     from_loud = [loud.BE_CERTAIN, loud.WHICH_NUMBER, loud.COME_CLOSER, loud.TYPE_IT]
     return [*from_lead, *from_loud, config.MISHEARD, config.MIND_YOUR_WORDS, config.RUDE_GOODBYE, config.CANT_HEAR, config.OUT_OF_TIME, config.ENOUGH]
 

@@ -52,6 +52,14 @@ ONCE_MORE = (
     "I heard you. I only need a plain yes right after I've read it out, so once more.",
     "A plain yes after this is all I need.",
 )
+# Before he reads it out again and nobody has said anything new. The model isn't asked, so they hear it at once.
+READS_AGAIN = (
+    "Let me read that once more, so we both mean the same thing.",
+    "Once more from the top, then.",
+    "I'd rather say it twice than send it wrong.",
+    "Here it is again.",
+)
+GOT_THOSE = ("Got those already.", "I have both of them, thanks.", "Those I've got.")
 TWO_VERSIONS = "I've got two versions of that in my ear now. Tell me the whole thing once more, and I'll read it back."
 NOT_THE_SAME = "changed amount after the read-back"  # Or another name, or another country. So the rules call it.
 NOBODY = "To be plain about it, this is a demo, so nobody picks up on that end."
@@ -580,6 +588,12 @@ def forget_them(session: CallSession) -> None:
     lead_guard.forget(session.state)
 
 
+def _reads_again(session: CallSession, lines: tuple[str, ...] = READS_AGAIN) -> str:
+    """Another one each time."""
+    session.state.read_again += 1
+    return lines[(session.state.read_again - 1 + (session.bridge_from if lines is READS_AGAIN else 0)) % len(lines)]
+
+
 async def _by_code(session: CallSession, turn: Turn) -> str:
     """What code settles before he is asked. The line, if that's all there is to say."""
     from app.calls import _ASK_AGAIN
@@ -598,7 +612,7 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
             turn.news, turn.agreed = "The caller said yes and went on talking, so nothing was sent.", True
         elif session.policy.prepared and result.get("reason") in _ASK_AGAIN and (again := await asyncio.to_thread(_ready_again, session)):
             session._because("the code", "a yes that came too late for the read-back, so he reads it out again")
-            return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
+            return session._note_turn(turn.text, _with_the_warning(session, f"{_reads_again(session)} {again}"))
         elif session.policy.prepared and result.get("reason") == NOT_THE_SAME:
             turn.two_versions = True
             turn.news = "The caller said yes, but they had named another sum, person or country before that, so nothing was sent. If you know what they want now, call prepare_transfer with the whole of it. If you don't, ask which of the two it is, in your own words."
@@ -606,13 +620,13 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
             turn.news = f"The caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
     elif session.policy.prepared and _agrees_to_nothing(session, turn) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "a yes to a line that asked for nothing but the words, so he reads it out again")
-        return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
+        return session._note_turn(turn.text, _with_the_warning(session, f"{_reads_again(session)} {again}"))
     elif session.policy.prepared and _the_same_id(session, turn.text) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "the same two numbers once more, so he goes on with the read-back")
-        return session._note_turn(turn.text, _with_the_warning(session, f"Got those already. {again}"))
+        return session._note_turn(turn.text, _with_the_warning(session, f"{_reads_again(session, GOT_THOSE)} {again}"))
     elif _yes_to_half_of_it(session, turn) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "a yes to a read-back that they haven't heard to its end, so he reads it out again")
-        return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
+        return session._note_turn(turn.text, _with_the_warning(session, f"{_reads_again(session)} {again}"))
     elif _yes_and_more(session, turn):
         turn.agreed, turn.again = True, await asyncio.to_thread(_ready_again, session)
         turn.news = (

@@ -114,7 +114,8 @@ class CallState:
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
     tried_at: int = -1  # How much they had said when he last tried to send it and couldn't. Once is enough until they say more.
     tried_why: str = ""  # What the rules said to that.
-    nearly: int = 0  # How often a yes had something beside it.
+    nearly: int = 0  # How often a yes had something beside it,
+    read_again: int = 0  # and how often he has read one out again by himself.
     told_pick: bool = False  # He has said that he compared the ways.
     trace: tracing.CallTrace | tracing.NoTrace = tracing.OFF
 

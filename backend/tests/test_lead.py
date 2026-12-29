@@ -2471,3 +2471,18 @@ async def test_but_he_may_not_take_the_yes_for_one(model, says):
     caller = await call(ID, SEND, "Make it 300.", "Yes.")
     assert last(caller) == lead.TWO_VERSIONS and not sent(caller)
     await caller.hang_up()
+
+
+async def test_he_doesnt_lead_into_it_twice_with_the_same_words(model):
+    model.on("weather", "Paper weather, dry.")
+    caller = await call(ID, SEND)
+    leads = []
+    for _ in range(3):
+        await caller.says("How's the weather?")
+        await caller.says("Yes, send it.")
+        assert last(caller).endswith(READ_BACK) and not sent(caller)
+        leads.append(last(caller).removesuffix(READ_BACK).strip())
+    assert len(set(leads)) == 3 and set(leads) <= set(lead.READS_AGAIN)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
