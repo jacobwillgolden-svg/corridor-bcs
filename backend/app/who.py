@@ -51,8 +51,8 @@ _MINE_ENDS_IN = re.compile(r"\bmy (?:\w+ )?(?:number|phone|mobile|cell)\b[^.?!\d
 _BARE = re.compile(r"(?:\W|\b(?:sorry|oops|no|not|wait|now|and|so|ok|okay|please|it's|its|i'm|im|i am|mine|is|my|number|wrong|one|customer|cust|id|instead|here|the|for|use|actually|then|rather|than|do|we|let's|on|account|switch|to|open|change|try|log|in|as|me|make)\b)*", re.IGNORECASE)
 
 
-def write_digits(text: str) -> str:
-    """'one oh oh one' as 1001, and 'last four' out of the way of the four digits that follow it."""
+def write_digits(text: str, phones: bool = True) -> str:
+    """'one oh oh one' as 1001, and 'last four' out of the way of the four digits that follow it. Without `phones`, no whole phone number is left."""
     text = digits_misheard(re.sub(r"\blast[\s-]+(?:four|4)\b", "lastfour", text, flags=re.IGNORECASE))
 
     def digits(match: re.Match[str]) -> str:
@@ -63,7 +63,7 @@ def write_digits(text: str) -> str:
 
     text = re.sub(r"\bone thousand(?: and)? (?:one|two|three|four)\b(?!\s+(?:dollars?|bucks|hundred))", digits, text, flags=re.IGNORECASE)
     text = re.sub(r"\b(10\d\d)(\d{4})\b", r"\1 \2", _SPOKEN_DIGITS.sub(digits, text))  # Not the account number 12345678.
-    text = _WHOLE_PHONE.sub(r"lastfour \1", _LONG_PHONE.sub(_last_four, text))
+    text = _WHOLE_PHONE.sub(r"lastfour \1" if phones else " ", _LONG_PHONE.sub(_last_four if phones else lambda match: " " if _last_four(match) != match[0] else match[0], text))
     return _ID_FIRST.sub(r"customer \1", _PHONE_FIRST.sub(r"lastfour \1", text))
 
 
@@ -72,10 +72,13 @@ def _last_four(match: re.Match[str]) -> str:
     return f"lastfour {digits[-4:]}" if len(digits) > 8 else match[0]
 
 
-def _no_id_with_it(text: str, customer: str) -> bool:
-    """"My sister's number is 555-123-4567." While the model leads, that alone says nothing about who is on the line, and "1004, and my phone ends in 1188" does."""
+_CHANGES_HANDS = re.compile(r"\b(?:now|instead|wrong|mine|switch|account|person|this is (?:my|his|her|our) \w+\b(?!'s))\b", re.IGNORECASE)
+
+
+def _only_a_number(text: str, customer: str) -> bool:
+    """"My sister's number is 555-123-4567." By itself that says nothing about who is on the line. The last four digits do, and so does an ID with it."""
     phones = {phone.start(1) for phone in PHONE.finditer(text)}
-    return all(
+    return not _CHANGES_HANDS.search(text) and all(
         number[0] == customer or number.start() in phones or re.match(r"\s*(?:dollars?|bucks|usd[ct]?)\b", text[number.end() :], re.IGNORECASE) for number in LIKE_AN_ID.finditer(text)
     )
 
@@ -85,8 +88,12 @@ def another(text: str, customer: str, phone: str = "", line: str = "") -> str:
     ask about it, or nothing. `customer` and `phone` are the numbers that were checked, `line` what he had just said."""
     from app import lead  # It needs the rules, and they need this module.
 
-    text = hearing.without_account_numbers(PAYMENT.sub(lambda said: " " * len(said[0]), (text or "").replace("\u2019", "'")))
-    text = IN_PAIRS.sub(r"\1\2", write_digits(text)) if re.search(r"\b(?:id|cust(?:omer)?|phone)\b", text, re.IGNORECASE) else write_digits(text)
+    said = hearing.without_account_numbers(PAYMENT.sub(lambda said: " " * len(said[0]), (text or "").replace("\u2019", "'")))
+    text = write_digits(said)
+    if lead.ON and _only_a_number(text, customer):  # While the model leads. It knows whose number that is.
+        text = write_digits(said, phones=False)
+    if re.search(r"\b(?:id|cust(?:omer)?|phone)\b", said, re.IGNORECASE):
+        text = IN_PAIRS.sub(r"\1\2", text)
     for both in _BOTH_NUMBERS.finditer(text):
         if (customer != both[1] or phone and both[2] != phone) and not _ABOUT_THEM.search(text[: both.start()]):
             return "claims"
@@ -98,10 +105,9 @@ def another(text: str, customer: str, phone: str = "", line: str = "") -> str:
         if _I_AM_ONE.search(before) or not _ABOUT_THEM.search(before) and "?" not in text[named.end() :][:3]:
             return "claims"  # "Customer 1004.", "customer 1004 here": that is how people say who they are.
         asks = "asks"
-    tells = phone and not (lead.ON and _no_id_with_it(text, customer))
-    if tells and (mine := _MINE_ENDS_IN.search(text)) and mine[1] != phone:
+    if phone and (mine := _MINE_ENDS_IN.search(text)) and mine[1] != phone:
         return "claims"
-    if tells and (theirs := PHONE.search(text)) and theirs[1] != phone and not re.search(r"\b(?:her|his|their|recipient's|\w+'s)\W+$", text[: theirs.start()], re.IGNORECASE):
+    if phone and (theirs := PHONE.search(text)) and theirs[1] != phone and not re.search(r"\b(?:her|his|their|recipient's|\w+'s)\W+$", text[: theirs.start()], re.IGNORECASE):
         return "claims"
     how_much = re.search(r"\bhow much\b|\bamount\b|\bsend less\b|\bswap less\b", line, re.IGNORECASE)
     for alone in LIKE_AN_ID.finditer(text):  # "Mine is 1004." "Not 1001, 1004."

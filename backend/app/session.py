@@ -103,6 +103,7 @@ BARELY_HEARD_SECONDS = 0.3  # Of his answer. As good as nothing.
 LATE_WORDS_SECONDS = 0.6  # Words that are written down while they are spoken are mostly there 0.3 s after the last one.
 NO_WORD_SECONDS = 0.6  # So long after a sound has ended, a word in it would have come. Without one it was most likely a noise,
 UNKNOWN_SECONDS = 1.5  # and after this nobody waits any longer to find out. If it was a word after all, it still stops him.
+SLOW_LINE_SECONDS = 1.5  # So long it can take until a line of his is there, and a word of theirs back. A read-back takes five seconds and more.
 _ONCE_MORE = re.compile(r"\b(?:again|once more)\b[^.?!]*\?\W*$", re.IGNORECASE)  # "Say that again for me?"
 _NOTHING_NEW = re.compile(rf"{_LISTENING.pattern}|{_A_YES.pattern}|\W*(?:(?:u+m+|u+h+|e+r+m*|hm+|well|so|and|then)\b\W*)*", re.IGNORECASE)
 
@@ -275,6 +276,7 @@ class CallSession:
         self.sound_at = -math.inf  # When the last piece of one came in.
         self.turns_tools = 0  # The first tool of this turn.
         self.bridges = self.misses = self.bridged_turn = 0  # For `lead`: his "one moment", and answers of the model's that never came.
+        self.moment_turn = 0  # In which he last asked them for a moment.
         self.bridge_from = int(self.call_id, 16) % len(lead.BRIDGES)  # Not the same first one on every call.
 
     async def run(self, live: bool = False, backup: bool = False) -> None:
@@ -399,10 +401,7 @@ class CallSession:
                 break  # And what came after it waits behind it.
             self.waiting.remove(said)
             self.now.append(said.text)
-            if self.policy._clear_yes(hearing.clean(said.text)):
-                turn.agreed = True
-            elif _TURNS_DOWN.search(said.text):
-                turn.agreed = False
+            lead.weighs(turn, said.text, self.policy._clear_yes(hearing.clean(said.text)))
             self._answers_what(turn.line, turn.asked)
             if await self._take_in(said.text):
                 self._somebody_new(turn, said.text)
@@ -435,8 +434,8 @@ class CallSession:
 
     def _somebody_new(self, turn: lead.Turn, text: str) -> None:
         """What was said and looked up until now was the last one's."""
-        turn.text, turn.before, turn.stranger, turn.news = text, list(self.history), True, ""
-        turn.agreed, turn.cut = None, False
+        turn.text, turn.before, turn.stranger, turn.known = text, list(self.history), True, ""
+        turn.agreed, turn.cut, turn.checked, turn.looked = None, False, ("", ""), []
         self.turns_tools = turn.tools_from = len(self.state.tool_events)
 
     def _waits_since(self, text: str, stopped_at: float | None, transcription_ms: float) -> None:
@@ -669,6 +668,11 @@ class CallSession:
         if len(text) > MAX_TEXT_CHARS:
             await self._say_fixed("That's a lot at once. Could you give me the short version, please?")
             return
+        if self.leads and typed_at is not None and self.unwritten and not self._a_yes(text):  # What they said just before it still comes first.
+            before = set(self.unwritten)
+            self.unwritten.add(waits := asyncio.current_task())
+            await self._after(before)
+            self.unwritten.discard(waits)
         if self._said_already(text) or typed_at is not None and self._typed_again(text):
             return
         self.said_misheard = False
@@ -689,7 +693,10 @@ class CallSession:
     def _typed_again(self, text: str) -> bool:
         """The same line, tapped or typed again before he has begun to answer it. Never a yes: what one is worth is for the rules to say."""
         lines = [line.casefold() for line in (*self.now, *(one.text for one in self.waiting))]
-        return text.casefold() in lines and not (self.muted or _A_YES.fullmatch(text) or self.policy._clear_yes(hearing.clean(text)))
+        return text.casefold() in lines and not (self.muted or self._a_yes(text))
+
+    def _a_yes(self, text: str) -> bool:
+        return bool(_A_YES.fullmatch(text)) or self.policy._clear_yes(hearing.clean(text))
 
     def _stands_alone(self, text: str) -> bool:
         """A line he only warns about. And a yes to what is ready to go, which counts by the rules that are there, unless he is thinking about
@@ -702,9 +709,10 @@ class CallSession:
         return bool(_ARE_YOU_THERE.fullmatch(text)) or nothing[0] and not all(nothing) and not self._answers_him(text)
 
     def _answers_him(self, text: str) -> bool:
-        """"Shall I get you a price?" "How much is the fee?" "Yes, go ahead." That one is news."""
+        """"Shall I get you a price?" "How much is the fee?" "Yes, go ahead." That one is news. So is a yes to a transfer that waits."""
         he_asked = bool(self.turn) and self.turn.line.rstrip().endswith("?")
-        return he_asked and bool(_A_YES.fullmatch(text)) and not (_LISTENING.fullmatch(text) or _MANNERS.fullmatch(text))
+        waits = self.policy.prepared and self.policy.readback_played
+        return bool((he_asked or waits) and _A_YES.fullmatch(text)) and not (_LISTENING.fullmatch(text) or _MANNERS.fullmatch(text))
 
     async def _speech_ended_audio(self, left: Any = None) -> None:
         """The caller stopped speaking. `left`: they spoke over him, and he has this many seconds to go. The page holds his
@@ -751,7 +759,7 @@ class CallSession:
         if text:
             await self._after(before)
         if over:
-            left = float(left) if turn == self.turn_index and since >= self.line_at else MORE_TO_COME  # By now he may be saying the next line, and this is no answer to it.
+            left = float(left) if turn == self.turn_index and since >= self._he_begins() else MORE_TO_COME  # By now he may be saying the next line, and this is no answer to it.
             whole, text = text, _the_callers(text, self.line, left)
             if await self._still_his_turn(text, left, how, whole, since):
                 return
@@ -787,6 +795,11 @@ class CallSession:
         await self._caller_text(text, stopped_at, transcription_ms, began_at=since)
         if not self.live and self.hears and not self.pcm_buf and (closed := talk_refused(self.address)):
             await self._stop_listening(closed)
+
+    def _he_begins(self) -> float:
+        """When they can have heard the first of the line he is saying. On a slow line his "one moment" may still be all they have of it."""
+        after_a_moment = self.moment_turn == self.turn_index and self.policy.prepared and not self.policy.readback_played
+        return self.line_at + (SLOW_LINE_SECONDS if after_a_moment else 0.0)
 
     async def _after(self, before: set[asyncio.Task | None]) -> None:
         """A sentence can take longer to write down than the next one. It still comes first."""
@@ -878,9 +891,10 @@ class CallSession:
     async def _ask_again(self, line: str, why: str, noisy: bool = True) -> None:
         """He says so once, and the page offers typing for as long as he can't make it out."""
         await self.transport.send_event({"type": "lost", "noisy": noisy})
+        for_the_yes = line == loud.BE_CERTAIN
         if line := self.unheard.again(line):
             self._because("a fixed line", why)
-            await self._say_fixed(line)
+            await self._say_fixed(line, for_the_yes)
         elif not self.turn_lock.locked():
             await self._state("listening")
 
@@ -945,7 +959,7 @@ class CallSession:
         self.trace.note("carry_on", why=why)
         self.log.add(self.call_id, "carry_on", {"turn": self.turn_index, "why": why})
         await self.transport.send_event({"type": "carry_on", "nobody": why == "a noise", "yes": kept, **({"forget": True} if forget else {}), **({"k": how.k} if how.k else {})})
-        await self._state("speaking" if self.speaking or self.answering else "listening")
+        await self._state("thinking" if self.thinking else "speaking" if self.speaking or self.answering else "listening")
 
     async def _no_words(self, noisy: bool) -> None:
         """A door, a fan, a television. He asks once, in case it was the caller, and never talks over a read-back they heard, or over them."""
@@ -1000,11 +1014,11 @@ class CallSession:
             self.history.append({"role": "assistant", "content": hello})
             await self._finish_turn()
 
-    async def _say_fixed(self, line: str) -> None:
+    async def _say_fixed(self, line: str, for_the_yes: bool = False) -> None:
         async with self.turn_lock:
             self.muted = False
             self.turn_index += 1
-            if line != loud.BE_CERTAIN:
+            if not for_the_yes:
                 self._not_read_out()  # What they say next is said to this line.
             self.trace.note("turn", by="fixed")
             await self._say_line(line, fixed=True)
@@ -1044,6 +1058,8 @@ class CallSession:
             self._waits_since(caller_text, stopped_at, transcription_ms)
             self._steps = []
             if filthy:
+                if stranger and leads:
+                    lead.forget_them(self)
                 await self._mind_your_words(unheard if not stranger else None)
                 return
             await self._state("thinking")
@@ -1119,7 +1135,7 @@ class CallSession:
             if self.turn:
                 self.turn.cut, self.turn.final = cut, final
             if not cut and self.state.warning[1] in final:
-                self.state.warning = ("", "")
+                self.state.warning = ((), "")
 
     @staticmethod
     def _may_answer(typed: str, line: str) -> bool:
@@ -1141,6 +1157,7 @@ class CallSession:
         if last:
             last.text, last.cut, last.added = f"{last.text} {text}", False, last.added + 1
             lead.take_back(self.policy, last)
+            lead.weighs(last, text, self.policy._clear_yes(hearing.clean(text)))
             self._answers_what(last.line, last.asked)
             self.history = list(last.before)
             return last
