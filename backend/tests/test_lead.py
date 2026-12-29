@@ -1235,6 +1235,7 @@ def test_whatever_he_says_of_a_payment_is_so_or_is_left_out(asks):
 AFTER_IT_WAS_SENT = {
     True: """It's sent, and Maria should have it in about 12 minutes.
         It's sent, and she'll have the money within twelve minutes.
+        About 12 minutes, and Maria has it.
         Done! $250 is on its way to Maria Gonzalez in Panama, about 12 minutes.
         Not yet, it only just left. Give it about 12 minutes.
         It hasn't arrived yet, it's still on its way.
@@ -1251,6 +1252,8 @@ AFTER_IT_WAS_SENT = {
         Your $300 to Maria is on its way.
         Maria gets $300.
         Priya will have it in about 12 minutes.
+        About 12 minutes, and Priya has it.
+        About 3 minutes, and Maria has it.
         She'll have it in three minutes.
         Not yet, give it 3 minutes.
         It should be there in about 3 minutes.
@@ -1291,10 +1294,10 @@ def test_what_waits_for_a_yes_hasnt_gone_anywhere(looks):
     assert run_payment_tool("one-line-each", "prepare_transfer", WISH)["allowed"]
     state.record_caller("Thanks, that is all.")
     for line in ("Your $250 to Maria is on its way.", "It is sent.", "The $250 went out already.", "Your $250 went through.", "It's on its way.", "That one has gone out.", "She has it already.", "Your transfer to Maria is under way.",
-                 "The $250 to Maria is moving.", "The $250 got to Maria.", "Once it is sent it takes about 5 minutes.", "As soon as you say yes it is there in 2 minutes.", "If you say yes it goes to Priya.", "Once it is sent, Maria has it in about 5 minutes."):
+                 "The $250 to Maria is moving.", "The $250 got to Maria.", "Once it is sent it takes about 5 minutes.", "As soon as you say yes it is there in 2 minutes.", "If you say yes it goes to Priya.", "Once it is sent, Maria has it in about 5 minutes.", "That comes to $250 with the fee."):
         assert checked(state, line)[1], line
     for line in ("Nothing has gone out yet.", "It's ready, and it waits for your yes.", "It would be there in about 12 minutes.", *(["Your $180 to Maria is on its way."] if looks else []),
-                 "Once it is sent it takes about 12 minutes.", "Once it is sent, Maria has it in about 12 minutes.", "If you say yes it goes to Maria.", "Once it's sent I can't call it back."):
+                 "That comes to $252.40 with the fee.", "Once it is sent it takes about 12 minutes.", "Once it is sent, Maria has it in about 12 minutes.", "If you say yes it goes to Maria.", "Once it's sent I can't call it back."):
         assert not checked(state, line)[1], line
 
 
@@ -1310,15 +1313,16 @@ def test_one_is_sent_and_the_next_waits():
     assert run_payment_tool("one-line-each", "confirm_transfer", {"transfer_id": ready["transfer_id"]})["allowed"]
     state.record_caller("Now send 100 dollars to Priya Shah in India.")
     assert run_payment_tool("one-line-each", "prepare_transfer", WISH | {"amount_usd": 100, "destination": "India", "recipient_name": "Priya Shah"})["allowed"]
-    for line in ("Both are on their way.", "Everything has been sent.", "Two transfers today, both sent.", "All of them went out.", "Your $100 to Priya is on its way."):
+    for line in ("Both are on their way.", "Everything has been sent.", "Two transfers today, both sent.", "All of them went out.", "Your $100 to Priya is on its way.", "Maria's is on its way, and this one is too.", "Maria's waits for your yes, and this one is on its way."):
         assert checked(state, line)[1], line
-    for line in ("Your $250 to Maria is on its way.", "The first one is on its way.", "Priya's is ready, and it waits for your yes.", "Neither has arrived yet."):
+    for line in ("Your $250 to Maria is on its way.", "The first one is on its way.", "Priya's is ready, and it waits for your yes.", "Neither has arrived yet.", "Maria's is on its way, and this one waits for your yes."):
         assert not checked(state, line)[1], line
 
 
 @pytest.mark.parametrize("asks, looks, true, false", [
     ("What's the cheapest way to send 250 dollars to Panama?", ("compare_ways", {"amount_usd": 250, "destination": "Panama"}),
-     ("It costs $2.40 and keeps its promise 99 times in 100.", "Tether tries to stay worth a dollar."), ("It costs $3.40 and keeps its promise 99 times in 100.", "It costs $100.", "Tether is worth $1.10.")),
+     ("It costs $2.40 and keeps its promise 99 times in 100.", "Tether tries to stay worth a dollar.", "A block is found about every 10 minutes."),
+     ("The rate changes every 5 minutes.", "It costs $3.40 and keeps its promise 99 times in 100.", "It keeps its promise 95 times in 100.", "It costs $100.", "Tether is worth $1.10.")),
     ("What does it cost to send 250 dollars to Panama?", ("get_quote", {"kind": "send_dollars", "amount_usd": 250, "destination": "Panama"}),
      ("Two dollars forty, and it's there in about twelve minutes.",), ("It's there in about three minutes.", "It's there already.", "The fee is a dollar.")),
     ("What were my last payments?", ("look_at_account", {"what": "payments"}), ("The $180 to Maria needs about 8 more minutes.",), ("The $180 to Maria needs about 3 more minutes.",)),
@@ -1338,6 +1342,30 @@ async def test_what_leans_on_a_sentence_goes_with_it(model):
     caller = await call(ID, "What were my last payments?")
     assert last(caller) == "The $180 to Maria is still on its way."
     await caller.hang_up()
+
+
+@pytest.mark.parametrize("before", ["looked up", "by its number", "sent"])
+def test_it_is_not_the_old_one_once_they_want_something_new(before):
+    from app.calls import run_payment_tool
+    from app.lead_guard import checked
+
+    state = _verified("What were my last payments?")
+    if before == "sent":
+        state.record_caller(SEND)
+        ready = run_payment_tool("one-line-each", "prepare_transfer", WISH)
+        state.policy.record_agent_speech(ready["readback"])
+        state.policy.mark_readback_played()
+        state.record_caller("Yes, send it.")
+        assert run_payment_tool("one-line-each", "confirm_transfer", {"transfer_id": ready["transfer_id"]})["allowed"]
+    else:
+        assert run_payment_tool("one-line-each", *(("look_at_account", {"what": "payments"}) if before == "looked up" else ("get_payment_status", {"payment_id": "PAY-24018"})))["allowed"]
+    for line in ("Yes.", "Thanks.", "Did you send it to Maria?", "Is the transfer to my sister there yet?", "How long does a wire to my mom take?"):
+        state.record_caller(line)
+        assert not checked(state, "It's on its way.")[1], line
+    state.record_caller("Now send 100 dollars to Juan Perez in Panama.")
+    for line in ("Yes.", "Come on."):
+        assert checked(state, "It's sent.")[1] and checked(state, "It's on its way.")[1] and not checked(state, "Maria's is on its way.")[1], line
+        state.record_caller(line)
 
 
 def test_it_is_the_one_he_has_just_spoken_of():
