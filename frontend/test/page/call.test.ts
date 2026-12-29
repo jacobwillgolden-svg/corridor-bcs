@@ -52,7 +52,7 @@ for (const size of Object.keys(SIZES) as Size[]) {
     await startCall(page);
     await says(page, part(0));
     await settles(page, offTheScreen);
-    if (size !== "phone on its side") assert.equal(await page.evaluate(() => scrollY), 0, "it all fits, so the page stays at its top");
+    if (!size.includes("on its side")) assert.equal(await page.evaluate(() => scrollY), 0, "it all fits, so the page stays at its top");
     for (const n of [1, 2]) {
       await says(page, part(n));
       await settles(page, offTheScreen);

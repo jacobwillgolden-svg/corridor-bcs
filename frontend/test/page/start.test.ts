@@ -15,7 +15,7 @@ inBrowser("on a slow line the words and the button don't wait for the 3D library
   await settles(page, () => (document.querySelector(".hero .fallback") ? "" : "the scene doesn't come once its library is there"));
 });
 
-for (const size of (Object.keys(SIZES) as Size[]).filter((size) => size !== "phone on its side")) {
+for (const size of Object.keys(SIZES) as Size[]) {
   inBrowser(`without scrolling it's clear what this is, what is made up and what to press, ${size}`, async (open) => {
     const page = await open({ size });
     await settles(page, () => {
@@ -31,6 +31,7 @@ for (const size of (Object.keys(SIZES) as Size[]).filter((size) => size !== "pho
     });
   });
 
+  if (size.includes("on its side")) continue; // There the headline is one line, and the button has the room.
   inBrowser(`the headline is on two lines, ${size}`, async (open) => {
     const page = await open({ size });
     await settles(page, () => {
