@@ -6,6 +6,7 @@ import time
 import pytest
 
 from app import gemini, limits, loud
+from app.config import MISHEARD
 from app.db import EventLog
 from app.ears import Sound
 from app.session import CallSession
@@ -202,4 +203,57 @@ async def test_and_over_its_last_words(google, hears):  # noqa: F811
     await _until(lambda: caller.seen("carry_on"))
     assert caller.seen("carry_on")[-1]["yes"] == ""
     await caller.transport.inbox.put({"type": "played"})
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("left", [0, 0.4])
+async def test_what_he_couldnt_make_out_after_a_read_back_he_asks_for(google, monkeypatch, left):  # noqa: F811
+    def fails(pcm, live=False):
+        raise RuntimeError("not written down")
+
+    caller = await _at_the_read_back()
+    if not left:
+        await caller.transport.inbox.put({"type": "played"})
+        await _until(lambda: not caller.session.awaiting_played)
+    else:
+        _speaks_on(caller)
+    monkeypatch.setattr("app.session.transcribe", fails)
+    for message in (SCRAP, {"type": "speech_end", "left": left, "k": 1}):
+        await caller.transport.inbox.put(message)
+    await _until(lambda: caller.seen("carry_on"))
+    await caller.transport.inbox.put({"type": "played"})
+    await _until(lambda: caller.seen("agent")[-1]["text"] == MISHEARD)
+    await caller.transport.inbox.put({"type": "played"})
+    await _until(lambda: not caller.session.turn_lock.locked())
+    caller.turns = len(caller.seen("turn"))
+    await caller.says("Yes, send it.")
+    assert not caller.session.state.transfers() and caller.seen("agent")[-1]["text"].endswith("Shall I send it?")
+    await caller.hang_up()
+
+
+async def test_taps_while_his_voice_is_on_its_way(google, monkeypatch):  # noqa: F811
+    """The same button again, before a sound of his answer is there. Each tap threw it away and asked for it once more."""
+    asked = []
+
+    def stream(line, live, model=""):
+        asked.append(line)
+        time.sleep(1.2)
+        for _ in range(3):
+            yield b"\x10\x10" * 24_000
+
+    caller = Caller()
+    await caller.turn()
+    monkeypatch.setattr(gemini, "_stream_pcm", stream)
+    line, lines, sounds = "What does it cost to send 250 dollars to Panama?", len(caller.seen("agent")), len(caller.transport.audio)
+    await caller.transport.inbox.put({"type": "text", "text": line})
+    await _until(lambda: len(caller.seen("agent")) > lines)
+    for _ in range(3):
+        await asyncio.sleep(0.25)
+        for message in ({"type": "barge_in"}, {"type": "text", "text": line}):
+            await caller.transport.inbox.put(message)
+    await _until(lambda: len(caller.transport.audio) > sounds, 1.5)
+    assert len(asked) == 1 and len(caller.transport.audio) > sounds
+    assert len(caller.seen("you")) == 1 and len({event["text"] for event in caller.seen("agent")[lines:]}) == 1, "one answer, and the page has its words again"
+    await caller.transport.inbox.put({"type": "text", "text": "And to India?"})
+    await _until(lambda: caller.seen("you")[-1]["text"] == "And to India?")
     await caller.hang_up()
