@@ -261,6 +261,17 @@ async def test_a_voice_that_never_comes_says_where_the_answer_is(model, shorter,
     await caller.hang_up()
 
 
+async def test_a_late_answer_leaves_less_time_for_the_voice(model, shorter, kept, hoarse):  # noqa: F811
+    """After his "one moment" the voice had its four seconds again, and he was silent for six."""
+    model.on("bitcoin", slowly("It's a coin nobody can hold.", 0.9))
+    caller = await call()
+    hoarse["seconds"] = 5
+    began = time.monotonic()
+    await caller.says("What's bitcoin?")
+    assert len(_moments(caller)) == 1 and _heard(caller, *in_time.READ_IT) and time.monotonic() - began < 2.4
+    await caller.hang_up()
+
+
 async def test_a_day_that_is_used_up_isnt_a_voice_that_is_stuck(model, shorter, kept):  # noqa: F811
     """The page says when he is back. He doesn't promise anything else."""
     model.on("bitcoin", "It's a coin nobody can hold.")

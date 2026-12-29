@@ -23,7 +23,7 @@ flowchart TD
     voice --> first["his first sound"]
     again --> first
     second -.->|"6.6 s after speech_end"| lost["&quot;I lost my thread.&quot;"]
-    again -.->|"7.9 s after speech_end, or 4.0 s for the line"| read["&quot;My voice is stuck. It's on your screen.&quot;"]
+    again -.->|"7.6 s after speech_end, or 4.0 s for the line"| read["&quot;My voice is stuck. It's on your screen.&quot;"]
 ```
 
 Beside all of it runs one clock: **3.0 s after speech_end** he says one of his "one moment", if nothing was heard of him by then, whatever it is that
@@ -47,7 +47,7 @@ takes so long. Once in a turn.
 | The whole turn | 6.6 s after `speech_end` | "I lost my thread", what is ready is read out, or what is sent is told | `ANSWER_SECONDS` in `in_time.py`. 9 s, less the page's 0.6 s and what the voice needs. |
 | `lead.py`'s own limits | 7.5 s for one try, 14 s in all, 5 s for the rest of a question | he asks once more, or gives up | They stand as they were. The 6.6 s come before them. |
 | A new line of his voice | 1.8 s; 1.2 s after a "one moment"; at once when it fails | the same line once more, and what begins first is heard | `LATE_VOICE_SECONDS`, `SHORTEST_SECONDS`. First sound mostly after 0.7 s. Never a third: the day has 100. |
-| His first sound, in all | 4.0 s, and not after 7.9 s | "My voice is stuck. It's on your screen." | `FIRST_SOUND_SECONDS`, `VOICE_SECONDS`. It was 6 s, and then nothing was said. |
+| His first sound, in all | 4.0 s, and not after 7.6 s | "My voice is stuck. It's on your screen." | `FIRST_SOUND_SECONDS`, `VOICE_SECONDS`. It was 6 s, and then nothing was said. |
 | In the middle of a line | as long as there's sound left to play, and 1 s | the rest is said again from its sentence on | `whole_voice.py`, as before |
 | The page has all of a line | 0.3 s of sound | he begins | `CUSHION` in `audio.ts`: a line that stutters is worse. |
 
@@ -94,7 +94,35 @@ hermes/src/.venv/bin/python tools/bad_day/run.py --only model    # One of them.
 hermes/src/.venv/bin/python tools/bad_day/caller.py --bad model:hang:once --bad voice:any:0.2   # One call, as JSON.
 ```
 
-RESULTS
+Before is `main` at 8fc42b2, after is this. "Bad" is each of the four in turn: it hangs, comes 5 to 8 seconds late, breaks off, or is refused.
+
+| Day | First word, middle | Longest silence | Silences over 4 s | Slowest answer | Answers over 9 s |
+| --- | --- | --- | --- | --- | --- |
+| A normal day | 3.1 → 3.1 s | 4.4 → 3.6 s | 2 → 0 of 18 | 4.4 → 4.9 s | 0 → 0 |
+| Hearing: the first request of each turn is bad | 3.6 → 3.5 s | 6.6 → 3.6 s | 2 → 0 of 16 | 6.6 → 5.0 s | 0 → 0 |
+| Hearing: all of them are | 0.4 → 0.7 s | 7.2 → 3.6 s | 6 → 0 of 24 | 7.2 → 5.6 s | 0 → 0 |
+| The model: the first | 4.2 → 3.6 s | 5.9 → 3.6 s | 13 → 0 of 16 | 11.2 → 6.0 s | 6 → 0 |
+| The model: all | 4.2 → 3.6 s | 10.2 → 3.6 s | 13 → 0 of 19 | 15.9 → 8.4 s | 10 → 0 |
+| The voice: the first | 7.1 → 3.4 s | 8.4 → 3.6 s | 11 → 0 of 16 | 8.4 → 5.0 s | 0 → 0 |
+| The voice: all | 5.4 → 3.3 s | 8.4 → 3.6 s | 8 → 0 of 16 | 8.4 → 6.4 s | 0 → 0 |
+| All three: the first | 5.3 → 3.6 s | 11.2 → 3.7 s | 15 → 0 of 18 | 20.3 → 8.4 s | 8 → 0 |
+| All three: all | 0.4 → 0.7 s | 7.2 → 3.6 s | 6 → 0 of 24 | 7.2 → 5.3 s | 0 → 0 |
+| A loud room, and the second ear is bad | 3.5 → 3.6 s | 5.1 → 3.6 s | 2 → 0 of 12 | 5.1 → 5.3 s | 0 → 0 |
+| One request in five is bad, whichever | 3.5 → 3.5 s | 11.8 → 3.6 s | 16 → 0 of 36 | 17.6 → 8.6 s | 4 → 0 |
+
+An answer is also an honest line that there is none, and his words on the screen when the voice is gone for good. After three lost answers in a row
+the call goes on in writing, as before. With two requests for one answer on a normal day, such as a price he has to look up, he now asks for a moment
+once in a while, and the answer comes half a second later for it.
+
+**The usual times**, as the stand-in has them: words 0.3 s and a recording 0.9 s after the end of a sentence (`ears.py` says 0.3 s, and
+1.1 s with everything around it); the model 1.05 s for a request and the voice 0.7 s until its first sound. The last two are set so that half of the
+answers are there 2.2 s after `speech_end`, as on real calls. Nobody has measured them one by one.
+
+**The greeting.** It was once held up for 1.9 s in its middle, right after a restart. The stand-in never showed that, neither on one slow processor nor with
+a call that rings while the server still starts. What could do it is out of the way: notes for the log no longer wait for the disk, his fixed lines are in
+memory before the first call, and certificates are read at the start. It may also have been no hole at all. The page's record calls it a wait when the
+server keeps back what is more than eight seconds ahead, until the page has said what it has, every two seconds. Only its `holes` were heard.
+What did show: one request that hung at a cold start left him without a voice for the whole first call. Now the greeting is asked for once more.
 
 What the stand-in can't show: how long the real services take on a real day, how a phone and its network add to it, and whether his "one moment" sounds
 right where it comes now.

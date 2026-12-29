@@ -1,5 +1,6 @@
 """A request that hangs, comes late, breaks off or is refused is asked once more, and only the first good answer counts."""
 
+import gzip
 import json
 import threading
 import time
@@ -83,7 +84,7 @@ SAYS = [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": "All
 class _Model:
     """Does with each request what `plan` says: (seconds, status, how much of the answer)."""
 
-    def __init__(self, *plan):
+    def __init__(self, *plan, packed=False):
         self.plan, self.asked = list(plan), 0
         model = self
 
@@ -101,8 +102,12 @@ class _Model:
                 body = b"".join(b"data: " + json.dumps(one).encode() + b"\n\n" for one in SAYS) + b"data: [DONE]\n\n"
                 if status != 200:
                     body = json.dumps({"error": {"code": status, "message": "no"}}).encode()
+                if packed:
+                    body = gzip.compress(body)
                 try:
                     self.send_response(status)
+                    if packed:
+                        self.send_header("Content-Encoding", "gzip")
                     self.send_header("Content-Type", "text/event-stream" if status == 200 else "application/json")
                     self.send_header("Transfer-Encoding", "chunked")
                     self.end_headers()
@@ -139,6 +144,13 @@ def test_the_model_gives_a_whole_answer_or_none(quick, plan, asked):
     model = _Model(*plan)
     status, said = model.ask()
     assert status == 200 and b"All of it." in said and b"[DONE]" in said and model.asked == asked
+    model.server.shutdown()
+
+
+@pytest.mark.parametrize("share, asked", [(1, 1), (0.6, 2)])
+def test_an_answer_that_comes_packed_is_unpacked(quick, share, asked):
+    model = _Model((0, 200, share), (0, 200, 1), packed=True)
+    assert model.ask()[1].endswith(b"data: [DONE]\n\n") and model.asked == asked
     model.server.shutdown()
 
 

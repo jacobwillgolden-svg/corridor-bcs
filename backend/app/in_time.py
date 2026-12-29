@@ -4,7 +4,7 @@
     3.0   nothing of his answer is heard yet: he asks them for a moment, with a line that is kept, so it can't be late itself
     3.7   their words aren't written down: "I didn't catch that."
     6.6   the model hasn't answered: "I lost my thread."
-    7.9   the voice hasn't begun: he says that it's on the screen, with a line that is kept
+    7.6   the voice hasn't begun: he says that it's on the screen, with a line that is kept
 
 So nobody waits longer than 4 seconds for a word, or 9 for an answer or an honest line. docs/pauses.md draws all of it.
 """
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from typing import TYPE_CHECKING
 
 from app import backup, gemini, lead
@@ -24,7 +25,7 @@ log = logging.getLogger("corridor.in_time")
 
 MOMENT_SECONDS = 3.0
 ANSWER_SECONDS = 6.6
-VOICE_SECONDS = 7.9
+VOICE_SECONDS = 7.6
 SHORT = 18  # Letters. When his answer is ready and only his voice isn't, it mustn't wait behind a long "one moment".
 SHORTEST_SECONDS = 1.2  # For the voice to begin, however late it is. Mostly it needs 0.7.
 # His voice doesn't come, and his words are on the screen. Never the same twice in a row.
@@ -81,7 +82,9 @@ def for_the_voice(session: CallSession, most: float) -> float:
     """How long a new line may take until it's heard."""
     if session.leads and session.thinking:
         return SHORTEST_SECONDS  # A "one moment" that isn't kept. His answer mustn't wait for it.
-    return max(SHORTEST_SECONDS, min(most, _left(session, VOICE_SECONDS))) if session.latency_armed and session.leads else most
+    if session.leads and session.first_sound_at == math.inf:  # They haven't heard a word of his answer.
+        return max(SHORTEST_SECONDS, min(most, _left(session, VOICE_SECONDS)))
+    return most
 
 
 def until_a_moment(session: CallSession) -> float:

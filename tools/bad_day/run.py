@@ -18,14 +18,14 @@ FAULTS = ("hang", "late", "break", "refuse")
 WHO = {"hearing": ("hearing",), "model": ("model",), "voice": ("voice",), "all": ("hearing", "model", "voice")}
 
 
-def days(seeds: int) -> dict[str, list[list[str]]]:
+def days(seeds: int, share: str) -> dict[str, list[list[str]]]:
     """By name: the calls of that kind of day, as `caller.py` takes them."""
     found = {"normal": [["--seed", str(seed)] for seed in range(1, seeds + 1)]}
     for who, services in WHO.items():
         for when in ("once", "always"):
             found[f"{who}, {when}"] = [[*(f"--bad={service}:{fault}:{when}" for service in services), "--turns=0,1,2,3"] for fault in FAULTS]
     found["loud room"] = [["--loud", "--turns=0,1,2,3"], *(["--loud", f"--bad=hearing:{fault}:second", "--turns=0,1,2,3"] for fault in ("hang", "refuse"))]
-    found["mixed, one in five"] = [[*(f"--bad={service}:any:0.2" for service in WHO["all"]), "--seed", str(seed)] for seed in range(1, 2 * seeds + 1)]
+    found[f"mixed, {float(share):.0%}"] = [[*(f"--bad={service}:any:{share}" for service in WHO["all"]), "--seed", str(seed)] for seed in range(1, 2 * seeds + 1)]
     return found
 
 
@@ -82,11 +82,12 @@ async def main() -> None:
     ask.add_argument("--tree", type=Path, default=TREE)
     ask.add_argument("--only", default="", help="days whose name has this in it")
     ask.add_argument("--seeds", type=int, default=3)
+    ask.add_argument("--share", default="0.2", help="of the requests on a mixed day that are bad")
     ask.add_argument("--at-a-time", type=int, default=14)
     ask.add_argument("--out", type=Path)
     given = ask.parse_args()
     starting, running = asyncio.Semaphore(3), asyncio.Semaphore(given.at_a_time)
-    wanted = {name: calls for name, calls in days(given.seeds).items() if given.only in name}
+    wanted = {name: calls for name, calls in days(given.seeds, given.share).items() if given.only in name}
     done = await asyncio.gather(*(_call(given.tree.resolve(), call, starting, running) for calls in wanted.values() for call in calls))
     left = iter(done)
     found = {name: [next(left) for _ in calls] for name, calls in wanted.items()}
