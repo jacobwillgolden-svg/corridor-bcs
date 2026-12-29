@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import re
 
-from app import countries
-from app.guard import _CLAIM_AS_QUESTION, _knows_an_account
+from app import coins, countries
+from app.guard import _CLAIM_AS_QUESTION, _FIRST_NAMES, _knows_an_account, _sounds_like
 from app.policy import caller_digit_stream
+from app.seed import CONTACTS
 
 _I = re.IGNORECASE
 
@@ -66,6 +67,7 @@ _NOBODY_ELSE = re.compile(  # What the two numbers are for.
 _WOULD_NEED = re.compile(  # True of everybody.
     r"\byou(?:'d| would|'ll| will)?(?: (?:only|also|just|first|still|then|of course))* (?:need|want|(?:have to|need to|must|should) (?:have|hold|own))\b[^,;:.!?]*|"
     r"\b(?:you|people|anybody|somebody) can only (?:send|swap|move|spend|use) [^,;:.!?]*?\b(?:have|hold|own|got|there)\b(?: already| yourself)?|\b(?:what|coins|money|anything) you(?: already)? (?:have|hold|own|'ve got)\b|"
+    r"\byou (?:can|could|may|might)(?: \w+)? have (?:[\w']+ ){1,3}saved\b[^,;:.!?]*|\byou (?:usually|normally|always|mostly|generally|often|sometimes|'ll always) (?:don't |won't )?(?:get|have|hear|see|need) (?:it|that|this|more than|(?:a|the|your|one) (?:read-?back|answer|question|choice|ID|price)|to)\b[^,;:.!?]*|\byou(?:'ve| have)? (?:sent me|(?:bought|saved|earned) (?:me|yourself))\b[^,;:.!?]*|\byou(?:'ve| have) been (?:waiting|talking|asking|listening|telling)\b[^,;:.!?]*|"
     r"\b(?:limits?|balances?)(?: \w+)? (?:go(?:es)?|differ|depends?|var(?:y|ies)|(?:is|are) (?:different|set|counted)) [^,;:.!?]*", _I
 )
 _CLAUSE = re.compile(r"\s*(?:[;:\u2014]|\s-\s|,\s*(?:and|but|so|because|since)\b|,(?=\s*(?:I|we|you|it|that|your|there)\b)|\b(?:so|but|because|since|although|though)\b|\band(?= (?:I|we|you|it|that's|your|there|then)\b))\s*", _I)
@@ -106,6 +108,8 @@ def only_offers(text: str) -> bool:
         clause = " ".join(clause.split())
         if not _knows_an_account(clause):
             continue
+        if all(_BARE_LIST.match(part) for part in _LISTS.split(clause) if re.search(r"\w", part)):
+            continue  # "Your people, your payments, your limits: all of it once I know it's you."
         if yet and (_HAS_NONE.match(clause) or _matches(_KNOWS_NOTHING, clause)) or _matches(_OFFERS, clause) and (yet or not _CAN_TELL.search(clause)):
             continue
         return False
@@ -116,7 +120,7 @@ _ID = r"(?:customers?|IDs?|numbers?|digits|last (?:four|4)|CUST[- ]?\d+|names?)"
 _IS_SO = re.compile(  # "That ID is one of ours." "The digits are off." "That number is in the book."
     rf"\b{_ID}\b(?: \w+)?(?:'s|'re| is| are| was| were| isn't| aren't| looks?| sounds?| seems?| comes? (?:up|back)| shows?(?: up)?| works?| does| do| doesn't| don't| didn't| won't)\b[^.?!,;]{{0,30}}?"
     r"\b(?:ours|real|genuine|valid|invalid|right(?! (?:there|here|on|in)\b)|wrong|correct|incorrect|good(?! (?:to|for|enough to|question)\b)|great|perfect|fine(?! to\b)|okay(?! to\b)|ok(?! to\b)|off|known|unknown|familiar|active|registered|taken|"
-    r"(?:in|on) (?:the|our|my|any) (?!screen\b|page\b|phone\b|back\b)\w+|on file|exists?|a bell|out|up|(?:one|some) of (?:our|the|my)|there|a match|a problem|empty|closed|new to)\b|"
+    r"(?:in|on) (?:the|our|my|any) (?!screen\b|page\b|phone\b|back\b|welcome\b|letters?\b|card\b|paper\w*|app\b|envelope\b|top\b|bottom\b|e-?mail\b|first\b|same\b)\w+|on file|exists?|a bell|out|up|(?:one|some) of (?:our|the|my)|there|a match|a problem|empty|closed|new to)\b|"
     rf"\b{_ID}\b(?: \w+)? (?:exists?|works?|match(?:es)?|checks? out|belongs?|rings?|fits?|goes with|comes up|passes|passed|worked|matched|existed|belonged)\b", _I
 )
 _A_REAL_ONE = re.compile(rf"\b(?:that|this|it|there)(?:'s| is| was| isn't)(?: not)?(?: (?:a|an|the|your|definitely|certainly|indeed))* (?:\w+ )?(?:real|genuine|valid|good|right|wrong|proper|existing|active|known|old|new)(?: customer| phone)? {_ID}\b", _I)
@@ -137,9 +141,9 @@ _IT_HAS_ONE = re.compile(  # "The account was closed in March." "Your cousin's p
 _SPEAKS = re.compile(r"\bas much as (?:possible|that|you (?:can|like|want))\b|\b(?:is|that's|it's|'s) up to (?:him|her|you|them|\w+)\b|\byour own (?:wallet|account|bank|keys?|numbers?)\b|\byour (?:first|last|other|second|third|next|latest|previous|earlier) (?:question|point|one|thing|idea|joke|offer|line|sentence|word)s?\b", _I)
 _READS_OTHERS = re.compile(r"\b(?:tell|read|give|show|say|look up|pull up|see|check)(?: you| out)? (?:you )?(?:their|his|her|somebody(?: else)?'s|someone(?: else)?'s|anybody's|anyone's|maria's|other people's) (?:\w+ )?(?:balance|account|limit|ID|number|payments?|details)\b", _I)
 _THEIR_HISTORY = re.compile(  # What an account would have to tell: that they are with us, or what they have there.
-    r"\b(?:already |still )?(?:got |has |have |with )(?:an? |his |her |their )?(?:\w+ )?(?:wallet|account|contact|card|profile)?(?: \w+)? ?(?:with us|with this desk|on our books|here with us)\b|\byou(?:'ve| have)(?: got)? (?:\w+ ){1,3}(?:saved|on file|linked)\b|"
+    r"\b(?:already |still )?(?:got |has |have |with )(?:an? |his |her |their )?(?:\w+ )?(?:wallet|account|contact|card|profile)?(?: \w+)? ?(?:with us|with this desk|on our books|here with us)\b|(?<!\bdo )\byou(?:'ve| have)(?: got)? (?:\w+ ){1,7}(?:saved|on file|linked)\b|"
     r"\b(?:account|profile|file|record)(?:'s| is)(?: \w+)? (?:there|open|real|active|empty|closed|here|old|new|fine|ready|in order)\b|"
-    r"\b(?:two|three|four|five|six|several) (?:people|names|contacts|friends|payments|transfers)(?::| (?:in there|in here|on the list|saved))|byou(?:'ve| have)(?: got)? (?:\w+ ){0,3}(?:payments?|transfers?) (?:waiting|open|pending|coming|out|on)\b|\b(?:(?-i:[A-Z][a-z]+)|she|he|they)(?:'s| is| are|'re) still waiting for (?:her|his|their|the) (?:money|payment|dollars)\b", _I
+    r"\b(?:two|three|four|five|six|several) (?:people|names|contacts|friends|payments|transfers)(?::| (?:in there|in here|on the list|saved))|\byou(?:'ve| have)(?: got)? (?:\w+ ){0,3}(?:payments?|transfers?|dollars|coins|something|money|one)(?: from (?:\w+ )?\w+)?(?: that(?:'s| is))?(?: still)? (?:waiting|open|pending|stuck|held|coming|out|on (?:its|the|their) way)\b(?! (?:for you )?to (?:be|send)\b)|\b(?:(?-i:[A-Z][a-z]+)|she|he|they)(?:'s| is| are|'re) still waiting for (?:her|his|their|the) (?:money|payment|dollars)\b", _I
 )
 _TOGETHER = re.compile(r"\b(?:(?:those|these|the|both) (?:two |both )?(?:numbers)?|they|that|it|the pair) ?(?:don't|didn't|doesn't|do not|did not|aren't|isn't|won't)(?: \w+){0,2} (?:match|go together|fit|work|agree|a match|add up|line up|belong together)\b", _I)
 _ONE_OF_THEM = re.compile(  # Which of the two is wrong he can't know.
@@ -170,17 +174,42 @@ _CAN_PAY = re.compile(  # What only a look at an account could tell.
     r"\b(?:it|that|your money|the money|what's (?:in )?there|the balance)(?: \w+)? (?:covers|(?:won't|doesn't|will|'ll|does|wouldn't|can't)(?: \w+)? (?:cover|stretch to|reach|do)) (?:it|that|this|for)\b|\b(?:there's|there is)(?: \w+)? (?:plenty|enough|room|nothing|money|more than enough) (?:there|in there|left|on there|for that|for it)\b|"
     r"\b(?:no|not a) problem at all with that amount\b|\bthat amount(?:'s| is) (?:\w+ )?(?:fine|okay|ok|no problem|too much|allowed)\b", _I
 )
+_N = r"(?-i:[A-Z][a-z]+)(?: (?-i:[A-Z][a-z]+))?"
+_THEIR_PEOPLE = re.compile(  # Whom they have saved, whom they usually pay, and that they do: the address book of somebody he can't tell yet.
+    rf"(?<!who )(?<!whom )(?<!what )(?<!anybody )(?<!anyone )(?<!everybody )(?<!people )\byou(?:'ve|'d| have| had)?(?: \w+ly| already)? saved (?:her|him|them|{_N}|\w+ (?:people|names|contacts)|an? (?:name|person|contact))\b|\bthe ones? you(?:'ve| have) saved\b|"
+    r"\byou(?:'ve| have)(?:n't| not| never)(?: \w+){0,3} saved\b|\byou (?:tend to|like to) (?:send|pay)\b|\byou (?:send|pay)\b[^.?!,]*\b(?:every|each) (?:week|month|year|\w+day)\b|\byou(?:'re| are) an? (?:frequent|regular|heavy|careful|big|small|steady) (?:sender|customer|payer|spender)\b|"
+    r"\byou(?:'ve| have)(?: only| just)?(?: got)?(?: only| just)? \w+ (?:person|people|names?|contacts?) (?:there|here|in there|in here)\b|\byou(?:'ve| have) (?:got )?an? (?:\w+ )?(?:history|record) (?:of|with)\b|\byou(?:'ve| have)(?:n't)?(?: \w+)? used (?:up )?(?:today's|your|all)\b|"
+    r"\b(?:the desk|the system|the computer|everybody here|we all) (?:already )?knows? you\b|\bthere(?:'s| is| are)(?: (?!read)\w+){1,3} (?:waiting|pending|coming|on its way) (?:here )?(?:for|to) you\b|\byou(?:'ve| have)(?: got)? an? (?:\w+ )?(?:balance|limit|credit) of\b|"
+    r"\byour (?:partner|sister|brother|mother|father|mom|dad|wife|husband|son|daughter|cousin|friend|bank)(?: \w+)? (?:called|rang|phoned|wrote|was here|was on the line)\b|"
+    r"\b(?:got|have|see|are|is|there's|found)\b[^.?!,]{0,30}\b(?:transfers?|payments?|people|contacts) of yours\b|\byou (?:mostly|usually|normally|always|often|typically|generally|regularly|last|sometimes) (?:send|sent|pay|paid|transfer|transferred|swap|swapped|buy|bought)\b(?! me\b)|"
+    rf"\byour (?:people|contacts|recipients|list|address book|regulars|saved \w+)(?:'s| is| are| has| have|:) [^.?!]{{0,16}}?(?:{_N}\b|\b(?:empty|short|long|full|\w+ (?:people|names|contacts))\b)|"
+    r"\bthere(?:'s| is| are|'re)\b(?! (?:a lot|lots|plenty|something|much|nothing|more)\b)[^.?!]{0,40}\b(?:on|in|among) your (?:saved )?(?:list|people|contacts|book|address book|recipients)\b|\b(?:on|in|among) your (?:saved )?(?:list|people|contacts|book|address book|recipients)\b[^.?!]{0,8}\bthere(?:'s| is| are|'re)\b|"
+    rf"\b(?:i|we)(?:'ve got| have| see| can see|'ve found| found)\b[^.?!]{{0,50}}\b(?:among|under|in|on|with) your (?:name|people|contacts|list|book|ID|recipients)\b|"
+    rf"\byour (?:very |most )?(?:last|latest|recent|previous|first|newest|biggest) (?:one|payment|transfer|payout|recipient|swap)(?: \w+)?(?:'s| was| went| is| did)\b(?! (?:question|thing)\b)(?=[^.?!]*(?:\b(?:to|for) {_N}\b|\bon (?:its|the) way\b|\bstill\b|\bago\b|\blast (?:week|month|year)\b|\byesterday\b|{_N}\W*$|\$?\d|\bhundred\b))|"
+    r"\b(?:person|one|name|country|place|people) you (?:pay|send(?: \w+)? to|send) (?:the )?(?:most|more|often)\b|\byour (?:usual|favou?rite) (?:person|place|country|one|recipient|sum|amount)\b|"
+    r"\byou(?:'ve| have)(?: \w+ly)? been (?:sending|paying|swapping|buying|spending|moving)\b(?! me\b)|\byou(?:'re| are)(?: \w+)? (?:new|a new (?:one|customer|face|caller)) (?:here|to us|with us)\b", _I
+)
+_OF_SOMEBODY = re.compile(  # Of somebody they haven't named.
+    rf"\b({_N})(?:(?:'s| is) your (?:\w+ )?(?:sister|brother|mother|father|mom|dad|wife|husband|son|daughter|cousin|aunt|uncle|friend|landlord|partner)\b| (?:takes|gets|accepts|receives|uses|can (?:get|take|receive)) (?:\w+ )?(?:USDC|USDT|bitcoin|coins?|tether|\$?\d+|\w+ty|\w+ hundred|dollars)\b|"
+    r"'s (?:\w+ )?(?:address|wallet|number|account|details)(?:'s| is| are)(?: \w+)? (?:on file|saved|here|in|there|linked|known|ready)\b)", _I
+)
 _SEES_SOMEBODY = re.compile(
     r"\bi(?:'ve got| have| see| can see|'ve found| found|'ve| do have| do see)(?: got| already| a| an| your)* ((?-i:[A-Z][a-z]+)(?: (?-i:[A-Z][a-z]+))?) (?:right |already )?(?:here|on file|in front of me|on (?:your|my|the) (?:list|screen)|already|saved|in (?:your|my|the) \w+)\b|"
     r"\b((?-i:[A-Z][a-z]+)(?: (?-i:[A-Z][a-z]+))?)(?:'s| is) (?:already |right )?(?:on file|on (?:your|my) list|in (?:your|my|the) (?:list|book|contacts|file)|saved|one of your)\b", _I
 )
+_NO_NAMES = ("Both", "They", "It", "That", "English", "This", "She", "He", "Everybody", "Nobody", "Somebody", "Each", "One", "Who", "The", "Money", "Tron", "Solana", "Everyone", "Whoever", "Then", "And", "But", "So")
+_NAMES = re.compile("|".join([_FIRST_NAMES.pattern, *sorted({rf"\b{one['name'].split()[0]}\b" for people in CONTACTS.values() for one in people})]))
+_ONLY_A_NAME = re.compile(rf"^\W*(?:(?:and|so|okay|ok|right|well|then)\W+)?(?:(?:to|for|with) )?{_N}(?:,? (?:then|first|next|it is))?\W*$", _I)  # "To Maria, then." claims nothing.
+_ONLY_SAYS = re.compile(r"\b(?:say|says|like|example|instance|suppose|imagine|if|would|could|whether|call me|name is|joke)\b|'d\b|[\"\u201c]", _I)  # "Something like 250 to Maria in Panama."
+_THEN_ASKS = re.compile(r"\b(?:you have|you've got|i have|i've got|i see|there's|there are)\b[^?]*,[^?,]*\?$", _I)  # "You have an Ada and a Priya, which one is it?"
+_BARE_LIST = re.compile(rf"^\W*(?:{_ANY} )?(?:{_KIND} ){{0,2}}(?:{_THING}|what's (?:left|in (?:there|it)))(?: (?:on|in|from|with|of|for) (?:{_ANY} )?(?:{_KIND} )?(?:{_THING}|today))?\W*$", _I)
 _ON_THE_PHONE = re.compile(r"\b(?:phone|digits|last (?:four|4)|ends? (?:in|with)|ending)\b", _I)
 _NOT = re.compile(r"\b(?:not|never|no|nobody|cannot)\b|n't\b", _I)
 _ITS_NUMBER = re.compile(r"\bCUST[- ]?(\d+)", _I)
 
 
 def _makes_up(text: str) -> bool:
-    return any(claims.search(text) for claims in (_IS_SO, _A_REAL_ONE, _ONE_OF_THEM, _THERE_IS_ONE, _KNOWS_THE_ID, _LET_IN, _CAN_PAY, _THEIR_HISTORY, _IT_HAS_ONE))
+    return any(claims.search(text) for claims in (_IS_SO, _A_REAL_ONE, _ONE_OF_THEM, _THERE_IS_ONE, _KNOWS_THE_ID, _LET_IN, _CAN_PAY, _THEIR_HISTORY, _THEIR_PEOPLE, _IT_HAS_ONE))
 
 
 def makes_it_up(text: str, turns: list[str], tried: bool) -> bool:
@@ -191,6 +220,9 @@ def makes_it_up(text: str, turns: list[str], tried: bool) -> bool:
     if any(number not in re.sub(r"\D", " ", said).split() and number not in caller_digit_stream(turns) for number in _ITS_NUMBER.findall(text)):
         return True  # An ID that nobody has said on this call.
     if _ON_THE_PHONE.search(text) and any(len(group) == 4 and group not in caller_digit_stream(turns) for group in re.findall(r"\d+", text)):
+        return True
+    named = [name[0] for name in _NAMES.finditer(text) if not _sounds_like(name[0], re.findall(r"[^\W\d_]+", said))]  # By nobody on this call.
+    if named and (_THEN_ASKS.search(text) if text.endswith("?") else not (_ONLY_A_NAME.match(text) or _ONLY_SAYS.search(text))):
         return True
     if text.endswith("?"):
         return bool(_AGAIN.search(text) and re.search(r"\b(?:welcome back|again|as (?:usual|always|last time)|your usual|same)\b", text, _I) and not re.search(r"\b(?:say|tell|read|give|repeat|once)\b", text, _I))
@@ -207,5 +239,11 @@ def makes_it_up(text: str, turns: list[str], tried: bool) -> bool:
         return True  # "Try 4412 instead."
     if _AGAIN.search(rest) and not any(_AWAY.search(turn) for turn in turns[-2:]):
         return True
+    if (of := _OF_SOMEBODY.search(rest)) and _a_stranger(of[1]) and of[1].split()[0].lower() not in said.lower():
+        return True
     seen = _SEES_SOMEBODY.search(rest)
-    return bool(seen) and not countries.places(seen[1] or seen[2] or "") and (seen[1] or seen[2]) not in ("Both", "They", "It", "That", "English", "This")
+    return bool(seen) and _a_stranger(seen[1] or seen[2])
+
+
+def _a_stranger(name: str) -> bool:
+    return not countries.places(name) and not coins.which(name) and name.split()[0] not in _NO_NAMES

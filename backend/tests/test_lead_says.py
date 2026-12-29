@@ -11,7 +11,7 @@ import pytest
 
 from app import lead, lead_before, lead_facts, loud
 from app.lead_guard import checked
-from tests.lead_states import MAKE
+from tests.lead_states import MAKE, start
 
 
 def _ours():
@@ -55,6 +55,18 @@ def test_a_long_list_doesnt_hold_him_up(start, again):
     checked(MAKE["known"](), start + again * 60 + "that's it.")
     checked(MAKE["hello"](), start + again * 60 + "that's it.")
     assert time.monotonic() - began < 5
+
+
+@pytest.mark.parametrize("line", [
+    "You said Maria and Priya.", "You have Maria and Priya, so two transfers.", "You already told me it's for Maria.", "Maria and Priya, got it. How much for each?", "Once I know who you are, Maria comes first.",
+])
+def test_before_the_id_he_names_only_whom_the_one_on_the_line_has_named(line):
+    asked = "Hi, I want to send something to Maria and Priya."
+    hands_over = start(asked, "Here's my wife.")
+    hands_over.policy.known_since = 1  # It's she who hears it now.
+    assert checked(start(asked), line)[1] is None
+    if not line.endswith("?"):
+        assert checked(start("Hi, I want to send something."), line)[1] and checked(hands_over, line)[1]
 
 
 def test_a_name_hides_no_other_claim():

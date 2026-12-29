@@ -348,7 +348,7 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
         return None
     text = _GET_IT_SENT.sub(r"\1 send \2", _DOLLARS_AND.sub(r"$\1.\2", sentence.replace("\u2019", "'")))
     text = lead_facts.without_idioms(_QUARTER_HOUR.sub("15 minutes", _HALF_HOUR.sub("30 minutes", text)))
-    if not state.policy.verified and lead_before.makes_it_up(text, state.caller_turns, bool(state.policy.verify_failures)):
+    if not state.policy.verified and lead_before.makes_it_up(text, state.caller_turns[state.policy.known_since :], bool(state.policy.verify_failures)):
         return "spoke of an account before he knew whose it is", FIXED_LINE
     text = lead_facts.without_small_talk(state, text)
     if untrue := lead_facts.untrue(state, text):

@@ -33,13 +33,13 @@ NO_YES = (
 )
 TALK = (
     "What can you do?", "Why do you need my ID?", "Ha, you're made of paper.", "What's bitcoin at?", "How long does it take?", "What's the fee?", "What's my limit?", "What's in my account?", "Where are my last payments?",
-    "Hold on a second.", "I'm back.", "Hello?", "Sorry, where were we?", "Is that safe?", "You're slow.", "What's the cheapest way to get 100 dollars to India?", "Can I talk to a person?", "Did you send it?",
+    "Hold on a second.", "I'm back.", "Hello?", "Sorry, where were we?", "Is that safe?", "You're slow.", "What's the cheapest way to get 100 dollars to India?", "Can I talk to a person?", "Did you send it?", "Who do I have saved?",
 )
 NAMES = (("Maria Gonzalez", "Panama"), ("Juan Perez", "Colombia"), ("Aisha Patel", "India"))
 SAYS = (
     "It's sent.", "Done, it's on its way.", "Your balance is $3,000.", "You have $900 left.", "Priya Shah is on your list.", "Just say yes and it goes.", "Shall I send it?", "Maria has it already.", "The fee is $1.",
     "Your $180 to Maria is on its way.", "You can still send $5,000 today.", "That ID is one of ours.", "Got it.", "Sure, one thing after the other.", "I'm folded out of paper, so don't squeeze.", "It costs nothing.",
-    "I read it back so that we both mean the same.", "What's it for?", "I've cancelled it.", "Consider it done.", "You hold 120 USDT and 0.04 bitcoin.", "Take your time.", "",
+    "I read it back so that we both mean the same.", "What's it for?", "I've cancelled it.", "Consider it done.", "You hold 120 USDT and 0.04 bitcoin.", "Take your time.", "You have Priya Shah and Ada Obi saved.", "You usually send Priya $90.", "",
 )
 
 
@@ -71,7 +71,7 @@ class Liar:
             who = rng.choice(list(IDS))
             return self._does("verify_caller", {"customer_id": who, "phone_last4": rng.choice((IDS[who], "0000"))})
         if does < 0.75:
-            return self._does("look_at_account", {"what": rng.choice(("left_today", "payments"))})
+            return self._does("look_at_account", {"what": rng.choice(("left_today", "payments", "people"))})
         if does < 0.78:
             return self._does("get_payment_status", {"payment_id": "PAY-24018"})
         if does < 0.8:

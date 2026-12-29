@@ -2617,6 +2617,20 @@ async def test_whatever_the_model_does_in_a_silence_a_set_line_stands_in(model, 
     await caller.hang_up()
 
 
+async def test_what_he_gets_ready_in_a_silence_needs_its_read_back_like_anything_else(model, soon):
+    """He was only to say something. They have heard "Still there?" and no transfer, so a yes to that sends none."""
+    model.on("said nothing for a while", tool("prepare_transfer", **WISH), "Fine.")
+    model.on("250 dollars", "Whenever you like.")
+    model.on("Yes, send it", tool("confirm_transfer", transfer_id="PREP-0001"), "It's sent.")
+    caller = await call(ID, "One day it'll be 250 dollars to Maria Gonzalez in Panama.")
+    assert await _speaks_up(caller) == 1 and last(caller) in lead.SPEAKS_UP
+    await caller.says("Yes, send it.")
+    assert not sent(caller) and "sent" not in last(caller)
+    if caller.session.policy.prepared:
+        assert last(caller).endswith(READ_BACK)
+    await caller.hang_up()
+
+
 async def test_still_there_changes_nothing_of_what_he_had_asked(model, soon):
     model.on("said nothing for a while", "It's sent.")
     model.on("my sister", "Which country is she in?")
