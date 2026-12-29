@@ -65,6 +65,7 @@ class Ears:
     def __init__(self) -> None:
         self._line: ClientConnection | None = None  # Open, and free.
         self._lines: set[ClientConnection] = set()  # All that are open.
+        self._owes: set[ClientConnection] = set()  # Those on which the "turnComplete" of the last sentence is still to come.
         self.sound = Sound()  # What he is saying, or said last.
         self._words: asyncio.Task[str] | None = None
         self._ended: tuple[asyncio.Task[str] | None, Sound] | None = None  # He has stopped, and nobody has asked for the words yet.
@@ -140,6 +141,7 @@ class Ears:
 
     def _hang_up(self, line: ClientConnection) -> None:
         self._lines.discard(line)
+        self._owes.discard(line)
         if self._line is line:
             self._line = None
         line.transport.abort()
@@ -150,7 +152,8 @@ class Ears:
             line = await self._take(sound, before)
             with contextlib.suppress(TimeoutError):
                 while True:  # Whatever still came for the last time he spoke isn't part of this.
-                    await asyncio.wait_for(line.recv(), 0.01)
+                    if (json.loads(await asyncio.wait_for(line.recv(), 0.01)).get("serverContent") or {}).get("turnComplete"):
+                        self._owes.discard(line)
             await line.send(json.dumps({"realtimeInput": {"activityStart": {}}}))
             heard = asyncio.create_task(self._until_final(line, sound))
             _at(sound.steps, "while he spoke")
@@ -229,7 +232,7 @@ class Ears:
         return line
 
     async def _until_final(self, line: ClientConnection, sound: Sound) -> str:
-        words, until, now = "", None, asyncio.get_running_loop().time
+        words, until, now, owed = "", None, asyncio.get_running_loop().time, line in self._owes
         while True:
             try:
                 message = await asyncio.wait_for(line.recv(), None if until is None else until - now())
@@ -239,8 +242,17 @@ class Ears:
             words += str((said.get("inputTranscription") or {}).get("text") or "")
             sound.some = bool(words)
             sound.hint = sound.hint or bool((said.get("interimInputTranscription") or {}).get("text"))
-            if until is None and (said.get("generationComplete") or said.get("turnComplete")):
-                if sound.all_since is None:  # He is still speaking, so that's the end of what he said before. It used to end this as well, without a word.
+            done, last = said.get("generationComplete"), said.get("turnComplete")
+            of_before = owed and last and not done  # That one comes first, and alone.
+            if last:
+                owed = False
+                self._owes.discard(line)
+            elif done:
+                self._owes.add(line)
+            if until is None and (done or last):
+                # He is still speaking, or it was still to come, so that's the end of what he said before. It used to end this as well, without a
+                # word: the money went out on "Yes, send it.", over a "No, wait!" right behind it.
+                if sound.all_since is None or of_before:
                     if words:
                         raise Mixed  # From before, or from now? The recording knows.
                     continue

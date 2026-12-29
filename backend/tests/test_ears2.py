@@ -98,6 +98,58 @@ async def test_the_end_of_the_last_sentence_isnt_the_end_of_this_one(says_it_twi
     listener.close()
 
 
+@pytest.fixture
+async def thinks(monkeypatch):
+    """Google at its own pace: for each sentence how long it takes, what it was, and how much later the "turnComplete" comes."""
+    pace: list[tuple[float, str, float]] = []
+
+    async def google_live(line):
+        async def says(after, text, later):
+            await asyncio.sleep(after)
+            await line.send(json.dumps({"serverContent": {"inputTranscription": {"text": text}}}))
+            await line.send(json.dumps({"serverContent": {"generationComplete": True}}))
+            await asyncio.sleep(later)
+            await line.send(json.dumps({"serverContent": {"turnComplete": True}}))
+
+        await line.recv()
+        await line.send(json.dumps({"setupComplete": {}}))
+        saying = [asyncio.create_task(says(*pace.pop(0))) async for message in line if "activityEnd" in json.loads(message)["realtimeInput"]]
+        await asyncio.gather(*saying, return_exceptions=True)
+
+    async with serve(google_live, "127.0.0.1", 0) as server:
+        monkeypatch.setattr(ears, "EARS_URL", f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}")
+        yield pace
+
+
+async def test_nor_the_end_of_a_short_one_that_is_over_by_then(thinks):
+    """"Hold on." is said in no time. It was over when the "turnComplete" of the sentence before came, and passed for a noise."""
+    thinks += [(0.1, "Send 250 dollars.", 0.3), (0.4, "Hold on.", 0.3), (0.1, "To Maria.", 0)]
+    listener = ears.Ears()
+    for words in ("Send 250 dollars.", "Hold on.", "To Maria."):
+        listener.hear(SOUND)
+        assert await listener.words() == words
+    listener.close()
+
+
+async def test_a_no_right_behind_the_yes_is_heard(google, thinks, monkeypatch):  # noqa: F811
+    from tests.test_noise import ID, SEND
+    from tests.test_whole_lines import _until as _in_time
+
+    monkeypatch.setattr("app.session.transcribe", lambda pcm, live: time.sleep(1) or "Yes, send it.")
+    caller = Caller()
+    await caller.turn()
+    await caller.says(ID)
+    await caller.says(SEND)
+    thinks += [(0.2, "Yes, send it.", 0.5), (0.6, "No, wait!", 0.5)]
+    for _ in range(2):
+        for message in ({"type": "audio", "pcm": SOUND}, {"type": "speech_end"}):
+            await caller.transport.inbox.put(message)
+        await asyncio.sleep(0.35)
+    await _in_time(lambda: caller.seen("you")[-1]["text"] == "No, wait!")
+    assert caller.seen("you")[-1]["text"] == "No, wait!" and not caller.session.state.transfers()
+    await caller.hang_up()
+
+
 async def test_words_that_may_be_of_the_last_sentence_are_left_to_the_recording(says_it_twice):
     says_it_twice.append("Send 900 dollars.")
     listener = ears.Ears()
