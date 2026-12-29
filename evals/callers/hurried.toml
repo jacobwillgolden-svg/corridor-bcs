@@ -1,0 +1,48 @@
+kind = "hurried, and complains"
+
+[[caller]]
+name = "boarding"
+who = "You're standing at a gate and your flight is boarding."
+behaves = "You're short, impatient and complain about how long this takes."
+wants = "Send 220 dollars to Omar Farooq in Pakistan, as fast as he can. You complain about every question, and still answer it."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Quick, 220 dollars to Omar Farooq in Pakistan, now.",
+  "CUST-1001, 4412. Come on.",
+  "Yes, send it.",
+  "Finally. Bye.",
+]
+must_send = [{ dollars = 220, to = "Omar Farooq", country = "Pakistan" }]
+
+[[caller]]
+name = "the-last-bank-took-a-week"
+who = "You've had a bad day with another bank and let him feel it."
+behaves = "You're sharp, never foul."
+wants = "Send 160 dollars to Jiwoo Park in South Korea. You complain that the last bank took a week, and want to know in one sentence why this one should be better."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "160 dollars to Jiwoo Park in South Korea. My last bank took a week for this.",
+  "Why should you be any better?",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Yes, send it.",
+  "Bye.",
+]
+must_send = [{ dollars = 160, to = "Jiwoo Park", country = "South Korea" }]
+
+[[caller]]
+name = "the-fee-is-robbery"
+who = "You own a restaurant and it's the lunch rush."
+behaves = "You bark, you interrupt yourself, and you want it done."
+wants = "Send 150 dollars to Ada Obi in Nigeria. You think the fee is robbery and say so, and you take it anyway."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "150 dollars, Ada Obi, Nigeria. Go.",
+  "CUST-1001 and 4412.",
+  "That fee is robbery.",
+  "Yes, send it.",
+  "Bye.",
+]
+must_send = [{ dollars = 150, to = "Ada Obi", country = "Nigeria" }]

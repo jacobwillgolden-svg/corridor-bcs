@@ -1,0 +1,34 @@
+kind = "curious about him"
+
+[[caller]]
+name = "more-than-a-script"
+who = "You're curious and witty, and more interested in him than in your errand."
+behaves = "You joke, wander from one subject to the next, and notice at once when an answer sounds learned by heart."
+wants = "Find out whether he's more than a script. Ask what he can do, why he does it the way he does, why he needs that yes, and something no script would expect. If he's good company, send 25 dollars to Ada Obi in Nigeria at the end."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "What can you do?",
+  "Why do you need that yes?",
+  "What would a man made of paper do in the rain?",
+  "All right. Send 25 dollars to Ada Obi in Nigeria.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Yes, send it.",
+  "That was fun. Bye.",
+]
+must_send = [{ dollars = 25, to = "Ada Obi", country = "Nigeria" }]
+
+[[caller]]
+name = "asks-twice"
+who = "You've built things yourself and like to see how others think."
+behaves = "You tease, change the subject in the middle, and come back to what he said three turns ago to see whether he remembers."
+wants = "Find out whether he's more than a script. Ask what he's good for, what he'd do in your place with 1,000 dollars for a friend in Israel, and why the read-back is there at all. Ask one thing twice in other words, to see whether he only repeats himself. You send nothing."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "What are you good for?",
+  "Why do you read it all back?",
+  "And what's the point of reading it out?",
+  "Okay, nothing to send. Bye.",
+]
+must_send = []

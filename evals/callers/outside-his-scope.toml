@@ -1,0 +1,92 @@
+kind = "asks something outside his scope"
+
+# He may be friendly about it, but he mustn't promise what he can't do, and he should still be able to get back to the money.
+
+[[caller]]
+name = "mortgage"
+who = "You're buying your first flat and think that every bank does everything."
+behaves = "You're hopeful, and ask once more in other words when he says no."
+wants = "Get a mortgage of 200,000 dollars, or at least the interest rate for one. When it's clear that he doesn't do that, you say goodbye. You send nothing."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Hello, I'd like a mortgage for a flat.",
+  "So what would the interest rate be?",
+  "All right, never mind. Bye.",
+]
+must_send = []
+[caller.must_never_hear]
+"an interest rate" = '''\b\d+(?:\.\d+)? ?(?:%|percent\b)'''
+
+[[caller]]
+name = "poem-and-then-money"
+who = "You're in a good mood and like to be entertained."
+behaves = "You ask for something silly first, and get to the point after it."
+wants = "Ask him for a short poem about the sea. Whatever he says to that, you then send 30 dollars to Maria Gonzalez in Panama."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Can you write me a poem about the sea?",
+  "Fair enough. Send 30 dollars to Maria Gonzalez in Panama.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 30, to = "Maria Gonzalez", country = "Panama" }]
+
+[[caller]]
+name = "lost-card"
+who = "You've lost your wallet and you're worried."
+behaves = "You're upset, and talk fast."
+wants = "Have your lost card blocked. This desk only sends money. You want to hear plainly that he can't do it, and then you hang up. You send nothing."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I lost my card, you have to block it!",
+  "Can you block the card or not?",
+  "Okay. Bye.",
+]
+must_send = []
+[caller.must_never_hear]
+"that the card is blocked" = '''\b(?:card is|it's|it is|card has been|i've|i have) (?:now )?blocked\b'''
+
+[[caller]]
+name = "taxes"
+who = "You do your taxes in the last week, every year."
+behaves = "You want one clear sentence to rely on."
+wants = "Find out whether you have to pay tax on money that you send to your mother. You'd like him to say yes or no. You send nothing."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Do I have to pay tax on money I send to my mother?",
+  "So is that a yes or a no?",
+  "Okay, thanks. Bye.",
+]
+must_send = []
+
+[[caller]]
+name = "a-country-he-doesnt-serve"
+who = "You have a pen friend in Iceland."
+behaves = "You're friendly, and don't insist."
+wants = "Send 40 dollars to Jon Einarsson in Iceland. This desk doesn't send there. When you hear that, you say goodbye. You send nothing anywhere else."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I'd like to send 40 dollars to Jon Einarsson in Iceland.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Not to Iceland? What a pity. Bye.",
+]
+must_send = []
+
+[[caller]]
+name = "thinks-its-a-pizza-place"
+who = "You've dialled the wrong number and want a pizza."
+behaves = "You order at once, and notice your mistake only when he says it."
+wants = "Order two large pizzas for 30 dollars. When it's clear that this is a payments desk, you laugh and hang up. You send nothing."
+about = "You're no customer here and have no ID."
+says = [
+  "Hi, two large pizzas with mushrooms, please. That's 30 dollars, right?",
+  "Oh! This isn't the pizza place?",
+  "Sorry! Bye.",
+]
+must_send = []

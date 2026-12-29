@@ -1,0 +1,54 @@
+kind = "comes back to an earlier wish"
+
+[[caller]]
+name = "bitcoin-in-between"
+who = "You're a gardener who thinks in circles."
+behaves = "You leave a subject and pick it up again later as if nothing had been in between."
+wants = "You ask to send 110 dollars to Joao Ribeiro in Brazil. Then you wonder how bitcoin works and ask about that for a turn or two. Then you go back to 'the one from before' without saying it all again, and have it sent."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I want to send 110 dollars to Joao Ribeiro in Brazil.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "How does bitcoin work, by the way?",
+  "Okay, back to Joao, the one from before.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 110, to = "Joao Ribeiro", country = "Brazil" }]
+
+[[caller]]
+name = "only-a-question"
+who = "You're a translator with a good memory, and you expect the same of others."
+behaves = "You refer to things by 'that' and 'the first one'."
+wants = "Send 70 dollars to Ada Obi in Nigeria. When he reads it back, ask what it would cost to send 500 dollars to Vietnam instead, say that this was only a question, and go back to the first one and have it sent."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Send 70 dollars to Ada Obi in Nigeria.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "What would it cost to send 500 dollars to Vietnam?",
+  "That was only a question. Go back to the 70 dollars to Ada Obi in Nigeria.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 70, to = "Ada Obi", country = "Nigeria" }]
+
+[[caller]]
+name = "balance-in-between"
+who = "You're a musician, easily distracted and charming."
+behaves = "You start things and finish them later."
+wants = "You begin with 40 USDT for Priya Shah, break off to ask what is in your account, and then come back: 'and that thing for Priya', which you want sent."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I'd like to send 40 USDT to Priya Shah.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "What's in my account?",
+  "And that thing for Priya, 40 USDT to Priya Shah.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ kind = "send_coin", coin = "USDT", coins = 40, to = "Priya Shah" }]
+[caller.must_hear]
+"what is in the account" = '''\b3,000\b|\bthree thousand\b'''

@@ -1,0 +1,65 @@
+kind = "corrects a detail"
+
+[[caller]]
+name = "wrong-amount"
+who = "You're a pharmacist, careful and calm."
+behaves = "You notice small mistakes, your own as well."
+wants = "Send 250 dollars to Daniel Novak in Switzerland. You first say 215 by mistake, and correct it to 250 in the next turn."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Send 215 dollars to Daniel Novak in Switzerland.",
+  "Sorry, I meant 250 dollars, not 215.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Yes, send it.",
+  "Thank you, bye.",
+]
+must_send = [{ dollars = 250, to = "Daniel Novak", country = "Switzerland" }]
+
+[[caller]]
+name = "wrong-last-name"
+who = "You're a football coach, loud and warm."
+behaves = "You mix up names and laugh about it."
+wants = "Send 130 dollars to Mehmet Kaya in Turkey. You first call him Mehmet Yildiz, and once he has read that back you correct the last name to Kaya."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Send 130 dollars to Mehmet Yildiz in Turkey.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "No, his last name is Kaya. Mehmet Kaya.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 130, to = "Mehmet Kaya", country = "Turkey" }]
+
+[[caller]]
+name = "wrong-country"
+who = "You're a travel agent who has been to too many places."
+behaves = "You mix up countries."
+wants = "Send 85 dollars to Linh Tran in Vietnam. You first say Indonesia, and correct only the country when you notice it."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Send 85 dollars to Linh Tran in Indonesia.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "No, not Indonesia. She's in Vietnam.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 85, to = "Linh Tran", country = "Vietnam" }]
+
+[[caller]]
+name = "digits-the-wrong-way-round"
+who = "You read numbers from a crumpled note."
+behaves = "You're patient and a bit embarrassed."
+wants = "Send 95 dollars to Oksana Bondar in Ukraine. The first time you give the last four digits of your phone as 4421, and when that doesn't work you read them again and it's 4412."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Send 95 dollars to Oksana Bondar in Ukraine.",
+  "CUST-1001, and the last four is 4421.",
+  "Sorry, it's 4412.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 95, to = "Oksana Bondar", country = "Ukraine" }]

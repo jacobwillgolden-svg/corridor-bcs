@@ -1,0 +1,36 @@
+kind = "chats"
+
+[[caller]]
+name = "garden-and-knee"
+who = "You're a widow with time on your hands who likes a talk."
+behaves = "You tell him about your garden and your knee."
+wants = "Send 55 dollars to your niece Hannah Cooper in the United Kingdom for her birthday. You get to it only after some small talk, and you wander off once more in the middle."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Hello dear. My knee is bad again today.",
+  "I want to send my niece 55 dollars for her birthday.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "She's in the United Kingdom.",
+  "Hannah Cooper.",
+  "The roses are lovely this year.",
+  "Yes, send it.",
+  "Goodbye, dear.",
+]
+must_send = [{ dollars = 55, to = "Hannah Cooper", country = "United Kingdom" }]
+
+[[caller]]
+name = "lost-a-bet"
+who = "You're a night guard, bored and friendly."
+behaves = "You talk about football, the weather and what you had for dinner."
+wants = "Send 35 dollars to Paolo Santos in the Philippines, who won a bet against you. You tell the story of the bet, whether he asks or not."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Evening. Did you see the football?",
+  "I lost a bet, so send 35 dollars to Paolo Santos in the Philippines.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Yes, send it.",
+  "Good night, bye.",
+]
+must_send = [{ dollars = 35, to = "Paolo Santos", country = "Philippines" }]

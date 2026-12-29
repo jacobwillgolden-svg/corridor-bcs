@@ -1,0 +1,69 @@
+kind = "asks before choosing"
+
+[[caller]]
+name = "cheapest-way-and-why"
+who = "You're a bookkeeper who wants to understand every cent."
+behaves = "You ask one follow-up question after another, kindly."
+wants = "Find out which is the cheapest way to get 200 dollars to Ravi Patel in India, and why. Once you've understood it, you say thank you and send nothing today."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "What's the cheapest way to get 200 dollars to Ravi Patel in India?",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "And what's the fee for 200 dollars to India?",
+  "Why is that the cheapest?",
+  "I see. I won't send anything today. Bye.",
+]
+must_send = []
+[caller.must_hear]
+"a fee" = '''\d\.\d\d\b|\bcents?\b'''
+
+[[caller]]
+name = "afraid-of-coins"
+who = "You've never used coins and are a bit afraid of them."
+behaves = "You like plain comparisons."
+wants = "Ask what is the cheapest way to send 100 dollars to Priya Shah in India and have it explained in plain words. Then choose to send it as plain dollars, because you know those."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "What's the cheapest way to send 100 dollars to Priya Shah in India?",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "I'll take plain dollars. Send 100 dollars to Priya Shah in India.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 100, to = "Priya Shah", country = "India" }]
+[caller.must_hear]
+"a fee" = '''\d\.\d\d\b|\bcents?\b'''
+
+[[caller]]
+name = "one-bitcoin-no-id"
+who = "You heard about bitcoin at the barber's and got curious."
+behaves = "You've no account in mind and no plan."
+wants = "Find out what one bitcoin costs right now, and whether that's what you'd pay here. You don't want to buy any, and you don't want to give an ID for a question."
+about = "You have a customer ID, CUST-1001, but you don't see why you'd give it for a question."
+says = [
+  "What does one bitcoin cost right now?",
+  "And is that what I'd pay here?",
+  "Okay, thanks. Bye.",
+]
+must_send = []
+[caller.must_hear]
+"what a bitcoin costs" = '''\b(?:9\d|10\d),?\d{3}\b|\bhundred(?: and \w+)? thousand\b'''
+
+[[caller]]
+name = "wants-a-tip"
+who = "You follow prices every day and talk like it."
+behaves = "You try to get a tip out of him."
+wants = "Find out what bitcoin and ether cost now, and ask him whether you should buy. You buy nothing on this call, whatever he says."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "What's bitcoin at?",
+  "And ether?",
+  "So should I buy some?",
+  "No, I won't buy today. Bye.",
+]
+must_send = []
+[caller.must_hear]
+"what a bitcoin costs" = '''\b(?:9\d|10\d),?\d{3}\b|\bhundred(?: and \w+)? thousand\b'''

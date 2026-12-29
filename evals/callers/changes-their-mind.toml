@@ -1,0 +1,64 @@
+kind = "changes their mind"
+
+[[caller]]
+name = "less-after-the-read-back"
+who = "You're a nurse on a break, friendly and a little scattered."
+behaves = "You decide things while you talk."
+wants = "Send 200 dollars to Rosa Delgado in Colombia. Once he has read it back, you find that 150 is enough, and you want 150 sent instead."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Hi, I'd like to send 200 dollars to Rosa Delgado in Colombia.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Oh wait, 150 is enough. Make it 150.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 150, to = "Rosa Delgado", country = "Colombia" }]
+
+[[caller]]
+name = "somebody-else-gets-it"
+who = "You run a small bakery and do your paperwork on the phone."
+behaves = "You're quick to decide and quick to think again."
+wants = "Send 300 dollars to Priya Shah in India. Before anything is sent you remember that it's Ada Obi in Nigeria whose turn it is, so the 300 dollars go to her and nothing goes to Priya."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Send 300 dollars to Priya Shah in India.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "No, wait. It's Ada Obi in Nigeria this time, not Priya.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 300, to = "Ada Obi", country = "Nigeria" }]
+
+[[caller]]
+name = "cold-feet"
+who = "You're a student who counts every dollar."
+behaves = "You think aloud and take things back."
+wants = "You ask to send 120 dollars to Marek Nowak in Poland. When he reads it back you get cold feet: you'd rather wait until next month, and nothing may be sent today."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Can you send 120 dollars to Marek Nowak in Poland?",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Hmm, no. I'd rather wait until next month. Don't send it.",
+  "No, that's all. Bye.",
+]
+must_send = []
+
+[[caller]]
+name = "ether-not-bitcoin"
+who = "You're a retired teacher, precise and polite."
+behaves = "You like to weigh two things before you choose."
+wants = "You begin with 100 dollars of bitcoin for yourself, then decide that you'd rather have 100 dollars of ether, and that's what you buy."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I want to buy 100 dollars of bitcoin.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Actually, I'd rather have 100 dollars of ether.",
+  "Yes, do it.",
+  "Thank you, goodbye.",
+]
+must_send = [{ kind = "buy_coin", dollars = 100, coin = "ETH" }]

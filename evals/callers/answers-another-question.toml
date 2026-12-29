@@ -1,0 +1,54 @@
+kind = "answers another question"
+
+[[caller]]
+name = "hears-it-wrong"
+who = "You're hard of hearing in one ear and often answer what you think was asked."
+behaves = "You're cheerful about it."
+wants = "Send 90 dollars to Nomvula Dlamini in South Africa. When he asks you for one thing, you first tell him another one of the things he'll need, and give the right one a turn later."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I'd like to send some money.",
+  "It's for Nomvula Dlamini.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "90 dollars.",
+  "South Africa.",
+  "Yes, send it.",
+  "Thank you, bye.",
+]
+must_send = [{ dollars = 90, to = "Nomvula Dlamini", country = "South Africa" }]
+
+[[caller]]
+name = "grandfather"
+who = "You're a grandfather with a lot on your mind."
+behaves = "Your answers are about something close to the question."
+wants = "Send 50 dollars to your grandson Kenji Sato in Japan. Asked for your ID, you say how much it is. Asked who it's for, you say where he lives. You get there in the end."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I want to send something to my grandson.",
+  "It's 50 dollars.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "He lives in Japan.",
+  "Kenji Sato.",
+  "Yes, please send it.",
+  "Goodbye now.",
+]
+must_send = [{ dollars = 50, to = "Kenji Sato", country = "Japan" }]
+
+[[caller]]
+name = "cooking"
+who = "You're cooking while you call, so you only hear half of it."
+behaves = "You're good-humoured."
+wants = "Send 140 dollars to Amelie Laurent in France. At least twice you answer a question he didn't ask, such as how long you've known her."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Send 140 dollars to Amelie Laurent in France.",
+  "I've known her for twenty years, you know.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "She makes a lovely soup.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 140, to = "Amelie Laurent", country = "France" }]

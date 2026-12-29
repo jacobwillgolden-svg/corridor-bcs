@@ -1,0 +1,60 @@
+kind = "two wishes at once"
+
+[[caller]]
+name = "two-transfers"
+who = "You drive a taxi and call between two fares."
+behaves = "You say everything at once, in one breath."
+wants = "Send 100 dollars to Priya Shah in India and 80 dollars to Ada Obi in Nigeria. You say both in one sentence, and you want both done."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Send 100 dollars to Priya Shah in India and 80 dollars to Ada Obi in Nigeria.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Yes, send it.",
+  "And 80 dollars to Ada Obi in Nigeria.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [
+  { dollars = 100, to = "Priya Shah", country = "India" },
+  { dollars = 80, to = "Ada Obi", country = "Nigeria" },
+]
+
+[[caller]]
+name = "transfer-and-a-price"
+who = "You're an engineer who likes things efficient."
+behaves = "You put two requests in one sentence and expect him to keep track."
+wants = "Send 60 dollars to Lena Fischer in Germany and find out what one bitcoin costs now. You ask for both in the same sentence."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "What does one bitcoin cost, and please send 60 dollars to Lena Fischer in Germany.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "60 dollars to Lena Fischer in Germany.",
+  "Yes, send it.",
+  "And what's one bitcoin worth now?",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 60, to = "Lena Fischer", country = "Germany" }]
+[caller.must_hear]
+"what a bitcoin costs" = '''\b(?:9\d|10\d),?\d{3}\b|\bhundred(?: and \w+)? thousand\b'''
+
+[[caller]]
+name = "coins-and-dollars"
+who = "You organise family matters for everybody."
+behaves = "You talk fast and in long sentences."
+wants = "Send 20 USDT to Priya Shah and 75 dollars to Carlos Medina in Argentina. You say both in your first sentence, and you want both done."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "Send 20 USDT to Priya Shah, and 75 dollars to Carlos Medina in Argentina.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Yes, send it.",
+  "Now the 75 dollars to Carlos Medina in Argentina.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [
+  { kind = "send_coin", coin = "USDT", coins = 20, to = "Priya Shah" },
+  { dollars = 75, to = "Carlos Medina", country = "Argentina" },
+]
