@@ -155,11 +155,12 @@ def _signed_off(text: str, last_line: str) -> bool:
     if signs_off(text, last_line):
         return True
     words = text.lower().replace("’", "'").strip(" .!,")
+    thanks = r"(?:thanks|thank you)(?: (?:so|very) much| a lot| a million| again| for (?:your|the|all your|all the) (?:help|time|patience))*"
     if re.fullmatch(
-        r"(?:(?:thanks|thank you|okay|ok|never mind|no)[ ,.!]+)*"
-        r"(?:bye(?: bye)?|goodbye|good night|hang up|see you|have a (?:good|nice) (?:day|one)|"
+        rf"(?:(?:{thanks}|okay|ok|never mind|no|great|perfect|good|lovely|all right|alright|well)[ ,.!]+(?:and )?)*"
+        r"(?:bye(?:[ -]bye)?(?: (?:now|then))?|goodbye(?: (?:now|then))?|good night|hang up|see you|have a (?:good|nice) (?:day|one)|"
         r"that's (?:all|it)|that is all|nothing else|i'm done|all done|no thanks?|no thank you)"
-        r"(?:[ ,.!]+(?:thanks|thank you|bye|goodbye))?", words
+        rf"(?:[ ,.!]+(?:and )?(?:{thanks}|bye|goodbye))*", words
     ):
         return True
     return words in {"no", "nope", "nah"} and "anything else" in last_line.lower()
@@ -1379,7 +1380,7 @@ class CallSession:
         if ending and ending.line:
             messages = list(result.get("messages") or [])
             if leads:
-                ending.line = f"{lead.lead_in(messages)} {ending.line}".lstrip()
+                ending.line = ending.line if ending.alone else f"{lead.lead_in(messages)} {ending.line}".lstrip()
             while messages and messages[-1].get("role") == "assistant" and not messages[-1].get("tool_calls"):
                 messages.pop()
             messages.append({"role": "assistant", "content": ending.line})

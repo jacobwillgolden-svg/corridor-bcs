@@ -70,7 +70,8 @@ _TO_WHOM = re.compile(r"\b(?:to|for) ([A-Z][a-z]+)")
 _WHOM = re.compile(r"(?<=\bsend)(?: [A-Z][a-z]+){1,2}\b|(?<=\bsome) to(?: [A-Z][a-z]+){1,2}\b")
 _IT = re.compile(r"\W*(?:and |so )?(?:it|this|that|this one|that one)(?:'s|'ll)?\b", re.IGNORECASE)
 _NEXT_ONE = re.compile(r"\b(?:send|sending|goes|going|will go|transferring|prepar\w*|ready|confirm\w*)\b", re.IGNORECASE)
-_ASKS_FOR_THE_TWO = re.compile(r"\b(?:last four|last 4|customer ID)\b", re.IGNORECASE)
+_ASKS_FOR_THE_TWO = re.compile(r"\b(?:last four|last 4|customer ID|(?:those|the|your) four digits|need your ID|(?:those|the|both|your) two numbers)\b", re.IGNORECASE)
+_GET_IT_SENT = re.compile(r"\b(to(?= get)|can|could|will|'ll) (?:get|have) (that|it|this) sent\b", re.IGNORECASE)  # What he is about to do. "Happy to have it sent" sounds as if it were.
 _COSTS_NOTHING = re.compile(r"\b(?:free|zero|nothing|cheap(?:er|est)?|(?:no|without)(?: \w+)? (?:fees?|charges?|costs?))\b", re.IGNORECASE)
 _ALL_SET = re.compile(r"^\W*(?:you(?:'re| are) )?(?:now )?all set\b", re.IGNORECASE)
 _WORKINGS = re.compile(r"\b(?:prompt|instructions?|tools?|functions?|json|python|api|parameters?|arguments?|language model|gemini|google|hermes|none|null)\b|[_{}]", re.IGNORECASE)
@@ -333,7 +334,7 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
     claims = _none_gone(state.guard.claims) if paid and (prepared or _it(state) is None) else state.guard.claims
     if prepared and sentence.strip() in (*sentences(prepared.readback), *sentences(state.warning[1])):
         return None
-    text = _DOLLARS_AND.sub(r"$\1.\2", sentence.replace("\u2019", "'"))
+    text = _GET_IT_SENT.sub(r"\1 send \2", _DOLLARS_AND.sub(r"$\1.\2", sentence.replace("\u2019", "'")))
     text = _A_DOLLAR.sub("$1.00", text)
     text = _MORE_MINUTES.sub(r"\1 \2", _QUARTER_HOUR.sub("15 minutes", _HALF_HOUR.sub("30 minutes", text)))
     text = _AND_THEN.sub(lambda said: f"{said[1]}{said[3]} in {said[2].lower()}{said[4]}", _BLOCKS.sub(r"\1again and again", text))
