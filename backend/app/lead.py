@@ -20,7 +20,7 @@ from app import backup, coins, countries, explainers, lead_guard
 from app.guard import sentences
 from app.lead_prompt import PROMPT
 from app.numbers import extract_numbers
-from app.policy import without_how_often
+from app.policy import AGREES, without_how_often
 from app.seed import COINS
 
 if TYPE_CHECKING:
@@ -236,11 +236,22 @@ def _unsaid(state: CallState, args: dict[str, Any]) -> dict[str, Any] | None:
         if kind not in coins.ACTIONS:
             if policy.said_coins() and _only_in_a_coin(policy, args.get("amount_usd")):
                 return _no(state, "the caller gave the amount in a coin, not in dollars; ask which they mean, or prepare the coin")
-            if not policy.said_destination(str(args.get("destination") or "")) and not _still_open(state, args):
+            if not policy.said_destination(str(args.get("destination") or "")) and not _still_open(state, args) and not _agreed_to(state, args):
                 return _no(state, "the caller hasn't said that country; ask which country it goes to")
         elif kind == coins.SEND and policy.about == "dollars":
             return _no(state, "the caller asked to send dollars; ask whether they want to send a coin instead")
     return None
+
+
+def _agreed_to(state: CallState, args: dict[str, Any]) -> bool:
+    """"The last one went to Maria Gonzalez in Panama. Is it her?" "Yes." He has named the country, and they have said yes to it."""
+    policy = state.policy
+    place = (policy._corridor(str(args.get("destination") or "")) or {}).get("destination_name")
+    for at in range(len(policy.caller_turns) - 1, policy.sent_at_turn - 1, -1):
+        question = policy.asked.get(at, "")
+        if question and AGREES.match(policy.caller_turns[at]) and "?" not in policy.caller_turns[at]:
+            return bool(place) and countries.places(question) == [place] and not re.search(r"\b(?:not|or)\b|n't\b", question, re.IGNORECASE)
+    return False
 
 
 _TWO_THINGS = re.compile(r"[.;!?]+\s+|,? (?:and|plus|then|also|as well as) |,\s+(?!in |to |for |that's )", re.IGNORECASE)
@@ -504,6 +515,8 @@ def now(policy: PolicyEngine) -> str:
         lines.append(f"Last price given, nothing prepared: {_brief(policy.current_quote)}")
     else:
         lines.append("No transfer is waiting.")
+    if not policy.prepared and (before := policy.dropped) and policy.verified:
+        lines.append(f"Read out before, not sent, and put away since: {_brief(vars(before))} If they come back to it, call prepare_transfer with the whole of it again, and ask for nothing they have said.")
     if policy.verified and not policy.operator_note():
         lines.append("Limits: a tool says when an amount is over. What they can still send today is the only figure there is, and look_at_account has it.")
     else:

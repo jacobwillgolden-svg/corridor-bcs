@@ -2645,3 +2645,54 @@ async def test_what_they_say_just_then_comes_first(model, soon):
     await caller.says("How's the weather?")
     assert last(caller) == "Dry, as always." and "Still thinking?" not in str(caller.seen("agent"))
     await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks, says", [("What did I say her name was?", "Maria Gonzalez, in Panama."), ("Who was it for again?", "You said Maria Gonzalez, in Panama."), ("And how much was it?", "Two hundred fifty, to Maria.")])
+async def test_he_can_say_what_they_told_him(model, asks, says):
+    model.on(asks, says)
+    caller = await call(ID, SEND, asks)
+    assert last(caller) == says
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("he_asks, they_say, ready", [
+    ("The last one went to Maria Gonzalez in Panama, is it her?", "Yes.", True), ("Is it Maria Gonzalez, in Panama?", "Yeah, her.", True),
+    ("Is it Maria Gonzalez, in Panama?", "No.", False), ("Is it Maria Gonzalez in Panama or in Colombia?", "Yes.", False), ("Is it Maria Gonzalez?", "Yes.", False),
+])
+async def test_a_country_he_named_and_they_agreed_to_neednt_be_said_again(model, he_asks, they_say, ready):
+    model.on("same person", tool("look_at_account", what="payments"), he_asks)
+    model.on(they_say, tool("prepare_transfer", **{**WISH, "amount_usd": 200}), "Which country is it?")
+    caller = await call(ID, "Send 200 dollars to the same person as last time.", they_say)
+    assert (caller.session.policy.prepared is not None) is ready
+    assert ("send $200 to Maria Gonzalez in Panama" in last(caller)) is ready and not sent(caller)
+    await caller.hang_up()
+
+
+async def test_after_a_price_for_another_sum_he_knows_what_they_had_wanted(model):
+    model.on("cost for 1,000", tool("get_quote", **{**WISH, "amount_usd": 1000}), "A thousand would cost $8.40.")
+    model.on("leave it", tool("prepare_transfer", "Two fifty it stays.", **WISH))
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, SEND, "What would it cost for 1,000?")
+    assert last(caller) == "A thousand would cost $8.40." and "put away since" not in str(model.asked[-1]["messages"][0])
+    await caller.says("Okay, leave it at 250.")
+    told = str(model.asked[-1]["messages"][0])
+    assert "Read out before, not sent, and put away since" in told and '"recipient_name": "Maria Gonzalez"' in told
+    assert last(caller) == f"Two fifty it stays. {READ_BACK}"
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", ["Yes, send it.", "Here's my wife."])
+async def test_and_nothing_of_it_once_it_is_sent_or_somebody_else_is_there(model, says):
+    model.on(says, "Fine.")
+    caller = await call(ID, SEND, says, "Hm.")
+    assert "put away since" not in str(model.asked[-1]["messages"])
+    await caller.hang_up()
+
+
+async def test_but_a_price_for_what_they_want_done_instead_is_a_new_one(model):
+    model.on("300", tool("get_quote", **{**WISH, "amount_usd": 300}), "Hm.")
+    caller = await call(ID, SEND, "Can you make it 300 instead?")
+    assert "send $300 to Maria Gonzalez" in last(caller) and not sent(caller)
+    await caller.hang_up()
