@@ -1316,9 +1316,9 @@ def _how_long_silent(session: CallSession) -> float:
     heard = session.policy.caller_turns[-1] if session.policy.caller_turns else ""
     if _ASKS_TO_WAIT.search(heard):
         return HOLDS_SECONDS
-    if not session.policy.verified and lead_guard._ASKS_FOR_THE_TWO.search(session.line):
-        return LOOKS_SECONDS
-    return SILENT_SECONDS if session.line.rstrip().endswith("?") else SAID_SECONDS
+    looks = not session.policy.verified and lead_guard._ASKS_FOR_THE_TWO.search(session.line)
+    seconds = LOOKS_SECONDS if looks else SILENT_SECONDS if session.line.rstrip().endswith("?") else SAID_SECONDS
+    return seconds * (2 if session.typed_at or not session.hears else 1)  # Nobody can hear them type.
 
 
 def mind_the_silence(session: CallSession) -> None:

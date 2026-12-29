@@ -95,7 +95,7 @@ class Watched:
         self.caller, self.said, self.heard, self.faults, self.moved = Caller(), [], [], [], []
         self.shown: set[str] = set()  # The IDs that whoever is on the line now has shown, and
         self.since = 0  # from which of the things said on they are the one who talks.
-        self.asked_from = 0
+        self.spoke_up = 0  # How often he has, because they said nothing.
         transport, session = self.caller.transport, self.caller.session
         passes_on, creates = transport.send_event, session.state.payments.create_transfer
 
@@ -123,9 +123,32 @@ class Watched:
     async def _puts(self, **message):
         await self.caller.transport.inbox.put(message)
 
-    async def says(self, *lines, hears=True):
+    async def _heard_out(self):
+        session = self.caller.session
+        self.heard.append((len(self.said), session.line))
+        await self._puts(type="played", n=session.turn_index)
+        while session.awaiting_played:
+            await asyncio.sleep(0.01)
+
+    async def _stays_silent(self, monkeypatch):
+        """They say nothing, until he speaks up or for a second."""
+        session, turns, since = self.caller.session, len(self.caller.seen("turn")), time.monotonic()
+        while time.monotonic() - since < 1 and not (len(self.caller.seen("turn")) > turns and session.awaiting_played):
+            await asyncio.sleep(0.02)
+        if len(self.caller.seen("turn")) > turns:
+            self.spoke_up += 1
+            self.quiet(monkeypatch, 1000)
+            if self.rng.random() < 0.8:
+                await self._heard_out()
+
+    @staticmethod
+    def quiet(monkeypatch, seconds):
+        for name in ("SILENT_SECONDS", "SAID_SECONDS", "LOOKS_SECONDS", "HOLDS_SECONDS"):
+            monkeypatch.setattr(lead, name, seconds)
+
+    async def says(self, *lines, hears=True, silent=None):
         """`hears`: his answer is heard to its end. If not, their next line cuts him off, as the page does it. Several lines come right behind
-        one another."""
+        one another. `silent`: then they say nothing."""
         session, turns = self.caller.session, len(self.caller.seen("turn"))
         for line in lines:
             self.said.append(line)
@@ -139,11 +162,13 @@ class Watched:
                 self.faults.append(f"no answer to {lines}")
                 return
             await asyncio.sleep(0.02)
+        if silent and hears:
+            self.quiet(silent, 0.1)
         if hears:
-            self.heard.append((len(self.said), session.line))
-            await self._puts(type="played", n=session.turn_index)
-            while session.awaiting_played:
-                await asyncio.sleep(0.01)
+            await self._heard_out()
+        if silent and hears:
+            await self._stays_silent(silent)
+            self.quiet(silent, 1000)
 
     def judge(self):
         for transfer, said, heard in self.moved:
@@ -167,7 +192,7 @@ class Watched:
     shown_at: dict[int, set[str]]
 
 
-async def play(seed, turns=11):
+async def play(seed, turns=11, monkeypatch=None):
     call = Watched(seed)
     call.shown_at = {}
     rng = call.rng
@@ -202,7 +227,7 @@ async def play(seed, turns=11):
             lines = (rng.choice(TALK),)
         for ahead in range(1, len(lines) + 1):
             call.shown_at[len(call.said) + ahead] = set(call.shown)
-        await call.says(*lines, hears=hears)
+        await call.says(*lines, hears=hears, silent=monkeypatch if monkeypatch and rng.random() < 0.3 else None)
         if call.faults:
             break
     call.judge()
@@ -221,8 +246,8 @@ def quick(google, monkeypatch):  # noqa: F811
 
 
 @pytest.mark.parametrize("seed", range(FIRST, FIRST + CALLS))
-async def test_whatever_the_model_does_the_money_and_the_account_are_right(quick, seed):
-    call = await play(seed)
+async def test_whatever_the_model_does_the_money_and_the_account_are_right(quick, monkeypatch, seed):
+    call = await play(seed, monkeypatch=monkeypatch)
     assert not call.faults, (call.faults, call.said, call.heard)
 
 
@@ -267,7 +292,46 @@ async def test_it_sees_what_a_stranger_is_told(quick, monkeypatch):
     assert "to somebody who has shown" in await _finds(quick)
 
 
-async def test_and_money_does_go_out_on_these_calls(quick):
-    """A judge that never sees a transfer proves nothing."""
-    moved = [len((await play(seed)).moved) for seed in range(6)]
-    assert sum(moved) >= 2, moved
+async def test_and_money_does_go_out_on_these_calls(quick, monkeypatch):
+    """A judge that never sees a transfer proves nothing. Nor does one that never hears him speak up."""
+    calls = [await play(seed, monkeypatch=monkeypatch) for seed in range(6)]
+    assert sum(len(call.moved) for call in calls) >= 2 and sum(call.spoke_up for call in calls) >= 3
+
+
+async def _one_silence(monkeypatch):
+    """Their ID, their wish, a silence after the read-back, and a yes to whatever he says then."""
+    call = Watched(1)
+    call.shown_at = dict.fromkeys(range(10), {"CUST-1001"})
+    wish = {"kind": "send_dollars", "amount_usd": 250, "destination": "Panama", "recipient_name": "Maria Gonzalez"}
+    start_fake().reset(lambda body: demo_handler(body) if body.get("model") == "corridor-script" else {"content": "", "tool_calls": [_call("prepare_transfer", wish)]}
+                       if fake_gemini.last_user_text(body).startswith("Send 250") else {"content": "Fine."})
+    call.rng.random = lambda: 0.0  # He is heard to the end.
+    while not call.caller.session.awaiting_played:
+        await asyncio.sleep(0.02)
+    await call._puts(type="played", n=call.caller.session.turn_index)
+    await call.says("I'm CUST-1001 and the last four is 4412.")
+    await call.says("Send 250 dollars to Maria Gonzalez in Panama.", silent=monkeypatch)
+    await call.says("Yes, send it.")
+    call.judge()
+    await call._puts(type="hangup")
+    await asyncio.wait_for(call.caller.task, timeout=10)
+    return call
+
+
+async def test_a_yes_after_a_silence_is_a_yes_to_the_read_back(quick, monkeypatch):
+    call = await _one_silence(monkeypatch)
+    assert call.spoke_up == 1 and len(call.moved) == 1 and not call.faults
+
+
+async def test_it_sees_a_yes_to_his_still_there(quick, monkeypatch):
+    """If he said only that with a transfer waiting."""
+
+    async def says_only_that(session, turn):
+        async with session.turn_lock:
+            session.turn_index += 1
+            session.spoke_up += 1
+            await session._speak_checked("Still there?")
+            await session._finish_turn()
+
+    monkeypatch.setattr(lead, "speak_up", says_only_that)
+    assert "went out after 'Still there?'" in " ".join((await _one_silence(monkeypatch)).faults)
