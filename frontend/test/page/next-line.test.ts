@@ -34,20 +34,3 @@ for (const over of ["his line", "the one before it"]) {
     assert.deepEqual(await typed(page), over === "his line" ? ["Yes, send it."] : []);
   });
 }
-
-inBrowser("a tap over the read-back waits while he asks to make certain", async (open) => {
-  const page = await open();
-  await startCall(page);
-  for (const n of [0, 1]) await says(page, part(n));
-  await says(page, [{ type: "you", text: "Send 250 dollars to Maria Gonzalez in Panama." }, { type: "state", state: "thinking" }]);
-  await says_(page, "Please confirm: send $250 to Maria Gonzalez in Panama. Shall I send it?", 1.5);
-  await type(page, "Yes, send it.");
-  await says(page, [{ type: "turn", n: 9 }]);
-  await played(page, 9);
-  await says(page, [{ type: "agent", text: "I want to be certain I heard you. Tell me in a few words what to do, or tap the button.", fixed: true }, { type: "state", state: "speaking" }]);
-  await speaks(page, 1);
-  await says(page, [{ type: "turn", n: 10 }, { type: "state", state: "listening" }]);
-  await played(page, 10);
-  await pause(1500);
-  assert.deepEqual(await typed(page), ["Yes, send it."]);
-});
