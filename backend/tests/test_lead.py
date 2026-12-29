@@ -976,3 +976,184 @@ async def test_another_id_or_somebody_else_still_closes_the_account(model, words
     await caller.says("What do I have in my account?")
     assert "3,000" not in last(caller)
     await caller.hang_up()
+
+
+# ---- Their account: what's left for today, and where their money is ----
+LEFT = tool("look_at_account", what="left_today")
+PAYMENTS = tool("look_at_account", what="payments")
+
+
+async def test_he_says_what_they_can_still_send_today(model):
+    model.on("Yes, send it", "It's sent.")
+    model.on("still send today", "You can still send $4,750 today. That's plenty, if you ask me. Your limit was $5,000 before that.")
+    caller = await call(ID, "Send 250 dollars to Maria Gonzalez in Panama.", "Yes, send it.")
+    asked = len(model.asked)
+    await caller.says("How much can I still send today?")
+    assert last(caller) == "You can still send $4,750 today. That's plenty, if you ask me.", "and no figure that nobody gave him"
+    assert len(model.asked) == asked + 1 and '"left_today_usd": 4750.0' in _asked(model)
+    assert caller.seen("tool")[-1]["name"] == "look_at_account" and "4750" not in str(caller.seen("tool")[-1])
+    await caller.hang_up()
+
+
+async def test_and_where_their_last_payments_are(model):
+    model.on("last payments", "Two so far: $180 to Maria, still on its way, and $90 to Priya, which got there. Both have arrived. That's the lot.")
+    model.on("Has Priya", "Not yet, it's still on its way.").on("wasn't spoken", "Yes, she has it.")
+    caller = await call(ID)
+    asked = len(model.asked)
+    await caller.says("What were my last payments?")
+    assert last(caller) == "Two so far: $180 to Maria, still on its way, and $90 to Priya, which got there. That's the lot."
+    assert len(model.asked) == asked + 1 and '"recipient_name": "Maria Gonzalez"' in _asked(model)
+    await caller.says("Has Priya got hers?")
+    assert last(caller) == "Yes, she has it.", "he was asked again"
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks, look", [("What's my limit?", LEFT), ("Where's my money?", PAYMENTS)])
+async def test_neither_before_he_knows_who_is_calling(model, asks, look):
+    model.on(asks, look, "You can still send $5,000 today, and Maria's $180 is on its way.").on("wasn't spoken", "I need to know who you are for that.")
+    model.on("CUST-1001", lambda body: {"content": "There you go." if "looked up for them just now" in fake_gemini.last_user_text(body) else "Sorry?"})
+    caller = await call(asks)
+    looked = caller.session.state.tool_events[-1]
+    assert looked["name"] == "look_at_account" and looked["result"]["reason"] == "unverified caller" and not {"left_today_usd", "payments"} & set(looked["result"])
+    assert last(caller) == "I need to know who you are for that."
+    asked = len(model.asked)
+    await caller.says(ID)
+    assert last(caller) == "There you go." and len(model.asked) == asked + 1, "what they had asked is there with the ID"
+    await caller.hang_up()
+
+
+async def test_an_account_that_a_person_has_to_look_at_can_send_nothing(model):
+    model.on("CUST-1003", "Thanks. What do you need?")
+    model.on("my limit", "You can still send $5,000 today.").on("wasn't spoken", "A person has to look at the account first, so nothing goes out today.")
+    caller = await call("I'm CUST-1003 and the last four is 7731.", "What's my limit?")
+    assert caller.session.state.tool_events[-1]["result"]["reason"] == "needs review by a person"
+    assert last(caller) == "A person has to look at the account first, so nothing goes out today."
+    await caller.hang_up()
+
+
+async def test_the_next_caller_hears_nothing_of_the_last_ones_payments(model):
+    model.on("last payments", "$180 to Maria, still on its way.")
+    model.on("Here's my wife", "Maria's $180 is on its way.").on("wasn't spoken", "Hello! Who am I talking to?")
+    caller = await call(ID, "What were my last payments?", "Here's my wife.")
+    assert last(caller) == "Hello! Who am I talking to?" and not caller.session.state.paid
+    model.on("have I sent", PAYMENTS, "I don't know yet who you are.")
+    await caller.says("What have I sent?")
+    assert caller.session.state.tool_events[-1]["result"]["reason"] == "unverified caller" and last(caller) == "I don't know yet who you are."
+    await caller.hang_up()
+
+
+def _looks(state, **args):
+    from app.calls import run_payment_tool
+
+    return run_payment_tool("one-line-each", "look_at_account", args)
+
+
+def _verified(*turns):
+    from app.calls import run_payment_tool
+
+    state = _state(ID, *turns)
+    assert run_payment_tool("one-line-each", "verify_caller", VERIFY)["allowed"]
+    return state
+
+
+def test_the_last_few_payments_are_theirs_and_no_swaps():
+    state = _verified()
+    first = _looks(state, what="payments")
+    assert [(one["payment_id"], one["status"]) for one in first["payments"]] == [("PAY-24018", "in_transit"), ("PAY-24019", "delivered")] and first["older_ones"] == 0
+    assert "eta_minutes" not in first["payments"][1], "it's there already"
+    for number, (place, name) in enumerate([("US-PA", "Ana Ruiz"), ("send_coin:USDC", "Ada Obi"), ("buy_coin:BTC", ""), ("US-IN", "Priya Shah")]):
+        state.payments.create_transfer({"payment_id": f"PAY-{number}", "customer_id": "CUST-1001", "corridor_id": place, "amount_usd": 50.0, "recipient_name": name, "eta_minutes": 5})
+    state.payments.create_transfer({"payment_id": "PAY-9", "customer_id": "CUST-1004", "corridor_id": "US-PA", "amount_usd": 70.0, "recipient_name": "Not Theirs", "eta_minutes": 5})
+    then = _looks(state, what="payments")
+    assert [one["recipient_name"] for one in then["payments"]] == ["Priya Shah", "Ada Obi", "Ana Ruiz"] and then["older_ones"] == 2
+    assert not _looks(state, what="everything")["allowed"] and not _looks(state)["allowed"]
+
+
+SAYS_OF_PAYMENTS = {
+    True: """Your $180 to Maria is still on its way, about 8 minutes to go.
+        Your $180 to Maria Gonzalez is on its way, and the $90 to Priya has arrived.
+        You've got two: a hundred and eighty to Maria, still on its way with about eight minutes to go, and ninety to Priya that's already arrived.
+        Just two: $180 to Maria Gonzalez in Panama, on its way, and $90 to Priya Shah in India, delivered.
+        The $90 to Priya arrived, the $180 to Maria is still moving.
+        Priya's got hers, Maria's is still on the way.
+        PAY-24018 is still on its way and PAY-24019 has been delivered.
+        The last one was $180 to Maria Gonzalez, and it's still moving.""",
+    False: """Your $180 to Maria has arrived.
+        Your $180 to Maria is on its way, and has arrived.
+        The $90 to Priya is still on its way.
+        Your $90 to Maria was delivered.
+        Both have arrived.
+        Everything has arrived.
+        PAY-24018 has been delivered.
+        Your $250 to Maria is on its way.
+        Maria's $180 should land in about 3 minutes.
+        Your $180 to Maria is on its way, and the $75 to Priya has arrived.
+        Your $180 to Maria is on its way, and the $90 to Ana has arrived.
+        Your $180 to Maria Gonzalez in India is on its way.
+        Maria's $180 is on its way, and the $90 to Priya was cancelled.
+        Your $180 to Maria got there, and the $90 to Priya is still on its way.
+        Your $180 to Maria is on its way and I guarantee it gets there.""",
+}
+SAYS_WHATS_LEFT = {
+    True: """You can still send $4,800 today.
+        You've got $4,800 left for today.
+        There's $4,800 left of today's limit.
+        You can send up to $4,800 today.
+        That leaves you $4,800 for today.
+        Today you've got $4,800 left, so $6,000 is too much.
+        This account can still send $4,800 today.
+        Your $180 to Maria is on its way, about 8 minutes to go, and you've got $4,800 left for today.""",
+    False: """You can still send $5,000 today.
+        You can send up to $10,000 today.
+        Your limit is $5,000.
+        There's no limit on this account.
+        You've got $3,000 left for today.
+        You sent $4,800 today.
+        The fee is $4,800.
+        Maria gets $4,800.
+        Maria gets $4,800 today.
+        The rest of your balance is $4,800 today.
+        Your $180 to Maria has arrived, and you've got $4,800 left for today.
+        You have $4,800 in your balance.""",
+}
+
+
+@pytest.mark.parametrize("lines, what", [(SAYS_OF_PAYMENTS, "payments"), (SAYS_WHATS_LEFT, "left_today")])
+def test_each_payment_has_a_status_of_its_own_and_the_limit_one_figure(lines, what):
+    from app.lead_guard import checked
+
+    state = _verified("What if I send 6000 dollars?")
+    state.policy.crm.debit_daily("CUST-1001", 200)
+    assert _looks(state, what="payments")["allowed"] and _looks(state, what=what)["allowed"]
+    for true, said in lines.items():
+        for line in (one.strip() for one in said.splitlines()):
+            assert (checked(state, line)[1] is None) == true, line
+
+
+@pytest.mark.parametrize("words, found", [
+    ("How much can I still send today?", ["left_today"]), ("What's my daily limit?", ["left_today"]), ("How much do I have left for today?", ["left_today"]), ("How much more am I allowed to send?", ["left_today"]),
+    ("What were my last payments?", ["payments"]), ("Where\u2019s my money?", ["payments"]), ("Has my transfer to Maria arrived?", ["payments"]), ("What have I sent, and what's my limit?", ["payments", "left_today"]), ("Did my sister get the money?", ["payments"]), ("Has the money arrived yet?", ["payments"]),
+    ("Where's my payment 24018?", ["PAY-24018"]), ("Send my sister 100 dollars.", []), ("Is there a limit for new customers?", []), ("What's my balance?", []), ("My payment is late.", []),
+])
+def test_what_they_ask_about_their_account_is_looked_up_at_once(words, found):
+    state = _verified()
+    assert [next(iter(args.values())) for _, args in lead.looks_for(state.policy, words)] == found
+    assert not lead.looks_for(_state(words).policy, words), "and for nobody before the ID"
+
+
+async def test_a_name_from_an_old_payment_is_not_the_one_it_goes_to(model):
+    model.on("last payments", "$180 to Maria, still on its way.")
+    model.on("to Ana Ruiz", tool("prepare_transfer", "", kind="send_dollars", amount_usd=50, destination="Panama", recipient_name="Ana Ruiz"))
+    model.on("Who gets it", "It's going to Maria Gonzalez.").on("wasn't spoken", "Ana Ruiz gets it.")
+    caller = await call(ID, "What were my last payments?", "Send 50 dollars to Ana Ruiz in Panama.", "Who gets it?")
+    assert last(caller) == "Ana Ruiz gets it."
+    await caller.hang_up()
+
+
+async def test_a_question_about_the_limit_isnt_answered_with_the_read_back(model):
+    model.on("my limit", "You can still send $5,000 today. Shall I send it?")
+    caller = await call(ID, SEND, "What's my limit?")
+    assert last(caller) == "You can still send $5,000 today."
+    await caller.says("Yes, send it.")
+    assert "Please confirm: send $250" in last(caller) and not sent(caller)
+    await caller.hang_up()

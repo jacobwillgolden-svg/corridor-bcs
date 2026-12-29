@@ -70,7 +70,15 @@ RATE_TOOL = {
     "description": "What one bitcoin, ether, USDT or USDC is worth in dollars now, or what a dollar is in the money of a country this desk sends to. For anybody who asks; no ID needed.",
     "parameters": {"type": "object", "properties": {"what": {"type": "string", "description": "The coin, the currency code or the country."}}, "required": ["what"]},
 }
-NEW_TOOLS = {"compare_ways": WAYS_TOOL, "look_up_rate": RATE_TOOL}
+ACCOUNT_TOOL = {
+    "description": (
+        "Look at the account of the caller you've verified. left_today: how many dollars they can still send or swap today. payments: the last few, "
+        "the newest first, with to whom, how much and where the money is now. Use it when they ask for their limit or for what they have sent, or "
+        "where a payment is and they don't know its number. Tell it in small parts, what they asked for first: they hear it and can't read it."
+    ),
+    "parameters": {"type": "object", "properties": {"what": {"type": "string", "enum": ["left_today", "payments"]}}, "required": ["what"]},
+}
+NEW_TOOLS = {"compare_ways": WAYS_TOOL, "look_up_rate": RATE_TOOL, "look_at_account": ACCOUNT_TOOL}
 
 
 def tools() -> tuple[str, ...]:
@@ -234,6 +242,34 @@ def compare_ways(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+LAST_ONES = 3
+
+
+def look_at_account(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
+    """What is left for today, or their last payments and where the money is. For the caller alone, so only once they're verified."""
+    policy, what = state.policy, args.get("what")
+    if not policy.verified or not policy.customer:
+        return _no(state, "unverified caller")
+    found = {"allowed": True, "policy": "allowed", "reason": "looked up", "stage": policy.stage}
+    if what == "left_today":
+        left = lead_guard.left_today(state)
+        return _no(state, "needs review by a person") if left is None else {**found, "left_today_usd": left}
+    if what != "payments":
+        return _no(state, "say whether to look at left_today or at payments")
+    theirs = [one for one in reversed(state.payments._payments.values()) if one["customer_id"] == policy.customer["customer_id"] and not one["corridor_id"].startswith(coins.SWAPS)]
+    theirs.sort(key=lambda one: one["status"] == "delivered")  # What is still on its way is what they ask about.
+    last = [_in_short(state, one) for one in theirs[:LAST_ONES]]
+    return {**found, "reason": "payment found" if last else "looked up", "payments": last, "older_ones": len(theirs) - len(last)}
+
+
+def _in_short(state: CallState, payment: dict[str, Any]) -> dict[str, Any]:
+    place = (state.payments.get_corridor(payment["corridor_id"]) or {}).get("destination_name")
+    return {
+        **{key: payment[key] for key in ("payment_id", "recipient_name", "amount_usd", "status")},
+        **({"destination_name": place} if place else {}), **({} if payment["status"] == "delivered" else {"eta_minutes": payment["eta_minutes"]}),
+    }
+
+
 def last_word(state: CallState, name: str, result: dict[str, Any]) -> str:
     """Only the read-back is ours word for word. Everything else he tells them himself."""
     if name != "prepare_transfer" or not result.get("readback"):
@@ -268,7 +304,10 @@ def now(policy: PolicyEngine) -> str:
         lines.append(f"Last price given, nothing prepared: {_brief(policy.current_quote)}")
     else:
         lines.append("No transfer is waiting.")
-    lines.append("Limits: you aren't shown any figure, and a tool says when an amount is over. If they ask for the limit, say that, and offer to check an amount.")
+    if policy.verified and not policy.operator_note():
+        lines.append("Limits: a tool says when an amount is over. What they can still send today is the only figure there is, and look_at_account has it.")
+    else:
+        lines.append("Limits go by account, so you aren't shown any figure.")
     if policy.confirmed_transfer:
         lines.append(f"Last one sent on this call: {_brief(policy.confirmed_transfer)}")
     return "\n".join(lines)
@@ -353,18 +392,33 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
 
 MOST_AHEAD = 3  # Things that are looked up for one turn.
 _WHICH_WAY = re.compile(r"\b(?:cheap\w*|fast\w*|quick\w*|best|better|safest|which way)\b", re.IGNORECASE)
+_ASKS_WHATS_LEFT = re.compile(
+    r"\b(?:what(?:'s| is| are)|how (?:much|high|big) is|tell me|do i have) (?:my|the|a) (?:\w+ ){0,2}limits?\b|\bhow much (?:more |else )?(?:can|could|may|am) i (?:still )?(?:allowed to |able to )?(?:send|transfer|move|swap)\b|"
+    r"\bhow much (?:is|do i have|have i got) left (?:for |of |to send )?(?:today|my limit)\b|\bleft (?:of|on) my (?:\w+ )?limit\b", re.IGNORECASE
+)
+_ASKS_WHAT_THEY_SENT = re.compile(
+    r"\bmy (?:last|latest|recent|past|previous|earlier|other) (?:\w+ ){0,2}(?:payments?|transfers?)\b|\bmy (?:payments|transfers|(?:payment |transfer )?history)\b|\bwhat (?:have i|did i) (?:sent|send|paid|pay)\b|"
+    r"\bwhere(?:'s| is| are) my (?:money|payments?|transfers?)\b|\b(?:has|have|did|is) (?:my|the) (?:\w+ )?(?:payments?|transfers?|money)\b[^.?!]*\b(?:arriv\w*|there|land\w*|through|delivered|received)\b|"
+    r"\b(?:has|have|did) (?:\w+ ){1,3}(?:get|got|gotten|receive|received) (?:the|my|her|his|their) (?:money|payment|transfer|dollars)\b", re.IGNORECASE
+)
 _WHAT_IT_IS = re.compile(r"\W*what(?:'s| is| are) (?:a |an |the )?\w+\W*", re.IGNORECASE)  # "What's bitcoin?" doesn't ask for its price.
 
 
-def looks_for(policy: PolicyEngine, text: str) -> list[tuple[str, dict[str, Any]]]:
-    """The tools he'd use for what they clearly ask, and what he'd give them. In doubt none: then he looks it up himself, as before."""
+def looks_for(policy: PolicyEngine, text: str, before: str = "") -> list[tuple[str, dict[str, Any]]]:
+    """The tools he'd use for what they clearly ask, and what he'd give them. In doubt none: then he looks it up himself, as before.
+    `before` is what they said while he didn't know who they were: what they asked of their account then is still open."""
     from app import who
     from app.policy import _ASKS_FOR_IT, _ASKS_PRICE, _ONLY_ASKS
 
     text = text.replace("\u2019", "'")
     found: list[tuple[str, dict[str, Any]]] = []
     if policy.verified:
-        found += [("get_payment_status", {"payment_id": f"PAY-{payment[1]}"}) for payment in who.PAYMENT.finditer(text)]
+        theirs = f"{before} {text}".replace("\u2019", "'")
+        found += [("get_payment_status", {"payment_id": f"PAY-{payment[1]}"}) for payment in who.PAYMENT.finditer(theirs)]
+        if not found and _ASKS_WHAT_THEY_SENT.search(theirs):
+            found.append(("look_at_account", {"what": "payments"}))
+        if _ASKS_WHATS_LEFT.search(theirs):
+            found.append(("look_at_account", {"what": "left_today"}))
     for one in sentences(text):
         if coins.PRICE.search(one) and not _ASKS_FOR_IT.search(re.sub(r"\bexchange (?=rates?\b)", "", one, flags=re.IGNORECASE)) and not _WHAT_IT_IS.fullmatch(one):
             named = [COINS[coin]["spoken"] for coin in dict.fromkeys(coins.which(one))] or _payout_places(one)
@@ -385,7 +439,9 @@ def _look_ahead(session: CallSession, turn: Turn) -> None:
     """What they clearly ask for is there before he is asked. He'd look it up himself, and that's a second request: a price took 4 to 7 seconds."""
     from app.calls import run_payment_tool
 
-    for name, args in looks_for(session.policy, turn.text):
+    policy = session.policy
+    before = " ".join(session.state.caller_turns[policy.known_since : -1]) if turn.checked and policy.verified else ""
+    for name, args in looks_for(policy, turn.text, before):
         if (name, args) not in turn.looked:
             turn.looked.append((name, args))
             session.state.ending, session.state.leading = None, True
@@ -434,7 +490,7 @@ def _sent(session: CallSession) -> str:
 def _looked_up(session: CallSession) -> str:
     """By code, or by him before they said more. He needn't do it again."""
     found = [{one["name"]: {key: value for key, value in one["result"].items() if key not in ("allowed", "policy", "reason", "stage")}}
-             for one in _this_turn(session, "look_up_rate", "compare_ways", "get_payment_status")]
+             for one in _this_turn(session, "look_up_rate", "compare_ways", "get_payment_status", "look_at_account")]
     return f"This has been looked up for them just now, so answer from it and don't look it up again: {json.dumps(found)}" if found else ""
 
 
@@ -594,7 +650,7 @@ def with_read_back(session: CallSession, answer: str) -> str:
     if not ours and not owed and not _ASKS_TO_SEND.search(answer) and "Please confirm" not in answer:
         return answer
     rest = [part for part in sentences(before) if not _ASKS_TO_SEND.search(part) and not part.startswith("Please confirm")]
-    if rest and not owed and _this_turn(session, "look_up_rate") and not _this_turn(session, "prepare_transfer"):
+    if rest and not owed and _this_turn(session, "look_up_rate", "look_at_account") and not _this_turn(session, "prepare_transfer"):
         return " ".join(rest)  # They asked about something else. A yes after it gets the read-back first.
     return " ".join([*(part for part in rest if not _says_it_too(part, prepared)), prepared.readback])
 

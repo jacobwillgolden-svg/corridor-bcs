@@ -98,6 +98,7 @@ class CallState:
     figures: list[float] = field(default_factory=list)  # Every number a tool gave this caller, and the fees among them. For `lead_guard`.
     fees: list[float] = field(default_factory=list)
     minutes: list[float] = field(default_factory=list)
+    paid: dict[str, dict[str, Any]] = field(default_factory=dict)  # Their payments that he has seen on this call, each with a status of its own.
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
     told_pick: bool = False  # He has said that he compared the ways.
     trace: tracing.CallTrace | tracing.NoTrace = tracing.OFF
@@ -263,7 +264,7 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         until = time.monotonic() + SETTLE_SECONDS
         while state.talking() and not state.said_more() and time.monotonic() < until:
             time.sleep(0.05)  # In the turn's own thread, and before the lock, so the call goes on hearing.
-    if name in ("get_quote", *lead.NEW_TOOLS) or state.leading and name == "prepare_transfer":
+    if name in ("get_quote", "compare_ways", "look_up_rate") or state.leading and name == "prepare_transfer":
         get_ticker().refresh()  # Before the lock too, so that nothing waits for a rate provider.
     with state.lock:
         if session_id != state.agent_id:
