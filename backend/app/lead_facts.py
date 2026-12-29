@@ -267,7 +267,9 @@ def worked_out(state: CallState, text: str) -> str:
         text = _NO_LOSS.sub("it's the same", text)
     if state.arrives and (quote := state.policy.current_quote or {}) and _near(float(quote.get("amount_usd") or 0), state.arrives[2]):
         wanted, unit = state.arrives[0], _unit(state.arrives[1])
-        text = re.sub(rf"\b(\d[\d,]*(?:\.\d+)?|(?:[\w-]+ ){{0,3}}(?:thousand|hundred|million))(?: \w+)? {re.escape(unit)}s?\b", lambda said: "all of it" if (found := extract_numbers(said[1])) and _near(found[-1], wanted) else said[0], text, flags=_I)
+        text = re.sub(rf"(?<!\$)\b(\d[\d,]*(?:\.\d+)?|(?:[\w-]+ ){{0,3}}(?:thousand|hundred|million))\b(?!,?\d)(?: dollars)?(?:(?: \w+)? {re.escape(unit)}s?\b)?", lambda said: "all of it" if "dollars" not in said[0] and (found := extract_numbers(said[1])) and _near(found[-1], wanted) else said[0], text, flags=_I)
+    if quoted := (state.policy.current_quote or {}).get("amount_usd"):  # "Then I can send $198.36, and the fee fits in."
+        text = re.sub(r"\b(i can send|i(?:'d| would|'ll) send|you(?:'d| would|'ll)? send) \$(\d[\d,]*(?:\.\d+)?)", lambda said: f"{said[1]} that" if _near(float(said[2].replace(",", "")), float(quoted)) else said[0], text, flags=_I)
     text = _ON_TOP_OF.sub(lambda said: "on top of that" if any(_near(float(said[1].replace(",", "")), one) for one in (*claims.caller_said, *claims.quoted)) else said[0], text)
     if state.fees and not (prepared and prepared.kind == coins.SELL):
         text = _FEE_ON_TOP.sub("", text) if len(_FEE_ON_TOP.sub("", text).split()) > 2 else text
@@ -593,6 +595,7 @@ _BANK_CLAIMS = re.compile(  # He hears from none of them.
     r"\b(?:somebody|someone|one) (?:from|of|in|at) (?:our|my|the) (?:\w+ )?(?:people|support|team|colleagues?|office|staff|bank)\b|\basked the (?:partner|bank|payout|manager|network)\b", _I
 )
 _NOT_PAID_SO = re.compile(r"\b(?:into|in|to|with) (?:her|his|their|(?-i:[A-Z][a-z]+)'s|a) (?:\w+ )?wallet\b|\b(?:went|goes|going|sent|travels?|paid)(?: \w+)? (?:by|in|as|via|over) (?:bitcoin|ether|usd[ct]|tether|coins?|solana|tron|base)\b|\byour coins (?:paid|cover|pay)\b|\bneeds a wallet for (?:this|it)\b", _I)
+_GETS_ALL = re.compile(r"\bgets? (?:all|the whole|the full)(?: of)?(?: the| your)? \$?(\d[\d,]*(?:\.\d+)?)", _I)
 _IN_FULL_TO = re.compile(r"\b(?:all|the whole)(?: of)?(?: the| your)? \$?([\d,.]+\d)(?: of it)?(?: dollars)? (?:goes|went|gets|is for|reaches|lands)\b", _I)
 _NO_SUCH_LIMIT = re.compile(r"\b(?:added|carried|carries) (?:over )?to (?:tomorrow|the next)\b|\blimits? (?:doesn't|don't|won't) (?:count|apply)\b", _I)
 _USES_IT_UP = re.compile(r"\b(?:uses?|used|using|eats?|takes? up|took up) (?:it |that |this )?(?:all |up )?(?:your|the|today's) (?:\w+ )?limit\b|\blimit(?:'s| is)(?: \w+)? (?:used|gone|reached|spent|full)\b|\byou can't (?:send|swap) (?:anything|any more|another)\b[^.?!]*\btoday\b|\b(?:nothing|not a (?:cent|dollar))(?: more)? left (?:for|of) today\b", _I)
@@ -706,6 +709,8 @@ def untrue(state: CallState, text: str) -> str:
         return wrong
     if state.over and not prepared and _claims(_LETS_IT_THROUGH, text) and (not (numbers := extract_numbers(text)) or any(number >= state.over for number in numbers)) and not re.search(r"\b(?:less|smaller|instead|part of|half)\b", text, _I):
         return "said a limit that no tool gave"
+    if _not_in_the_book(state, text):
+        return "said something of their people that isn't in the book"
     if _as_the_book_has_it(state, text) is False:
         return "said what they usually send, and it isn't so"
     if wrong := _account_wrong(state, text):
@@ -751,6 +756,9 @@ def _he_cant_have(state: CallState, text: str, may_be: bool) -> str:
         return "said that it's paid from somewhere else"
     if state.paid and not policy.prepared and (pocket := _POCKET.search(text)) and not _negated(text, pocket.start()) and not may_be and len(state.paid) > 1:
         return "said that it's paid from somewhere else"
+    going = quote or policy.current_quote or {}
+    if going and (whole := _GETS_ALL.search(text)) and not any(_near(float(whole[1].replace(",", "")), float(going.get(key) or -1)) for key in ("amount_usd", "receive_amount")) and not (state.arrives and _near(float(whole[1].replace(",", "")), state.arrives[0])):
+        return "said a receive amount that does not match the quote on this call"
     if quote and (whole := _IN_FULL_TO.search(text)) and any(_near(number, quote["amount_usd"] + quote["fee_usd"]) for number in extract_numbers(whole[1])):
         return "said a fee that does not match the fee on this call"
     return ""
@@ -795,14 +803,42 @@ def _another_coins_price(state: CallState, text: str) -> bool:
     return any(_near(value, price, price * 0.002) for value in _plain_figures(text) for price in prices.values() if price > 1.01)
 
 
-_USUALLY = re.compile(r"\b(?:usual\w*|normal\w*|mostly|as a rule|tends? to|typically)\b", _I)
+_USUALLY = re.compile(r"\b(?:usual\w*|normal\w*|mostly|most of the time|most times|as a rule|tends? to|typically)\b", _I)
+_CAN_TAKE = re.compile(r"\b(?:can|could|can't|cannot|takes?|gets?|receives?|doesn't take|accepts?|only takes)\b", _I)
+_YOU_SENT = re.compile(r"\byou(?:'ve| have)? (?:last |already |once |just |only )?(?:sent|paid|gave) ((?-i:[A-Z][a-z]+))(?: (?-i:[A-Z][a-z]+))? \$?(\d[\d,]*(?:\.\d+)?)", _I)
+_AN_ADDRESS = re.compile(r"\baddress(?:es)?(?:'s| is| are)? (?:ends?|ending|starts?|starting|begins?|0x\w+|\w*\d\w*)\b", _I)
+
+
+def _people_in(state: CallState, text: str) -> list[dict[str, Any]]:
+    return [one for name, one in state.people.items() if any(re.search(rf"\b{re.escape(word)}\b", text, _I) for word in name.split())]
+
+
+def _not_in_the_book(state: CallState, text: str) -> bool:
+    """Which coins somebody can take, what went to them, and who is in there at all. He has seen the book, and no address in it."""
+    if _claims(_AN_ADDRESS, text):
+        return True
+    if (sent := _YOU_SENT.search(text)) and not _hypothetical(text):
+        much = float(sent[2].replace(",", ""))
+        if not any(_near(much, float(one["amount_usd"])) and sent[1].lower() in str(one["recipient_name"]).lower().split() for one in state.paid.values()):
+            return True
+    if not state.people or not state.policy.verified or text.endswith("?"):
+        return False
+    if re.search(r"\b(?:in|on) there\b", text, _I) and (named := re.match(r"\W*(?:and |so )?((?-i:[A-Z][a-z]+))(?:'s| is)\b", text)) and named[1].lower() not in _COMMON and not _people_in(state, named[1]) and not _NOT.search(text):
+        return True
+    for part in _BITS.split(text):
+        who, which = _people_in(state, part), coins.which(part)
+        if len(who) == 1 and which and _CAN_TAKE.search(part) and not re.search(r"\bneeds?\b|\bnew\b", part, _I):
+            theirs = {(coins.which(str(one)) or [""])[0] for one in who[0]["coins"]}
+            if (set(which) & theirs) if _NOT.search(part) else (set(which) - theirs):
+                return True
+    return False
 
 
 def _as_the_book_has_it(state: CallState, text: str) -> bool | None:
     """"You usually send Maria about $200." True or not by their address book, once he has looked. None: it says nothing like that."""
     if not state.people or not state.policy.verified or not _USUALLY.search(text) or not _plain_figures(text):
         return None
-    of: list[dict[str, Any]] = []
+    of = _people_in(state, state.guard.claims.last_heard)  # "What do I usually send Maria?" "About $200, as a rule."
     for part in re.split(r"[,;:]\s+|\s+and\s+|\s+but\s+", text):
         of = [one for name, one in state.people.items() if any(re.search(rf"\b{re.escape(word)}\b", part) for word in name.split())] or of
         figures = _plain_figures(part)
@@ -830,6 +866,8 @@ def _of_people_and_places(state: CallState, text: str, heard: str, may_be: bool)
         theirs |= {str(one.get("destination_name")) for one in state.paid.values() if where[1].lower() in str(one["recipient_name"]).lower().split()}
         if policy.prepared and where[1].lower() in policy.prepared.recipient_name.lower().split():
             theirs.add(str(policy.prepared.destination_name))
+        if not theirs and policy.verified and where[1].lower() in ("she", "he"):  # Whom they asked about, or anybody in there.
+            theirs = {str(one.get("country")) for one in _people_in(state, state.guard.claims.last_heard) or state.people.values()}
         if theirs and places[0] not in theirs or not theirs and places[0].lower() not in heard and where[1].lower() not in ("it", "that", "there", "money", "this", "what", "everything", "nobody", "somebody"):
             return "said a country that does not match the quote on this call"
     places = countries.places(text)

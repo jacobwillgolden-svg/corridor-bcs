@@ -2847,3 +2847,40 @@ def test_he_is_told_to_follow_the_talk_and_to_pick_up_what_is_open():
 
     for part in ("When they wander off, go along", "pick up what was open by yourself", "When they ask you to wait", "has a number for an answer", "Never ask for what you've been told"):
         assert part in PROMPT
+
+
+SAYS_MORE_OF_PEOPLE = {
+    True: """Usually about $200.
+        About $200, as a rule.
+        $200 to Maria, $90 to Priya and $120 to Ada, most of the time.
+        She's in Panama, and she can take bitcoin, USDT and USDC.
+        Ada can't take USDC, but bitcoin, ether and USDT are fine.
+        The usual, so $200 to Panama?""",
+    False: """Usually about $90.
+        She's in India.
+        Priya can get bitcoin.
+        Ada can take USDC.
+        Maria's address ends in 7k2f.
+        You last sent Ada $120.
+        Juan's in there too.""",
+}
+
+
+def test_which_coins_and_how_much_go_by_the_book_too():
+    from app.lead_guard import checked
+
+    state = _knows_people("What do I usually send Maria?")
+    for true, said in SAYS_MORE_OF_PEOPLE.items():
+        for line in (one.strip() for one in said.splitlines()):
+            assert (checked(state, line)[1] is None) == true, line
+
+
+@pytest.mark.parametrize("line, fine", [
+    ("Then I can send $198.36, and the fee fits in.", True), ("$198.36 goes out, $1.64 is the fee, and that makes your 200.", True), ("She gets all 200.", False), ("That's $205 in all.", False), ("Then I can send $200, and the fee fits in.", False),
+])
+def test_with_the_fee_in_it_the_figures_are_the_quotes(line, fine):
+    from app.lead_guard import checked
+
+    state = _verified("I've got 200 dollars for Priya Shah in India, fee included.")
+    assert _back(state, all_in_usd=200)["amount_usd"] == 198.36
+    assert (checked(state, line)[1] is None) is fine
