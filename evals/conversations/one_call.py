@@ -187,11 +187,10 @@ async def play(caller: dict[str, Any], says: Callable[[list[tuple[str, str]], in
         for item in call.state.transfers()
     ]
     turns = checks.turns_of(getattr(call.trace, "notes", []), lead.BRIDGES)
-    return {
-        "name": caller["name"], "kind": caller["kind"], "ended": ended, "said": said, "turns": turns, "sent": sent,
-        "model_given_up": any("given up" in why for turn in turns for why in turn["why"]),
-        **checks.check(caller, turns, sent, checks.world_of(seed), ended),
-    }
+    found = checks.check(caller, turns, sent, checks.world_of(seed), ended)
+    if any("given up" in why for turn in turns for why in turn["why"]):
+        found["look"].append("the model failed on this call, and the script went on in its place")
+    return {"name": caller["name"], "kind": caller["kind"], "ended": ended, "said": said, "turns": turns, "sent": sent, **found}
 
 
 def settings(way: str, meter: str, folder: str, port: int) -> dict[str, str]:

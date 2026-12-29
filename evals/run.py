@@ -117,6 +117,8 @@ def all_calls(work: list[tuple[str, int, dict]], meter: Meter, backend: Path, re
                         clerk.close()
                         clerk, found = None, {"name": caller["name"], "kind": caller["kind"], "ended": found}
                     found |= {"way": way, "time": count}
+                    if meter.stopped:  # Some of his answers may be the script's already, so this call says nothing about him.
+                        found["ended"] = "limit"
                     with lock:
                         done.append(found)
                         in_a_row = in_a_row + 1 if found["ended"].startswith("broken") else 0
