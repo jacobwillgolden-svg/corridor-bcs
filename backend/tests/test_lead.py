@@ -2529,7 +2529,7 @@ def test_but_only_as_they_said_it_and_only_once(said, between, args):
     assert not run_payment_tool("one-line-each", "prepare_transfer", args)["allowed"]
 
 
-@pytest.mark.parametrize("asks", ["Ready?", "Is that okay?", "So, shall we?", "And the 250, still on?", "Do you still want it to go?", "Want it sent?", "Deal?", "Everything correct?", "Would you like me to do that one now?"])
+@pytest.mark.parametrize("asks", ["Ready?", "Is that okay?", "So, shall we?", "And the 250, still on?", "Do you still want it to go?", "Want it sent?", "Deal?", "Everything correct?", "Would you like me to do that one now?", "Shall I?"])
 async def test_however_he_asks_the_yes_to_it_counts(model, asks):
     """Code knew six ways to ask for it. After any other their yes counted for nothing, and they had to say it twice."""
     model.on("back to Maria", f"Back to Maria, then. {asks}")
@@ -2832,3 +2832,18 @@ async def test_the_usual_is_read_out_like_any_other(model):
     print(caller.session.state.tool_events[-1]["result"])
     assert "send $200 to Maria Gonzalez in Panama" in last(caller) and not sent(caller)
     await caller.hang_up()
+
+
+def test_all_their_dollars_leave_room_for_the_fee():
+    state = _verified("Send all my dollars to Priya Shah in India.")
+    found = _back(state, "prepare_transfer", all_in_usd=3000)
+    assert found["allowed"] and round(found["amount_usd"] + found["fee_usd"], 2) == 3000
+    assert not _back(state, "prepare_transfer", all_in_usd=2000)["allowed"], "that's not all they have"
+    assert not _back(_verified("Send my dollars to Priya Shah in India."), "prepare_transfer", all_in_usd=3000)["allowed"], "nobody said all"
+
+
+def test_he_is_told_to_follow_the_talk_and_to_pick_up_what_is_open():
+    from app.lead_prompt import PROMPT
+
+    for part in ("When they wander off, go along", "pick up what was open by yourself", "When they ask you to wait", "has a number for an answer", "Never ask for what you've been told"):
+        assert part in PROMPT

@@ -187,7 +187,7 @@ def worked_back(state: CallState, args: dict[str, Any]) -> tuple[dict[str, Any],
     if not corridor:
         return plain, _no(state, UNSUPPORTED if args.get("destination") else "ask which country it goes to")
     arrives, wanted = bool(given.get("they_receive")), (given.get("they_receive") or given["all_in_usd"])[0]
-    if state.caller_turns and not any(abs(wanted - one) < 0.01 for one in said):
+    if state.caller_turns and not any(abs(wanted - one) < 0.01 for one in said) and (arrives or not _all_they_have(state, wanted)):
         return plain, _no(state, "the caller hasn't said that sum; ask what has to arrive, or what it may cost in all")
     price = state.policy.payments.create_quote(corridor["id"], 100.0, state.policy.quote_ttl_seconds)  # For the rate of this moment. Nothing can be sent on it.
     cents = _for_what_arrives(wanted, float(price["rate"])) if arrives else _out_of(wanted, corridor)
@@ -195,6 +195,15 @@ def worked_back(state: CallState, args: dict[str, Any]) -> tuple[dict[str, Any],
         return plain, _no(state, "that's less than a dollar, and too little to send")
     state.arrives = (wanted, str(corridor["receive_currency"]), cents / 100) if arrives else None
     return {**plain, "amount_usd": cents / 100}, None
+
+
+def _all_they_have(state: CallState, wanted: float) -> bool:
+    """"Send all my dollars to Maria." The sum is the one in their account, and the fee has to come out of it."""
+    held = state.policy._holds().get("balances", {}).get("USD") if state.policy.verified else None
+    return held is not None and abs(held - wanted) < 0.01 and any(_ALL_OF_IT.search(turn) for turn in state.caller_turns[state.policy.known_since :])
+
+
+_ALL_OF_IT = re.compile(r"\b(?:all (?:of )?(?:my|the) (?:money|dollars|balance|cash)|all (?:i have|i've got|of it|that's (?:in )?there)|everything(?: i have| i've got| in (?:my|the) (?:account|balance))?|my (?:whole|entire|full) balance|(?:empty|clear out) my (?:account|balance))\b", re.IGNORECASE)
 
 
 def _for_what_arrives(wanted: float, rate: float) -> int:
@@ -1216,7 +1225,7 @@ _READY = re.compile(  # "Ready?" "Is that okay?" "And the 250, still on?" Said o
 )
 _TO_GO = re.compile(  # "Do we send it?" "Want it to go out?" "Fancy sending it now?"
     r"\b(?:shall|should|can|may|do|could|will|are|is|does|would|want|like|fancy|time|how about|still|sure|happy)\b[^?]*\b(?:send(?:ing)? (?:it|that|this|her|him|them|the|\$?\d)|sent|go (?:out|ahead|now|through)|(?<!let )go(?=\?)|going (?:out|ahead|through)|do(?:ing)? (?:it|that|this|that one|this one)\b|let it go|press|proceed|take it like)[^?]*\?$|"
-    r"^(?:so,? |well,? |now,? |then,? |okay,? )*(?:shall we|may i|deal|do we have a deal|what do you say|do you want it|off it goes|yes)\b[^?]{0,12}\?$|,? (?:yes|yeah|okay|ok|deal)\?$|\b(?:it's|is it) a yes\b[^?]*\?$", re.IGNORECASE
+    r"^(?:so,? |well,? |now,? |then,? |okay,? )*(?:shall (?:we|i)|should i|do i|can i|may i|deal|do we have a deal|what do you say|do you want it|off it goes|yes)\b[^?]{0,12}\?$|,? (?:yes|yeah|okay|ok|deal)\?$|\b(?:it's|is it) a yes\b[^?]*\?$", re.IGNORECASE
 )
 _OF_SOMETHING_ELSE = re.compile(
     r"\b(?:what(?! do you say)|which|who|whom|whose|where|why|when|how (?!about)|instead|else|less|more|change|leave|drop|cancel|stop|again|look up|hear|read|other|another|told|tell|asked|idea|know|name|birthday|sister|brother|wallet)\b", re.IGNORECASE
