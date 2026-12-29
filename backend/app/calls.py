@@ -288,6 +288,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
             name, result = "prepare_transfer", ready
         elif state.leading and name == "prepare_transfer":
             result = lead.prepare(state, payload)
+        elif state.leading and name == "hand_off_to_human":
+            result = lead.hand_over(state, payload)
         elif state.leading:
             result = run_tool(state.policy, name, payload)  # A price moves nothing, so his ear for it is good enough.
         elif name == "get_quote" and state.caller_turns and not state.policy.said_an_amount():

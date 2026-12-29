@@ -40,6 +40,7 @@ HELLO = "Corridor, hello. I've read the fine print, so you don't have to. What c
 LOST = "Sorry, I lost my thread for a second there. Say that again for me?"
 TANGLED = "I got tangled up in my own fine print there. Ask me that once more?"
 WHO_IS_IT = "That one I can only do once I know who you are. What's your customer ID, and the last four digits of your phone?"
+NOBODY = "To be plain about it, this is a demo, so nobody picks up on that end."
 # They fit any question: "I'm just looking" is an odd thing to say about the color of the sky.
 BRIDGES = (
     "Hmm, one second.",
@@ -79,6 +80,23 @@ ACCOUNT_TOOL = {
     "parameters": {"type": "object", "properties": {"what": {"type": "string", "enum": ["left_today", "payments"]}}, "required": ["what"]},
 }
 NEW_TOOLS = {"compare_ways": WAYS_TOOL, "look_up_rate": RATE_TOOL, "look_at_account": ACCOUNT_TOOL}
+HAND_OVER = {
+    "description": (
+        "Write the call down for a person, when the caller asks for one or only a person could go on. This is a demo, so nobody picks up and nobody "
+        "calls back: tell them that plainly, and offer what you can still do for them yourself."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "reason": {"type": "string", "description": "In a few words, why it takes a person."},
+            "summary": {
+                "type": "string",
+                "description": "For the person who reads it and wasn't on the call: what the caller wanted, what is done, and what is still open. Two or three short sentences.",
+            },
+        },
+        "required": ["reason", "summary"],
+    },
+}
 
 
 def tools() -> tuple[str, ...]:
@@ -89,6 +107,8 @@ def tools() -> tuple[str, ...]:
 
 def schema(name: str, usual: dict[str, Any], quote: dict[str, Any]) -> dict[str, Any]:
     """`prepare_transfer` takes the whole wish, so that one request leads to the read-back. With a quote first the caller waits twice."""
+    if ON and name == "hand_off_to_human":
+        return HAND_OVER
     if not ON or name not in ("get_quote", "prepare_transfer"):
         return usual
     wish = {"type": "object", "properties": {"recipient_name": {"type": "string"}, **quote["parameters"]["properties"]}, "required": ["kind"]}
@@ -270,6 +290,19 @@ def _in_short(state: CallState, payment: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def hand_over(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
+    """The summary is in his words, and goes with the step. What was sent and what waits stands beside it as the rules have it."""
+    from app.tools import run_tool
+
+    policy = state.policy
+    result = run_tool(policy, "hand_off_to_human", {"reason": str(args.get("reason") or "")[:200]})
+    whose = (policy.customer or {}).get("customer_id")
+    return {
+        **result, "nobody_picks_up": True, "sent_on_this_call": [_figures(one) for one in state.transfers() if whose and one["customer_id"] == whose],
+        "not_sent_yet": _figures(vars(policy.prepared) | (policy.current_quote or {})) if policy.prepared else None,
+    }
+
+
 def last_word(state: CallState, name: str, result: dict[str, Any]) -> str:
     """Only the read-back is ours word for word. Everything else he tells them himself."""
     if name != "prepare_transfer" or not result.get("readback"):
@@ -280,10 +313,14 @@ def last_word(state: CallState, name: str, result: dict[str, Any]) -> str:
 # ---- What he is told in each turn ----
 
 
-def _brief(quote: dict[str, Any]) -> str:
+def _figures(quote: dict[str, Any]) -> dict[str, Any]:
     keys = ("kind", "amount_usd", "coin", "coin_amount", "from_coin", "from_amount", "destination_name", "recipient_name", "fee_usd",
             "receive_amount", "receive_currency", "eta_minutes", "network", "route", "why_this_way", "pay_from", "status")
-    return json.dumps({key: quote[key] for key in keys if quote.get(key) not in (None, "")})
+    return {key: quote[key] for key in keys if quote.get(key) not in (None, "")}
+
+
+def _brief(quote: dict[str, Any]) -> str:
+    return json.dumps(_figures(quote))
 
 
 def now(policy: PolicyEngine) -> str:
@@ -464,7 +501,7 @@ async def _answer(session: CallSession, turn: Turn) -> str:
         session._replaced("The model", f"asked again: {wrong}", first, " ".join(kept))
     elif wrong:
         session._replaced("The guard", f"left out a sentence: {wrong}", said, " ".join(kept))
-    line = with_read_back(session, " ".join(kept))
+    line = with_read_back(session, " ".join(_and_nobody_picks_up(session, kept)))
     if not line:
         line = _sent_plainly(session) or (TANGLED if session.policy.verified else WHO_IS_IT)
     if session.history and session.history[-1].get("role") == "assistant":
@@ -472,6 +509,21 @@ async def _answer(session: CallSession, turn: Turn) -> str:
     session._because("the model", "it leads the call")
     session.misses = 0
     return line
+
+
+_SAYS_NOBODY = re.compile(
+    r"\b(?:nobody|no[ -]one|no (?:real |actual |live )?(?:person|human|people|colleague|staff))\b|\b(?:isn't|is not|aren't) (?:really |actually )?(?:any(?:body|one)|a (?:real |actual |live )?(?:person|human))\b|"
+    r"\b(?:won't|will not|doesn't|don't) (?:actually |really )?(?:pick up|answer|call)\b", re.IGNORECASE
+)
+
+
+def _and_nobody_picks_up(session: CallSession, kept: list[str]) -> list[str]:
+    """He has handed the call over, and it's a demo. That is said plainly, or they'd wait for somebody."""
+    if not _this_turn(session, "hand_off_to_human") or any(_SAYS_NOBODY.search(part) for part in kept):
+        return kept
+    prepared = session.policy.prepared
+    at = len(kept) - 1 if prepared and kept and kept[-1] == prepared.readback else len(kept)  # The read-back stays last.
+    return [*kept[:at], NOBODY, *kept[at:]]
 
 
 def _this_turn(session: CallSession, *names: str) -> list[dict[str, Any]]:

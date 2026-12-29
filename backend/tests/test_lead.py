@@ -1157,3 +1157,53 @@ async def test_a_question_about_the_limit_isnt_answered_with_the_read_back(model
     await caller.says("Yes, send it.")
     assert "Please confirm: send $250" in last(caller) and not sent(caller)
     await caller.hang_up()
+
+
+# ---- A person ----
+WANTS = "Can I talk to a real person?"
+SUMMARY = "Wanted to send $250 to Maria Gonzalez in Panama for her rent, and the fee is $1.00. It was read back, and nothing has been sent yet."
+
+
+async def test_a_person_gets_a_summary_and_the_caller_hears_that_nobody_picks_up(model):
+    model.on(WANTS, tool("hand_off_to_human", reason="wants a person", summary=SUMMARY), "I've written it all down for a colleague. It has the whole story in it. The fee is $1.00.")
+    caller = await call(ID, SEND, WANTS)
+    assert last(caller) == f"I've written it all down for a colleague. It has the whole story in it. {lead.NOBODY}", "and his own summary is no source for a figure"
+    step = caller.session.state.tool_events[-1]
+    assert step["args"]["summary"] == SUMMARY and SUMMARY not in str(caller.seen("tool")), "nothing the model wrote goes to the page as ours"
+    assert step["result"]["sent_on_this_call"] == [] and step["result"]["not_sent_yet"]["amount_usd"] == 250, "what is done and what is open is what the rules know"
+    model.on("Go on, then", "Shall I send it?")
+    await caller.says("Go on, then.")
+    assert last(caller).endswith("Shall I send it?") and "Please confirm: send $250" in last(caller) and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says, hears_it", [
+    ("I've noted it all, but this is a demo and nobody picks up.", ""), ("I'd put you through, only there isn't anyone on that end.", ""), ("That goes to a colleague, who won't actually pick up in a demo.", ""),
+    ("I'm putting you through to a colleague.", f" {lead.NOBODY}"),
+])
+async def test_he_says_it_once(model, says, hears_it):
+    model.on(WANTS, tool("hand_off_to_human", reason="wants a person", summary=SUMMARY), says)
+    caller = await call(WANTS)
+    assert last(caller) == f"{says}{hears_it}"
+    await caller.hang_up()
+
+
+def test_whoever_takes_over_reads_what_this_caller_sent():
+    from app.calls import run_payment_tool
+
+    state = _verified()
+    for customer, name in (("CUST-1004", "Not Theirs"), ("CUST-1001", "Ana Ruiz")):
+        state.payments.create_transfer({"customer_id": customer, "corridor_id": "US-PA", "amount_usd": 50.0, "fee_usd": 1.0, "recipient_name": name, "eta_minutes": 5})
+    result = run_payment_tool("one-line-each", "hand_off_to_human", {"reason": "x" * 500, "summary": "y" * 2000})
+    assert result["allowed"] and [one["recipient_name"] for one in result["sent_on_this_call"]] == ["Ana Ruiz"] and result["not_sent_yet"] is None
+    assert run_payment_tool("one-line-each", "hand_off_to_human", {})["allowed"]
+    assert run_payment_tool("one-line-each", "hand_off_to_human", {"reason": None, "summary": ["odd"]})["allowed"]
+
+
+def test_he_is_told_what_a_person_would_need():
+    from app.hermes_runtime import make_agent
+
+    told = {tool["function"]["name"]: tool["function"] for tool in make_agent("told", live=True).tools}["hand_off_to_human"]
+    assert "summary" in told["parameters"]["required"] and "nobody picks up" in told["description"]
