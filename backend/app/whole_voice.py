@@ -18,6 +18,8 @@ LETTERS_A_SECOND = 13.5  # A little slower than he speaks, so he rather says a s
 TOO_FAST = 25.0  # Letters a second. Nobody reads like that: some of the line is missing.
 IN_A_HURRY = 32.0  # But a short line has hardly a pause in it. On real calls "Still with you, one moment." took 0.9 s, on both tries.
 SHORT = 80  # Letters.
+QUICK = 28.0  # Letters a second. An answer read as fast as this may be all there, and saying its last sentence twice is worse than letting it go.
+_READ_BACK = re.compile(r"\bplease confirm\b|\bshall i\b", re.IGNORECASE)
 _EXACT = re.compile(r"\bplease confirm\b|\b(?:dollars?|cents?|percent|hundred|thousand|million|point|minutes?|hours?|days?)\b", re.IGNORECASE)
 QUIET = 0.1  # Of how loud he is at most, 20 decibels less.
 FRAME = 480  # Samples: 50 looks a second.
@@ -39,6 +41,12 @@ def whole(read: str, sound: bytes | int) -> bool:
         return enough
     ends, pauses = _to_its_end(sound)
     return seconds(sound) >= len(read) / IN_A_HURRY and ends and pauses >= len(re.findall(r"[.?!] ", read))
+
+
+def as_good_as_whole(read: str, sound: bytes) -> bool:
+    """An answer that was read a little too fast for `whole`, but sounds finished. It's heard once and not kept. Never a read-back: a yes hangs on it."""
+    ends, pauses = _to_its_end(sound)
+    return seconds(sound) >= len(read) / QUICK and ends and pauses >= len(re.findall(r"[.?!] ", read)) and not _READ_BACK.search(read)
 
 
 def _to_its_end(sound: bytes) -> tuple[bool, int]:

@@ -317,6 +317,8 @@ def _synthesize(line: str, greeting: bool, model: str) -> Iterator[bytes]:
         log.warning(
             "the voice stopped after %.1f s of a line of %d letters, and said it was finished: %s", whole_voice.seconds(audio), len(line), whole_voice.how_it_ends(audio)
         )
+        if whole_voice.as_good_as_whole(as_read(line), audio):
+            return
         raise RuntimeError("voice broke off")
     said_before.keep(line, audio, model)
     _not_ours.discard(model)
