@@ -12,6 +12,8 @@ QUOTE = "A bank transfer to Panama is the one to take. The fee is two dollars, a
 READ_BACK = "Please confirm: send ten dollars to Maria Gonzalez in Panama, and the fee is two dollars. Shall I send it?"
 QUICK = a_voice(1.6, -0.3, 0.7, -0.15, 0.6, -0.15, 0.3, -0.1)  # 3.9 s, three pauses, and silence at the end.
 
+QUICK_ONE = a_voice(2.0, -0.3, 1.8, -0.1)  # 4.2 s.
+
 
 async def says(session, monkeypatch, line, *takes):
     asked, kept, takes = [], [], list(takes)
@@ -30,6 +32,18 @@ async def test_an_answer_that_was_quickly_read_is_said_once(desk, monkeypatch): 
     asked, kept = await says(desk[0], monkeypatch, QUOTE, QUICK)
     assert asked == [QUOTE], "the last sentence isn't read again"
     assert kept == [], "but nobody after them hears one that may lack something"
+
+
+FEE = "The fee to Panama is $2.40. Would you like me to go ahead and set that up for you, or is there something else?"
+FEE_LAST = "I can set that up for you right away, if you like. For a bank transfer to Panama the fee is $2.40."
+
+
+async def test_one_with_figures_too_if_none_of_them_can_be_missing(desk, monkeypatch):  # noqa: F811
+    """"$2.40" is written with five signs and spoken with 27."""
+    for line in (FEE, FEE_LAST):
+        assert 28 < len(as_read(line)) / whole_voice.seconds(QUICK_ONE) < 32
+    assert (await says(desk[0], monkeypatch, FEE, QUICK_ONE))[0] == [FEE]
+    assert len((await says(desk[0], monkeypatch, FEE_LAST, QUICK_ONE))[0]) == 2
 
 
 async def test_a_read_back_still_has_to_be_long_enough(desk, monkeypatch):  # noqa: F811

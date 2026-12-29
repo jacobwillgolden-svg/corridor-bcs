@@ -44,9 +44,11 @@ def whole(read: str, sound: bytes | int) -> bool:
 
 
 def as_good_as_whole(read: str, sound: bytes) -> bool:
-    """An answer that was read a little too fast for `whole`, but sounds finished. It's heard once and not kept. Never a read-back: a yes hangs on it."""
+    """An answer that was read a little too fast for `whole`, but sounds finished. It's heard once and not kept. Never a read-back: a yes hangs on it.
+    Figures are long once they're spoken, so it may be as quick as a short line. But then there's none in its last part, which is all that could be missing."""
     ends, pauses = _to_its_end(sound)
-    return seconds(sound) >= len(read) / QUICK and ends and pauses >= len(re.findall(r"[.?!] ", read)) and not _READ_BACK.search(read)
+    pace = QUICK if _EXACT.search(read[len(read) * 5 // 8 :]) else IN_A_HURRY
+    return seconds(sound) >= len(read) / pace and ends and pauses >= len(re.findall(r"[.?!] ", read)) and not _READ_BACK.search(read)
 
 
 def _to_its_end(sound: bytes) -> tuple[bool, int]:
