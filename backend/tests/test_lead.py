@@ -1130,6 +1130,66 @@ def test_each_payment_has_a_status_of_its_own_and_the_limit_one_figure(lines, wh
             assert (checked(state, line)[1] is None) == true, line
 
 
+MOVING = ("is still on its way", "hasn't arrived yet", "is in transit", "isn't there yet", "left here and is on its way")
+THERE = ("has arrived", "was delivered", "landed", "is already there", "got there")
+OF_ONE = ("Your ${a} to {n} {s}.", "{n}'s ${a} {s}.", "The one to {n} {s}.", "{n}'s money {s}.", "${a} to {n}, and it {s}.", "The payment to {n} for ${a} {s}.", "That's ${a} to {n} in {p}, which {s}.")
+
+
+@pytest.mark.parametrize("asks", ["What were my last payments?", "Has Priya got her money?", "Where's my money?"])
+def test_whatever_he_says_of_a_payment_is_so_or_is_left_out(asks):
+    from app.lead_guard import checked
+
+    state = _verified(asks)
+    assert _looks(state, what="payments")["allowed"]
+    for shape in OF_ONE:
+        for name, amount, place, states in (("Maria", 180, "Panama", MOVING), ("Priya", 90, "India", THERE)):
+            for said_amount in (180, 90, 250) if "{a}" in shape else (amount,):
+                for said_place in ("Panama", "India") if "{p}" in shape else (place,):
+                    for said in (*MOVING, *THERE):
+                        line = shape.format(a=said_amount, n=name, p=said_place, s=said)
+                        true = (said_amount, said_place) == (amount, place) and said in states
+                        assert (checked(state, line)[1] is None) == true, line
+
+
+AFTER_IT_WAS_SENT = {
+    True: """It's sent, and Maria should have it in about 12 minutes.
+        Done! $250 is on its way to Maria Gonzalez in Panama, about 12 minutes.
+        Not yet, it only just left. Give it about 12 minutes.
+        It hasn't arrived yet, it's still on its way.
+        The money is on its way to Panama.
+        That one's gone out, so I can't call it back.
+        If it isn't there in 12 minutes, call me again.
+        Is there anything else on your mind?""",
+    False: """Maria has it already.
+        It's landed.
+        Your $250 to Priya is on its way.
+        Your $300 to Maria is on its way.
+        It should be there in about 3 minutes.
+        It's been refunded.""",
+}
+
+
+@pytest.mark.parametrize("looked", [False, True])
+@pytest.mark.parametrize("asks", ["Yes, send it.", "Has Maria got the money?"])
+def test_and_so_it_is_right_after_a_transfer(looked, asks):
+    from app.calls import run_payment_tool
+    from app.lead_guard import checked
+
+    state = _verified("What were my last payments?")
+    if looked:
+        _looks(state, what="payments")
+    state.record_caller(SEND)
+    ready = run_payment_tool("one-line-each", "prepare_transfer", WISH)
+    state.policy.record_agent_speech(ready["readback"])
+    state.policy.mark_readback_played()
+    state.record_caller("Yes, send it.")
+    assert run_payment_tool("one-line-each", "confirm_transfer", {"transfer_id": ready["transfer_id"]})["allowed"]
+    state.record_caller(asks)
+    for true, said in AFTER_IT_WAS_SENT.items():
+        for line in (one.strip() for one in said.splitlines()):
+            assert (checked(state, line)[1] is None) == true, line
+
+
 @pytest.mark.parametrize("words, found", [
     ("How much can I still send today?", ["left_today"]), ("What's my daily limit?", ["left_today"]), ("How much do I have left for today?", ["left_today"]), ("How much more am I allowed to send?", ["left_today"]),
     ("What were my last payments?", ["payments"]), ("Where\u2019s my money?", ["payments"]), ("Has my transfer to Maria arrived?", ["payments"]), ("What have I sent, and what's my limit?", ["payments", "left_today"]), ("Did my sister get the money?", ["payments"]), ("Has the money arrived yet?", ["payments"]),
