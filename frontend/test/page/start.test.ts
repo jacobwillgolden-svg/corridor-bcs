@@ -1,6 +1,15 @@
 // From frontend/: npm run test:page
 import assert from "node:assert/strict";
-import { asked, inBrowser, part, pause, rings, says, settles, SIZES, startCall, type Size } from "./page.ts";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { asked, built, inBrowser, part, pause, rings, says, settles, SIZES, startCall, type Size } from "./page.ts";
+
+test("an iPhone neither enlarges single lines nor zooms in on two quick taps", async () => {
+  const page = await readFile(join(await built(), "index.html"), "utf8"); // Only an iPhone does either, so this reads the rules.
+  assert.match(page, /html\{[^}]*-webkit-text-size-adjust:100%/);
+  assert.match(page, /button\{[^}]*touch-action:manipulation/);
+});
 
 inBrowser("on a slow line the words and the button don't wait for the 3D library", async (open) => {
   let arrives = () => {};
@@ -15,7 +24,7 @@ inBrowser("on a slow line the words and the button don't wait for the 3D library
   await settles(page, () => (document.querySelector(".hero .fallback") ? "" : "the scene doesn't come once its library is there"));
 });
 
-for (const size of (Object.keys(SIZES) as Size[]).filter((size) => size !== "phone on its side")) {
+for (const size of Object.keys(SIZES) as Size[]) {
   inBrowser(`without scrolling it's clear what this is, what is made up and what to press, ${size}`, async (open) => {
     const page = await open({ size });
     await settles(page, () => {
@@ -31,6 +40,7 @@ for (const size of (Object.keys(SIZES) as Size[]).filter((size) => size !== "pho
     });
   });
 
+  if (size.includes("on its side")) continue; // There the headline is one line, and the button has the room.
   inBrowser(`the headline is on two lines, ${size}`, async (open) => {
     const page = await open({ size });
     await settles(page, () => {
@@ -162,7 +172,7 @@ inBrowser("the second half of a double tap doesn't end an early call, and after 
 });
 
 inBrowser("a file that is lost on the way is asked for again", async (open) => {
-  const page = await open({ lose: /assets\/.*\.(js|css)$/ });
+  const page = await open({ lose: /assets\/.*\.(js|css)$/, api: { "/api/hours": { mic: true, why: "", opens: "" } } }); // Safari loads the page again, once the server answers.
   await settles(page, () => (document.documentElement.dataset.up === "" ? "" : "the page doesn't come up"), undefined, 10);
   await startCall(page);
   await says(page, part(0));

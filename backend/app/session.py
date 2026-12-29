@@ -155,11 +155,12 @@ def _signed_off(text: str, last_line: str) -> bool:
     if signs_off(text, last_line):
         return True
     words = text.lower().replace("’", "'").strip(" .!,")
+    thanks = r"(?:thanks|thank you)(?: (?:so|very) much| a lot| a million| again| for (?:your|the|all your|all the) (?:help|time|patience))*"
     if re.fullmatch(
-        r"(?:(?:thanks|thank you|okay|ok|never mind|no)[ ,.!]+)*"
-        r"(?:bye(?: bye)?|goodbye|good night|hang up|see you|have a (?:good|nice) (?:day|one)|"
+        rf"(?:(?:{thanks}|okay|ok|never mind|no|great|perfect|good|lovely|all right|alright|well)[ ,.!]+(?:and )?)*"
+        r"(?:bye(?:[ -]bye)?(?: (?:now|then))?|goodbye(?: (?:now|then))?|good night|hang up|see you|have a (?:good|nice) (?:day|one)|"
         r"that's (?:all|it)|that is all|nothing else|i'm done|all done|no thanks?|no thank you)"
-        r"(?:[ ,.!]+(?:thanks|thank you|bye|goodbye))?", words
+        rf"(?:[ ,.!]+(?:and )?(?:{thanks}|bye|goodbye))*", words
     ):
         return True
     return words in {"no", "nope", "nah"} and "anything else" in last_line.lower()
@@ -280,6 +281,8 @@ class CallSession:
         self.turns_tools = 0  # The first tool of this turn.
         self.bridges = self.misses = self.bridged_turn = 0  # For `lead`: his "one moment", and answers of the model's that never came.
         self.moment_turn = 0  # In which he last asked them for a moment.
+        self.silent_yet = self.cut_waits = False  # His voice is being made, and nothing of the line has been heard. And they have typed over that.
+        self.sounds_until = 0.0  # When all that he has said so far will have been heard.
         self.bridge_from = int(self.call_id, 16) % len(lead.BRIDGES)  # Not the same first one on every call.
 
     async def run(self, live: bool = False, backup: bool = False) -> None:
@@ -579,6 +582,15 @@ class CallSession:
             if kind == "hangup" or kind == "end":
                 self.played.set()
                 return "over"
+            if self.cut_waits:
+                self.cut_waits = False
+                if kind == "text" and self.silent_yet and self._typed_again(" ".join(str(message.get("text") or "").split())):
+                    await self.transport.flush()  # The page had let go of this line, and nobody has heard any of it yet.
+                    behind, self.sounds_until = self.sounds_until > self.clock(), 0.0
+                    if behind:  # His "one moment" was still to be heard, and the words that waited behind it went with it.
+                        await self.transport.send_event({"type": "agent", "text": shown.words(self.unsaid), "fixed": False})
+                    continue
+                await self._barge_in()
             if kind == "played":
                 if message.get("n", self.turn_index) == self.turn_index:  # After a gap, or a line that was cut, it can be about the one before.
                     self.heard_out_at = self.clock()  # Only from here on a yes can be an answer to it.
@@ -623,7 +635,10 @@ class CallSession:
             elif kind == "speech_end":
                 self._start(self._speech_ended_audio(message.get("left")))
             elif kind == "barge_in":
-                await self._barge_in()
+                if self.silent_yet:
+                    self.cut_waits = True  # What they typed comes right behind it. If it's the same line, his voice is still on its way.
+                else:
+                    await self._barge_in()
             elif kind == "no_sound":
                 if message.get("lost") is True or self.pcm_buf:
                     self._not_read_out()  # There may have been a "no" in what is lost with it, and the yes before that counts no more.
@@ -753,6 +768,9 @@ class CallSession:
                 log.warning("speech to text failed: %s", type(exc).__name__)
                 if over and not (self.kept_yes or how.kept):
                     await self._carry_on(how, "not written down")
+                    self.unwritten.discard(writing)
+                    if self.policy.prepared:  # It may have been another amount. He asks as soon as he has finished.
+                        await self._say_fixed(MISHEARD)
                     return
             if over:
                 await self._barge_in()
@@ -1210,6 +1228,7 @@ class CallSession:
         """The same line was tapped while he was answering it, and that cut him off. Nothing new was said, so he says the same once more, from its
         start, and nobody has to think about it."""
         self.turn_index += 1
+        self.now = [self.typed]
         self._waits_since(self.typed, None, 0.0)
         self._because("the code", "the same line once more, so he says the same answer")
         await self._speak_checked(answer)
@@ -1361,7 +1380,7 @@ class CallSession:
         if ending and ending.line:
             messages = list(result.get("messages") or [])
             if leads:
-                ending.line = f"{lead.lead_in(messages)} {ending.line}".lstrip()
+                ending.line = ending.line if ending.alone else f"{lead.lead_in(messages)} {ending.line}".lstrip()
             while messages and messages[-1].get("role") == "assistant" and not messages[-1].get("tool_calls"):
                 messages.pop()
             messages.append({"role": "assistant", "content": ending.line})
@@ -1429,7 +1448,7 @@ class CallSession:
 
     def _checked(self, text: str) -> tuple[list[str], tuple[str, str] | None]:
         if self.leads:
-            return lead_guard.checked(self.state, text)
+            return lead_guard.checked(self.state, text, ours=lead.sent_plainly(self))
         self.guard.new_turn()
         passed, wrong = self.guard.say(re.sub(r"(?<!\w)[*_]+|[*_]+(?!\w)", "", text).strip())  # "*Verified*, Alex."
         if not wrong:
@@ -1507,6 +1526,7 @@ class CallSession:
         """After the greeting, what is missing of a line that failed is shown and never replayed."""
         sounded = False
         pieces = None
+        self.silent_yet = True
         try:
             greeting, self._greeting = self._greeting, b""
             if greeting and sentence == self.hello:
@@ -1525,11 +1545,12 @@ class CallSession:
                     break
                 if self.muted:
                     break
-                self._text_only = False
+                self._text_only = self.silent_yet = False
                 sounded = True
                 self.speaking = True
                 await self._report_latency()
                 await self.transport.send_audio(pcm)
+                self.sounds_until = max(self.sounds_until, self.clock()) + whole_voice.seconds(pcm)
         except Exception as exc:
             log.warning("voice failed: %s", type(exc).__name__)
             if pieces:
@@ -1538,6 +1559,7 @@ class CallSession:
                 await self._go_to_backup()
             return False
         finally:
+            self.silent_yet = False
             if pieces and pieces.broke_off:
                 self.trace.note("failed", what="his voice", error=f"it broke off after {pieces.broke_off} s, and he said the rest again")
             with contextlib.suppress(ValueError, AttributeError):  # Still making a piece after a timeout.
@@ -1600,6 +1622,7 @@ class CallSession:
     async def _barge_in(self) -> None:
         again, self.muted = self.muted, not self.thinking  # While he thinks only his "one moment" is cut off. His answer is still to come.
         self.speaking = self.kept_yes = False
+        self.sounds_until = 0.0  # The page lets go of all that it still had to play.
         self.played.set()
         self.cut.set()
         if self.policy.prepared and not self.policy.readback_played:

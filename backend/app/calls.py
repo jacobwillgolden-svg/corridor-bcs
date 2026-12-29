@@ -80,6 +80,7 @@ class Ending:
 
     stop: Callable[[], Any]
     line: str = ""
+    alone: bool = False  # Without what he had said as he tried: "Sending it now."
 
 
 @dataclass
@@ -100,10 +101,12 @@ class CallState:
     minutes: list[float] = field(default_factory=list)
     paid: dict[str, dict[str, Any]] = field(default_factory=dict)  # Their payments that he has seen on this call, each with a status of its own,
     it: dict[str, Any] | None = None  # the one he has just sent or looked up,
+    it_at: int = 0  # after how many lines of theirs,
     about: list[dict[str, Any]] | None = None  # and the one he has just spoken of.
     warning: tuple[tuple[Any, ...], str] = ((), "")  # For which transfer, and what has to be said before it's read out, until they have heard that.
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
     tried_at: int = -1  # How much they had said when he last tried to send it and couldn't. Once is enough until they say more.
+    tried_why: str = ""  # What the rules said to that.
     nearly: int = 0  # How often a yes had something beside it.
     told_pick: bool = False  # He has said that he compared the ways.
     trace: tracing.CallTrace | tracing.NoTrace = tracing.OFF
@@ -346,7 +349,7 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         dropped = quoted and not state.policy.open_quotes and name == "verify_caller"
         state.tool_events.append({"name": name, "args": payload, "result": result, "dropped": dropped, "switched": switched})
         if state.ending and state.leading:
-            state.ending.line = lead.last_word(state, name, result)
+            state.ending.line, state.ending.alone = lead.last_word(state, name, result), name == "confirm_transfer"
             if state.ending.line:
                 state.ending.stop()
         elif state.ending:
