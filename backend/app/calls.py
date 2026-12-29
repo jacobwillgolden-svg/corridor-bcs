@@ -103,6 +103,8 @@ class CallState:
     about: list[dict[str, Any]] | None = None  # and the one he has just spoken of.
     warning: tuple[tuple[Any, ...], str] = ((), "")  # For which transfer, and what has to be said before it's read out, until they have heard that.
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
+    tried_at: int = -1  # How much they had said when he last tried to send it and couldn't. Once is enough until they say more.
+    nearly: int = 0  # How often a yes had something beside it.
     told_pick: bool = False  # He has said that he compared the ways.
     trace: tracing.CallTrace | tracing.NoTrace = tracing.OFF
 
@@ -285,6 +287,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         before = state.policy.prepared
         if name == "confirm_transfer" and state.talking():
             result = {"allowed": False, "policy": "refused", "reason": STILL_TALKING, "stage": state.policy.stage}
+        elif state.leading and name == "confirm_transfer" and state.tried_at == len(state.caller_turns):
+            result = {"allowed": False, "policy": "refused", "reason": lead.TRIED, "stage": state.policy.stage}
         elif name in lead.NEW_TOOLS:
             result = getattr(lead, name)(state, payload)
         elif state.leading and name == "get_quote" and (ready := lead.at_once(state, payload)):

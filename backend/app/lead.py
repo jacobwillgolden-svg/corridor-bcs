@@ -40,6 +40,13 @@ HELLO = "Corridor, hello. I've read the fine print, so you don't have to. What c
 LOST = "Sorry, I lost my thread for a second there. Say that again for me?"
 TANGLED = "I got tangled up in my own fine print there. Ask me that once more?"
 WHO_IS_IT = "That one I can only do once I know who you are. What's your customer ID, and the last four digits of your phone?"
+TRIED = "nothing can be sent before the caller says more"
+NOTHING_YET = "Nothing has gone out yet. What would you like me to do with it?"
+# Before the read-back, after a yes that had something else beside it.
+ONCE_MORE = (
+    "I heard you. I only need a plain yes right after I've read it out, so once more.",
+    "A plain yes after this is all I need.",
+)
 NOBODY = "To be plain about it, this is a demo, so nobody picks up on that end."
 # They fit any question: "I'm just looking" is an odd thing to say about the color of the sky.
 BRIDGES = (
@@ -319,10 +326,35 @@ def hand_over(state: CallState, args: dict[str, Any]) -> dict[str, Any]:
 
 
 def last_word(state: CallState, name: str, result: dict[str, Any]) -> str:
-    """Only the read-back is ours word for word. Everything else he tells them himself."""
+    """Only the read-back is ours word for word. Everything else he tells them himself, but he can't talk the rules into a yes."""
+    if name == "confirm_transfer" and not result.get("allowed"):
+        return _no_yes(state, str(result.get("reason")))
     if name != "prepare_transfer" or not result.get("readback"):
         return ""
     return f"{result.get('heads_up') or ''} {result['readback']}".strip()
+
+
+_NOT_ONLY_A_YES = re.compile(r"\?|\b(?:if|unless|until|only|as long as|provided|but (?:make|change|not|send|to|with))\b", re.IGNORECASE)
+_A_YES = re.compile(r"\b(?:yes|yeah|yep|yup|sure|okay|ok|send it|go ahead|do it)\b", re.IGNORECASE)
+
+
+def _no_yes(state: CallState, reason: str) -> str:
+    """A yes with something beside it doesn't count, so he reads it out again at once, and the next plain one sends it. A no, a change, a
+    condition or a question he answers himself. He has one try for each thing they say."""
+    from app.calls import _ASK_AGAIN, STILL_TALKING
+
+    policy = state.policy
+    if reason == STILL_TALKING:
+        return ""
+    heard = policy.readback_played and policy.readback_played_at is not None
+    said = " ".join(policy.caller_turns[policy.readback_played_at if heard else -1 :]).replace("\u2019", "'")
+    first, state.tried_at = state.tried_at != len(state.caller_turns), len(state.caller_turns)
+    beside = reason in _ASK_AGAIN or reason == "unknown prepared transfer"  # Code got it ready anew, and he has only the old number.
+    if beside and policy.prepared and _A_YES.search(said) and not (_TAKES_BACK.search(said) or _NOT_ONLY_A_YES.search(said)):
+        if again := _read_again(state):
+            state.nearly += 1
+            return f"{ONCE_MORE[(state.nearly - 1) % len(ONCE_MORE)]} {again}"
+    return "" if first else NOTHING_YET
 
 
 # ---- What he is told in each turn ----
@@ -711,15 +743,19 @@ def _the_same_id(session: CallSession, caller_text: str) -> bool:
 
 
 def _ready_again(session: CallSession) -> str:
+    return _read_again(session.state)
+
+
+def _read_again(state: CallState) -> str:
     """The same one once more, through all the checks: what was said since may sound like a scam. Empty: not any more."""
     from app.tools import run_tool
 
-    prepared = session.policy.prepared
-    with session.state.lock:
-        result = run_tool(session.policy, "prepare_transfer", {"quote_id": prepared.quote_id, "recipient_name": prepared.recipient_name})
-        session.state.guard.learned(result)
-        lead_guard.remember(session.state, result)
-    return last_word(session.state, "prepare_transfer", result) if result.get("allowed") else ""
+    prepared = state.policy.prepared
+    with state.lock:
+        result = run_tool(state.policy, "prepare_transfer", {"quote_id": prepared.quote_id, "recipient_name": prepared.recipient_name})
+        state.guard.learned(result)
+        lead_guard.remember(state, result)
+    return last_word(state, "prepare_transfer", result) if result.get("allowed") else ""
 
 
 def _sent_plainly(session: CallSession) -> str:

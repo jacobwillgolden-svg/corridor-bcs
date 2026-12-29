@@ -1831,3 +1831,48 @@ async def test_he_doesnt_read_out_what_they_have_changed_since(model):
     await _in_a_row(caller, "Actually, make it 300 dollars.", apart=0)
     assert "$250" not in last(caller)
     await caller.hang_up()
+
+
+READY = [ID, "Send 250 dollars to Maria Gonzalez in Panama."]
+NEARLY = ["It's for her rent. Yes, send it.", "That fee is robbery, but fine, do it! Yes, send it.", "Yes, send it. Looks like rain, too.", "I just said yes, send it!"]
+
+
+@pytest.mark.parametrize("words", NEARLY)
+async def test_a_yes_that_doesnt_count_brings_the_read_back_at_once_and_the_next_one_sends(model, words):
+    """He never asks for a yes that couldn't count, and he asks the rules once."""
+    tries = [tool("confirm_transfer", transfer_id="PREP-0001")] * 3
+    model.on(words, *tries, "Just say yes for me?")
+    caller = await call(*READY)
+    asked = len(model.asked)
+    await caller.says(words)
+    assert not sent(caller) and last(caller).endswith(READ_BACK) and last(caller) != READ_BACK
+    assert len(model.asked) == asked + 1, "the refusal ends his turn"
+    await caller.says("Yes.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+async def test_the_words_before_it_change_from_one_time_to_the_next(model):
+    model.on("already", tool("confirm_transfer", transfer_id="PREP-0001"))
+    caller = await call(*READY, "I already said yes, send it!", "I already told you, yes, send it!")
+    first, second = (one["text"] for one in caller.seen("agent")[-2:])
+    assert first != second and first.endswith(READ_BACK) and second.endswith(READ_BACK) and not sent(caller)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("words", ["No.", "Yes, but make it 300.", "Yes, send it if it's free.", "Yes, and how long does it take?", "No, wait, don't do it."])
+async def test_anything_else_he_answers_and_tries_only_once(model, words):
+    """A no, a change, a condition or a question isn't met with the same read-back."""
+    model.on(words, tool("confirm_transfer", transfer_id="PREP-0001"), "Nothing has moved. What would you like?")
+    caller = await call(*READY, words)
+    assert last(caller) == "Nothing has moved. What would you like?" and not sent(caller)
+    await caller.hang_up()
+
+
+async def test_a_second_try_in_one_turn_ends_it(model):
+    model.on("No.", *[tool("confirm_transfer", transfer_id="PREP-0001")] * 5)
+    caller = await call(*READY)
+    asked = len(model.asked)
+    await caller.says("No.")
+    assert len(model.asked) == asked + 2 and last(caller) == lead.NOTHING_YET and not sent(caller)
+    await caller.hang_up()
