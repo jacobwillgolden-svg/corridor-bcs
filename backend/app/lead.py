@@ -685,7 +685,7 @@ async def _answer(session: CallSession, turn: Turn) -> str:
     if turn.two_versions and not _this_turn(session, "prepare_transfer"):
         line = TWO_VERSIONS  # Another yes wouldn't count either, whatever he asks them.
     if not line:
-        line = _sent_plainly(session) or (TANGLED if session.policy.verified else WHO_IS_IT)
+        line = sent_plainly(session) or (TANGLED if session.policy.verified else WHO_IS_IT)
         take_back(session.policy, turn)
     if session.history and session.history[-1].get("role") == "assistant":
         session.history[-1] = {"role": "assistant", "content": line}  # He remembers what was heard, not what was cut.
@@ -772,7 +772,7 @@ def _and_its_done(session: CallSession, kept: list[str]) -> list[str]:
     """Money that has moved is told, whatever else he answers."""
     if not kept or not _sent(session) or any(_SAYS_DONE.search(part) for part in kept):
         return kept
-    return [sentences(_sent_plainly(session))[0], *kept]
+    return [sentences(sent_plainly(session))[0], *kept]
 
 
 def _with_the_warning(session: CallSession, line: str) -> str:
@@ -873,7 +873,7 @@ def _read_again(state: CallState) -> str:
     return last_word(state, "prepare_transfer", result) if result.get("allowed") else ""
 
 
-def _sent_plainly(session: CallSession) -> str:
+def sent_plainly(session: CallSession) -> str:
     from app.config import SENT_PLAINLY, SWAPPED
 
     return (SWAPPED if session._was_a_swap() else SENT_PLAINLY) if session._just_sent() else ""
@@ -951,7 +951,7 @@ def bridge(session: CallSession) -> str:
 
 async def _without_him(session: CallSession, caller_text: str, before: list[dict[str, Any]]) -> str:
     """One lost answer is a person losing their thread. After two in a row, or with Google away, the script goes on."""
-    sent = _sent_plainly(session)
+    sent = sent_plainly(session)
     if sent:
         return session._note_turn(caller_text, sent)
     take_back(session.policy, session.turn)

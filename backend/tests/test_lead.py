@@ -643,6 +643,41 @@ async def test_a_transfer_that_is_going_out_is_told_with_the_answer(model, monke
     await caller.hang_up()
 
 
+@pytest.mark.parametrize("adds, says, told", [
+    ("Do you send to India?", "It's sent. India, sure.", "The transfer is sent. India, sure."),
+    ("And send 100 to Juan.", "It's sent. Which country is Juan in?", "The transfer is sent. Which country is Juan in?"),
+    ("And send 100 to Juan.", "Which country is Juan in?", "The transfer is sent. Which country is Juan in?"),
+    ("And send 100 dollars to Juan Perez in Panama.", tool("prepare_transfer", **{**WISH, "amount_usd": 100, "recipient_name": "Juan Perez"}), "The transfer is sent. Please confirm: send $100 to Juan Perez in Panama"),
+])
+async def test_what_went_out_is_told_whatever_they_add(model, monkeypatch, adds, says, told):
+    from app.adapters import MemoryPaymentsAdapter
+
+    going, create = [], MemoryPaymentsAdapter.create_transfer
+
+    def slow(self, made):
+        going.append(True)
+        time.sleep(0.6)
+        return create(self, made)
+
+    monkeypatch.setattr(MemoryPaymentsAdapter, "create_transfer", slow)
+    model.on(adds, says)
+    caller = await call(ID, SEND)
+    said = len(_answers(caller))
+    await _puts(caller, "Yes, send it.")
+    await _until(lambda: going)
+    await _puts(caller, adds)
+    await _quiet(caller)
+    assert len(sent(caller)) == 1 and len(_answers(caller, said)) == 1 and last(caller).startswith(told)
+    if "Please confirm" in told:
+        await caller.says("Yes, send it.")
+        assert [name for _, name in sent(caller)] == ["Maria Gonzalez", "Juan Perez"]
+    elif "Juan" in told:
+        model.on("Panama.", "It's sent.")
+        await caller.says("Panama.")
+        assert "sent" not in last(caller), "Juan's hasn't gone anywhere"
+    await caller.hang_up()
+
+
 async def test_a_no_right_behind_the_yes_sends_nothing_and_is_answered_at_once(model):
     model.on("No, wait", "All right, nothing went out.")
     caller = await call(ID, SEND)

@@ -1448,7 +1448,7 @@ class CallSession:
 
     def _checked(self, text: str) -> tuple[list[str], tuple[str, str] | None]:
         if self.leads:
-            return lead_guard.checked(self.state, text)
+            return lead_guard.checked(self.state, text, ours=lead.sent_plainly(self))
         self.guard.new_turn()
         passed, wrong = self.guard.say(re.sub(r"(?<!\w)[*_]+|[*_]+(?!\w)", "", text).strip())  # "*Verified*, Alex."
         if not wrong:
