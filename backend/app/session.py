@@ -681,6 +681,8 @@ class CallSession:
         if self._said_already(text) or typed_at is not None and self._typed_again(text):
             return
         self.said_misheard = False
+        if typed_at is None and self._agrees_to_type(text):
+            self._not_read_out()
         said = Said(text, stopped_at, transcription_ms, typed_at, began_at, alone=not self.leads or self._stands_alone(text))
         said.adds = not (self.thinking and self._adds_nothing(text))
         self.waiting.append(said)
@@ -702,6 +704,10 @@ class CallSession:
 
     def _a_yes(self, text: str) -> bool:
         return bool(_A_YES.fullmatch(text)) or self.policy._clear_yes(hearing.clean(text))
+
+    def _agrees_to_type(self, text: str) -> bool:
+        """"Type it to me, and I'll carry on." "Sure." That's about the typing, and not about what he has read out."""
+        return self.line.strip() == loud.TYPE_IT and not loud._WHAT_TO_DO.search(text)
 
     def _stands_alone(self, text: str) -> bool:
         """A line he only warns about. And a yes to what is ready to go, which counts by the rules that are there, unless he is thinking about
@@ -933,7 +939,7 @@ class CallSession:
         elif (self.speaking or not at_the_end) and (_LISTENING.fullmatch(text) or _A_YES.fullmatch(text)):
             # A yes near the end of his question is an answer, once he has asked it. So is one to what he had read out before this line.
             answers = at_the_end or since >= self.read_out_at and self._sends_it(text) and not (how.noisy or how.aside)
-            await self._carry_on(how, "listening", text if answers and _A_YES.fullmatch(text) else "")
+            await self._carry_on(how, "listening", text if answers and _A_YES.fullmatch(text) and not self._agrees_to_type(text) else "")
         elif (self.kept_yes or how.kept) and how.aside and not _TURNS_DOWN.search(own):
             # A yes of theirs waits until he has finished. "Leave it." after it may take it back, and it may be a syllable of his own. So he
             # goes on, that yes doesn't count any more, and he asks for it once he has finished.

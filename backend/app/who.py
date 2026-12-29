@@ -51,8 +51,8 @@ _MINE_ENDS_IN = re.compile(r"\bmy (?:\w+ )?(?:number|phone|mobile|cell)\b[^.?!\d
 _BARE = re.compile(r"(?:\W|\b(?:sorry|oops|no|not|wait|now|and|so|ok|okay|please|it's|its|i'm|im|i am|mine|is|my|number|wrong|one|customer|cust|id|instead|here|the|for|use|actually|then|rather|than|do|we|let's|on|account|switch|to|open|change|try|log|in|as|me|make)\b)*", re.IGNORECASE)
 
 
-def write_digits(text: str, phones: bool = True) -> str:
-    """'one oh oh one' as 1001, and 'last four' out of the way of the four digits that follow it. Without `phones`, no whole phone number is left."""
+def write_digits(text: str, phone: str = "") -> str:
+    """'one oh oh one' as 1001, and 'last four' out of the way of the four digits that follow it. `phone` is written for a whole phone number, or else its last four."""
     text = digits_misheard(re.sub(r"\blast[\s-]+(?:four|4)\b", "lastfour", text, flags=re.IGNORECASE))
 
     def digits(match: re.Match[str]) -> str:
@@ -63,7 +63,8 @@ def write_digits(text: str, phones: bool = True) -> str:
 
     text = re.sub(r"\bone thousand(?: and)? (?:one|two|three|four)\b(?!\s+(?:dollars?|bucks|hundred))", digits, text, flags=re.IGNORECASE)
     text = re.sub(r"\b(10\d\d)(\d{4})\b", r"\1 \2", _SPOKEN_DIGITS.sub(digits, text))  # Not the account number 12345678.
-    text = _WHOLE_PHONE.sub(r"lastfour \1" if phones else " ", _LONG_PHONE.sub(_last_four if phones else lambda match: " " if _last_four(match) != match[0] else match[0], text))
+    text = _LONG_PHONE.sub(lambda match: phone or _last_four(match) if _last_four(match) != match[0] else match[0], text)
+    text = _WHOLE_PHONE.sub(phone or r"lastfour \1", text)
     return _ID_FIRST.sub(r"customer \1", _PHONE_FIRST.sub(r"lastfour \1", text))
 
 
@@ -72,15 +73,24 @@ def _last_four(match: re.Match[str]) -> str:
     return f"lastfour {digits[-4:]}" if len(digits) > 8 else match[0]
 
 
-_CHANGES_HANDS = re.compile(r"\b(?:now|instead|wrong|mine|switch|account|person|this is (?:my|his|her|our) \w+\b(?!'s))\b", re.IGNORECASE)
+_A_PHONE = "wholephone"
+_THEIR_PHONE = re.compile(rf"(?:\b(?:her|his|their)\b|\b(?!(?:it|that|what|here|there|let|who|how|he|she)'s)\w+'s\b|\b(?:call|text|reach|ring|message|ask) (?:her|him|them)\b)[^.?!]*\b{_A_PHONE}\b", re.IGNORECASE)
+_NOTHING_ELSE = re.compile(  # "You can call me on 917 555 1188." "My number is" is how people say who they are.
+    rf"(?:\W|\b(?:(?:call|text|reach|ring) me|{_A_PHONE}|the|a|number|phone|cell|mobile|telephone|is|it's|that's|you|can|could|please|on|at|if|that|helps|just|in|case|need|it|to|and|or|so|plus)\b)*", re.IGNORECASE
+)
+_SOMEBODY = re.compile(  # What people say of themselves, and nobody of the one who gets the money.
+    r"(?<!\btell )(?<!\bgive )(?<!\bshow )\bme\b(?! (?:give|tell|read|get|see|check|look|think|spell|grab|repeat)\b)|\bmyself\b|\bam i\b|(?-i:[A-Z])\w+ (?:here|speaking)\b|\b(?:use|try) (?:this|that|it)\b|\bbank (?:here|with you)\b|\bwe both\b|"
+    r"\bmy (?:\w+ )?(?:number|phone|cell|mobile)\b|\bthis is (?:her|his|their|my)\b(?! (?:\w+ )?number)|"
+    r"\b(?:i'?m|i am)\b(?! (?:\w+ing|not|sure|at|on|in|afraid|sorry|just|only)\b)|\b(?:this is|it's|it is) (?:me\b|mine\b|(?-i:[A-Z])[\w-]+(?!'s|\w))|\bwe(?:'re| are)\b(?! \w+ing\b)|\b(?:mine|log|sign|verify|identify|customer|client|caller|switch|ids?)\b|"
+    r"\b(?:check|do|try|help|take|serve) (?:me|us|him|her|them)\b|\b(?:my|our|an|another|other) (?:own |other )?(?:account|name|turn)\b|\b(?:me|us|we|i'm|am|are|go|going|is) (?:now|next|too)\b|\b(?:wrong|other|another|different|next|new) (?:person|one|account)\b|\bchange (?:the |my )?accounts?\b", re.IGNORECASE
+)
 
 
-def _only_a_number(text: str, customer: str) -> bool:
-    """"My sister's number is 555-123-4567." By itself that says nothing about who is on the line. The last four digits do, and so does an ID with it."""
-    phones = {phone.start(1) for phone in PHONE.finditer(text)}
-    return not _CHANGES_HANDS.search(text) and all(
-        number[0] == customer or number.start() in phones or re.match(r"\s*(?:dollars?|bucks|usd[ct]?)\b", text[number.end() :], re.IGNORECASE) for number in LIKE_AN_ID.finditer(text)
-    )
+def _only_a_phone(text: str) -> bool:
+    """"My sister's number is 555-123-4567." By itself that says nothing about who is on the line. In doubt it does: a false alarm costs a question,
+    and a miss costs somebody's secrets."""
+    numbers = re.search(r"(?<![\d$.,])\d{4}(?![\d.,]*\d)(?!\s*(?:dollars?|bucks|usd[ct]?)\b)", text, re.IGNORECASE) or IN_PAIRS.search(text)
+    return _A_PHONE in text and not numbers and bool(_NOTHING_ELSE.fullmatch(text) or _THEIR_PHONE.search(text) and not _SOMEBODY.search(text))
 
 
 def another(text: str, customer: str, phone: str = "", line: str = "") -> str:
@@ -90,8 +100,8 @@ def another(text: str, customer: str, phone: str = "", line: str = "") -> str:
 
     said = hearing.without_account_numbers(PAYMENT.sub(lambda said: " " * len(said[0]), (text or "").replace("\u2019", "'")))
     text = write_digits(said)
-    if lead.ON and _only_a_number(text, customer):  # While the model leads. It knows whose number that is.
-        text = write_digits(said, phones=False)
+    if lead.ON and _only_a_phone(alone := write_digits(said, _A_PHONE)):  # While the model leads. It knows whose number that is.
+        text = alone.replace(_A_PHONE, " ")
     if re.search(r"\b(?:id|cust(?:omer)?|phone)\b", said, re.IGNORECASE):
         text = IN_PAIRS.sub(r"\1\2", text)
     for both in _BOTH_NUMBERS.finditer(text):

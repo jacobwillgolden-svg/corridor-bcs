@@ -34,6 +34,7 @@ WAIT_SECONDS = 14.0
 ONE_TRY_SECONDS = 7.5  # Nine answers in ten are there in 5.5 s. What takes longer hangs, and is asked again.
 BRIDGE_SECONDS = 3.2  # A short pause is a person thinking. He says so only when it gets long, or it sounds like a machine too.
 AGAIN_SECONDS = 8.0  # What failed sooner than this is asked once more.
+SECOND_SECONDS = 5.0  # A read-back that is ready waits no longer for what else he has to say.
 MOST_TOKENS = 1000  # His thinking is counted in it.
 
 HELLO = "Corridor, hello. I've read the fine print, so you don't have to. What can I do for you?"
@@ -197,7 +198,7 @@ def at_once(state: CallState, args: dict[str, Any]) -> dict[str, Any] | None:
 _SMALL_WORDS = frozenset(
     "make it its it's that that's this the a an actually no not wait sorry i i'd want to would like please can could you we send change switch swap instead rather of only just more less up down and or but ok "
     "okay yes yeah fine then now dollars dollar bucks usd coins coin network on in over via through with using use from my balance bank account her him them she he they same one for do does go amount be is are "
-    "was will let's let me try how about what if hmm oh well so mm um uh thanks thank lower higher zero two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+    "was let's let me try how about what if hmm oh well so mm um uh thanks thank lower higher zero two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
     "eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand half quarter point btc eth bitcoin ether ethereum usdt usdc tether solana base tron arbitrum".split()
 )
 
@@ -408,7 +409,7 @@ def prompt(session: CallSession, caller_text: str, news: str = "") -> str:
 
 
 class SaidMore(Exception):
-    """They said more before he had an answer."""
+    """They said more before he had an answer, or somebody else is on the line now. Either way he begins anew."""
 
 
 @dataclass
@@ -449,14 +450,19 @@ def take_back(policy: PolicyEngine, turn: Turn | None) -> None:
         setattr(policy, name, told[name])
 
 
-_TAKES_BACK = re.compile(r"\b(?:no|nope|nah|stop|cancel|don't|do not|wait|hold (?:on|it|up)|hang on|never ?mind|forget it|wrong|later|not (?:yet|now|that|this))\b", re.IGNORECASE)
+_TAKES_BACK = re.compile(  # "No, wait!" "Don't send it yet." And not "There's no rush", or "I can wait".
+    r"^\W*(?:(?:oh|ah|um+|uh+|er+|well|sorry|actually|but|and|so|okay|ok|please|hey|yes|yeah|right)\W+)*(?:(?:no|nope|nah|not)(?=\W*(?:$|[,.!;-])| (?:wait|stop|don't|do not|not|thanks|thank you|that|this|it|i)\b)|stop|wait|hold (?:on|it|up)|hang on|cancel|scrap|"
+    r"never ?mind|forget (?:it|that|about (?:it|that))|leave it|let's not|not (?:yet|now|that|this|so fast)\b|(?:don't|do not)(?=\W*$))\b|"
+    r"\b(?:don't|do not|not|never|shouldn't|rather not) (?:want (?:to|you to) |yet |just |actually )*(?:send|pay|do|transfer|move|wire|go ahead)\b(?! (?:anything|the paperwork))|\b(?:cancel|stop|hold) (?:it|that|this|the (?:transfer|payment|money)|everything)\b|"
+    r"\bchanged my mind\b|\b(?:wrong|not the right) (?:one|amount|sum|person|name|country|number|network|coin)\b|\b(?:that|this|it)(?:'s| is) (?:all )?(?:wrong|not right)\b|\bnot (?:yet|now)\W*$", re.IGNORECASE
+)
 
 
 def weighs(turn: Turn, text: str, yes: bool) -> None:
     """What they said since about the transfer that waits: a yes to it, a "no, wait", or neither."""
     if yes:
         turn.agreed = True
-    elif any(_TAKES_BACK.match(one.lstrip()) or not one.endswith("?") and _TAKES_BACK.search(one) for one in sentences(text.replace("\u2019", "'"))):
+    elif any(_TAKES_BACK.search(one) for one in sentences(text.replace("\u2019", "'"))):
         turn.agreed = False
 
 
@@ -475,7 +481,7 @@ async def answer(session: CallSession, turn: Turn) -> str:
         take_back(session.policy, turn)
         await session._emit_tools()  # What it has done comes before what they said since.
         await session.take_in_more(turn)
-        log.info("turn %s: they said more, so he thinks about all of it", session.turn_index)
+        log.info("turn %s: %s", session.turn_index, "he has let somebody else in, so he begins anew" if _let_in(session, turn) else "they said more, so he thinks about all of it")
         session.history = list(turn.before)
 
 
@@ -493,7 +499,8 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
     if turn.stranger:
         forget_them(session)
         session.history = []
-        turn.news = "Somebody else has the phone. The account from before is closed, and you say nothing about it. To do anything on an account you need this caller's own ID and last four."
+        known = "Their own two numbers were checked, and they match." if session.policy.verified else "To do anything on an account you need this caller's own ID and last four."
+        turn.news = f"Somebody else has the phone. The account from before is closed, and you say nothing about it. {known}"
     elif session._sends_it(turn.text):
         result = await asyncio.to_thread(_confirm, session)
         if result.get("allowed"):
@@ -505,6 +512,9 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
             return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
         else:
             turn.news = f"The caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
+    elif session.policy.prepared and _agrees_to_nothing(session, turn) and (again := await asyncio.to_thread(_ready_again, session)):
+        session._because("the code", "a yes to a line that asked for nothing but the words, so he reads it out again")
+        return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
     elif session.policy.prepared and _the_same_id(session, turn.text) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "the same two numbers once more, so he goes on with the read-back")
         return session._note_turn(turn.text, _with_the_warning(session, f"Got those already. {again}"))
@@ -576,6 +586,19 @@ def _look_ahead(session: CallSession, turn: Turn) -> None:
             run_payment_tool(session.state.agent_id, name, args)
 
 
+def _switched(session: CallSession, turn: Turn) -> bool:
+    return not turn.stranger and any(one.get("switched") for one in session.state.tool_events[session.turns_tools :])
+
+
+def _let_in(session: CallSession, turn: Turn) -> bool:
+    """He has checked another ID by himself, and all he knew until then was the last one's."""
+    if not _switched(session, turn):
+        return False
+    session.history = []
+    session._somebody_new(turn, turn.text)
+    return True
+
+
 async def _answer(session: CallSession, turn: Turn) -> str:
     if settled := await _by_code(session, turn):
         return settled
@@ -584,8 +607,11 @@ async def _answer(session: CallSession, turn: Turn) -> str:
     if said is None:
         return await _without_him(session, turn.text, turn.before)
     if _left_open(session, turn, said):
-        turn.twice, session.history = True, list(turn.before)
-        said = await _ask(session, turn) or said
+        turn.twice, first, session.history = True, session.history, list(turn.before)
+        if rest := await _ask(session, turn, within=SECOND_SECONDS):
+            said = rest
+        else:
+            session.history = first  # What he has is said, and they can ask again.
     kept, wrong = _true_ones(session, said)
     if wrong and len(kept) * 2 <= len(sentences(said)) and not session._just_sent():
         log.info("turn %s: asked again, %s", session.turn_index, wrong)
@@ -607,18 +633,37 @@ async def _answer(session: CallSession, turn: Turn) -> str:
     return line
 
 
-_HOW_LONG = re.compile(r"\bhow (?:long|soon|fast|quick\w*)\b|\bwhen (?:will|would|does|do|is|can)\b", re.IGNORECASE)
+_SO = r"^\W*(?:(?:and|so|but|oh|ok|okay|well|then|also|thanks|thank you|great|good|please|yes|just)\W+)*"
+_THE_MONEY = r"(?:it|that|this|she|he|they|(?:the|my|her|his|their|your|that|this) (?:\w+ )?(?:money|transfer|payment|dollars|cash|sister|brother|mom|mum|mother|dad|father|wife|husband|son|daughter|friend|cousin|aunt|uncle)|(?-i:[A-Z][a-z]+)(?: (?-i:[A-Z][a-z]+))?)"
+_IS_THERE = r"(?:take|have it|get it|receive it|be there|get there|arrive|land|be|there|(?:have|get|receive) (?:the|her|his|their) (?:money|dollars|cash|payment))"
+_HOW_LONG = re.compile(  # Of the transfer. When their limit is reset, or how long a price holds, code can't say.
+    rf"{_SO}(?:how (?:long|soon|fast|quick(?:ly)?)(?:'s|'ll| (?:does|do|will|would|is|can|could|should|might))?(?: {_THE_MONEY})?(?: (?:usually|normally|all))?(?: {_IS_THERE})?|"
+    rf"when(?:'s|'ll| (?:does|do|will|would|is|can|could|should|might)) {_THE_MONEY}(?: (?:usually|normally))? {_IS_THERE}|how long (?:until|till|before) {_THE_MONEY}(?:'s| (?:is|has|gets|have|get|arrives))(?: (?:it|there|the money))?)"
+    r"(?: (?:for (?:her|him|them|that|this|it)|to (?:arrive|get there|get to \w+|reach \w+)|then|by the way|please|there|now))*\W*$", re.IGNORECASE
+)
 _WHAT = re.compile(r"\W*(?:what|who|where|which|why)\S* \w", re.IGNORECASE)
-_IN_THE_READ_BACK = re.compile(r"\b(?:fees?|costs?|charges?|how much)\b", re.IGNORECASE)
+_IN_THE_READ_BACK = re.compile(
+    rf"{_SO}(?:(?:what|how much)(?:'s|'re| (?:is|are|will be|would be))? (?:the|your) (?:\w+ )?(?:fees?|costs?|charges?)|(?:is|are|will) there (?:be )?(?:a|an|any) (?:\w+ )?(?:fees?|costs?|charges?)|(?:what|how much) (?:does|do|will|would|is) (?:it|that|this|you|the transfer)"
+    r"(?: (?:all|cost|charge|take|me|be|for (?:it|that|this)|in total))*|how much (?:will|does|do|would) (?:she|he|they|(?-i:[A-Z]\w+)|my \w+) (?:get|receive|have))\W*$", re.IGNORECASE
+)
 _A_TIME = re.compile(r"\b(?:minutes?|hours?|days?)\b", re.IGNORECASE)
+_TO_SOMEBODY = re.compile(r"\b(?:to|for) (?:my\b|(?-i:[A-Z]))", re.IGNORECASE)  # "And 100 to Priya in India?" is the next wish.
 
 
-def _questions(text: str) -> list[str]:
+def _questions(session: CallSession, text: str) -> list[str]:
     """What they ask besides the wish itself: "Can you send 250 to Maria?" is one, and "Right?" is none."""
     from app.policy import _CAN_YOU
 
+    amount = session.policy.prepared.amount_usd if session.policy.prepared else None
     asked = [one for one in sentences(text) if one.endswith("?") and (len(one.split()) > 2 or _WHAT.match(one))]
-    return [one for one in asked if not _CAN_YOU.search(one) and not extract_numbers(one) and not _IN_THE_READ_BACK.search(one)]
+    return [one for one in asked if not _CAN_YOU.search(one) and amount not in extract_numbers(one) and not _IN_THE_READ_BACK.search(one) and not (extract_numbers(one) and _TO_SOMEBODY.search(one))]
+
+
+def _takes(session: CallSession, asked: str = "") -> int:
+    """The minutes that code can tell of the transfer that waits, if that's what is asked. A swap is there at once."""
+    if asked and (not _HOW_LONG.search(asked) or coins.which(asked)):
+        return 0
+    return int((session.policy.payments.get_quote(session.policy.prepared.quote_id) or {}).get("eta_minutes") or 0)
 
 
 def _left_open(session: CallSession, turn: Turn, said: str) -> bool:
@@ -627,17 +672,17 @@ def _left_open(session: CallSession, turn: Turn, said: str) -> bool:
     if turn.twice or not prepared or not said.endswith(prepared.readback) or not _this_turn(session, "prepare_transfer"):
         return False
     before = said.partition(prepared.readback)[0].replace(session.state.warning[1] or prepared.readback, "")
-    return len(before.split()) < 5 and any(not _HOW_LONG.search(one) for one in _questions(turn.text))
+    return len(before.split()) < 5 and any(not _takes(session, one) for one in _questions(session, turn.text))
 
 
 def _and_how_long(session: CallSession, turn: Turn, kept: list[str]) -> list[str]:
     from app.funding import how_long
 
     prepared = session.policy.prepared
-    asks = prepared and _this_turn(session, "prepare_transfer") and any(_HOW_LONG.search(one) for one in _questions(turn.text))
+    asks = prepared and _this_turn(session, "prepare_transfer") and any(_takes(session, one) for one in _questions(session, turn.text))
     if not asks or any(_A_TIME.search(part) for part in kept):
         return kept
-    takes = f"It takes about {how_long((session.policy.payments.get_quote(prepared.quote_id) or {}).get('eta_minutes') or 0)}."
+    takes = f"It takes about {how_long(_takes(session))}."
     at = len(kept) - 1 if kept and kept[-1] == prepared.readback else len(kept)
     return [*kept[:at], takes, *kept[at:]]
 
@@ -733,6 +778,15 @@ def _check_the_id(session: CallSession, desk: Any) -> str:
 _ID_WORDS = re.compile(r"\b(?:my|customer|id|number|is|it's|and|the|last|four|digits|of|phone|ends|in|cust)\b|[^\w]", re.IGNORECASE)
 
 
+def _agrees_to_nothing(session: CallSession, turn: Turn) -> bool:
+    """"I didn't catch that. Say it once more?" "Sure." There's nothing in that line to say yes to."""
+    from app import hearing, loud
+    from app.config import MISHEARD
+
+    asks = turn.line.rstrip().endswith((MISHEARD, loud.TYPE_IT, loud.COME_CLOSER, loud.WHICH_NUMBER))
+    return asks and session.policy._clear_yes(hearing.clean(turn.text))
+
+
 def _the_same_id(session: CallSession, caller_text: str) -> bool:
     """Only the two numbers he has checked already. The button for them can be tapped while he talks."""
     customer = session.policy.customer
@@ -774,13 +828,14 @@ async def _there(session: CallSession, task: asyncio.Task, seconds: float) -> bo
     return task.done()
 
 
-async def _ask(session: CallSession, turn: Turn, wrong: str = "") -> str | None:
-    """His answer, or None. When it takes long he says so, once, and goes on."""
+async def _ask(session: CallSession, turn: Turn, wrong: str = "", within: float = 0.0) -> str | None:
+    """His answer, or None. When it takes long he says so, once, and goes on. `within`: he can do without it, so it's asked once and for no longer."""
     if session.words_are_coming():
         await session.let_them_finish()
     if session.said_more.is_set():
         raise SaidMore
     began, bridged = time.monotonic(), session.bridged_turn == session.turn_index
+    waits_since = min(began, session.agent_started_at or began)  # A second request in one turn is a wait as well.
     told = " ".join(part for part in (turn.news, _sent(session), _looked_up(session), _ready(session)) if part)
     if wrong:
         told = f"your last answer wasn't spoken, because it {wrong}. Answer the caller again without that. For any figure, use a tool first or leave it out."
@@ -791,12 +846,12 @@ async def _ask(session: CallSession, turn: Turn, wrong: str = "") -> str | None:
         started = time.monotonic()
         task = asyncio.create_task(asyncio.to_thread(session._run_hermes, text, True))
         try:
-            if not bridged and not await _there(session, task, BRIDGE_SECONDS - (time.monotonic() - began)) and not session.they_speak():
+            if not bridged and not await _there(session, task, BRIDGE_SECONDS - (time.monotonic() - waits_since)) and not session.they_speak():
                 bridged, session.bridged_turn = True, session.turn_index
                 session.moment_turn = session.turn_index
                 await session._say_line(bridge(session), fixed=True)
                 await session._state("thinking")
-            most = min(ONE_TRY_SECONDS - (time.monotonic() - started), WAIT_SECONDS - (time.monotonic() - began))
+            most = min((within or ONE_TRY_SECONDS) - (time.monotonic() - started), WAIT_SECONDS - (time.monotonic() - began))
             if not await _there(session, task, max(0.5, most)):
                 raise TimeoutError
             result = task.result()
@@ -811,11 +866,13 @@ async def _ask(session: CallSession, turn: Turn, wrong: str = "") -> str | None:
             if backup.failed(exc) or backup.gemini_out():
                 await session._go_to_backup()
                 return None
-            if time.monotonic() - began < AGAIN_SECONDS:
+            if not within and time.monotonic() - began < AGAIN_SECONDS:
                 continue
             return None
         backup.worked()
         log.info("turn %s: the model took %.1f s", session.turn_index, time.monotonic() - started)
+        if _switched(session, turn):
+            raise SaidMore  # What it says now it says with the last one's talk in mind.
         messages = list(result.get("messages") or session.history)
         if note:  # That was us, and not something the caller said. Hermes joins it to their last words.
             messages = [{**message, "content": message["content"].replace(note, "").strip()} if note.strip() in str(message.get("content")) else message for message in messages]
@@ -855,12 +912,19 @@ def _true_ones(session: CallSession, said: str) -> tuple[list[str], str]:
             why = why or wrong[0]
         else:
             kept.append(sentence)
+    while why and kept and session.leads and (wrong := lead_guard.checked(session.state, " ".join(kept)))[1]:
+        kept.pop(min(len(wrong[0]), len(kept) - 1))  # "It has arrived", without the sentence that said what.
     return [*kept, ours] if ours else kept, why
 
 
 _WANTS_A_YES = re.compile(
     r"\b(?:could|can|would|will|just|simply|please)\b(?: you)?(?: \w+){0,2} (?:say|answer|reply|respond|confirm|give me|tell me)\b[^.?!]*\byes\b|^\W*(?:say|answer|reply|respond|confirm|give me)\b[^.?!]*\byes\b|"
     r"\b(?:needs?|requires?|waiting for|insists on)\b[^.?!]*\b(?:plain|simple|single|exact)\b[^.?!]*\byes\b|\bdo you (?:confirm|agree)\b|\b(?:a|one|your) (?:\w+,? ){0,3}[\"\u201c']?yes[\"\u201d']? (?:sends|and (?:it|i|we)|will|is all)\b|^\W*(?:so,? |then )?(?:send|swap) [^?]*\?", re.IGNORECASE
+)
+
+
+_WANTS_TO_KNOW = re.compile(  # "Did somebody tell you to do this?" The transfer waits for that, and not for "And you?".
+    r"\b(?:whose|who|told|tells?|telling|asked|asking|pressur\w*|push\w*|rush\w*|threat\w*|trust|met|seen|spoken?|talked|someone|somebody|anyone|anybody|safe|scam|police|bank|gift|sure|mean|meant|which|instead|still|right|know|really|or|wrong|change|name|country|amount|network|coins?)\b[^.?!]*\?", re.IGNORECASE
 )
 
 
@@ -879,10 +943,10 @@ def with_read_back(session: CallSession, answer: str) -> str:
     if ours and not after.strip():
         return answer
     twice = bool(session.turn) and session.turn.twice
-    owed = not ours and (twice or "?" not in answer) and _owes_it(session, prepared)
+    owed = not ours and (twice or not _WANTS_TO_KNOW.search(answer)) and _owes_it(session, prepared)
     if not ours and not owed and not asks(answer) and "Please confirm" not in answer:
         return answer
-    rest = [part for part in sentences(before) if not asks(part) and not part.startswith("Please confirm") and not (twice and owed and part.endswith("?"))]
+    rest = [part for part in sentences(before) if not asks(part) and not part.startswith("Please confirm") and not (owed and part.endswith("?"))]
     if rest and not owed and _this_turn(session, "look_up_rate", "look_at_account") and not _this_turn(session, "prepare_transfer"):
         return " ".join(rest)  # They asked about something else. A yes after it gets the read-back first.
     return " ".join([*(part for part in rest if not _says_it_too(part, prepared)), prepared.readback])

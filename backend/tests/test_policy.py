@@ -171,6 +171,16 @@ def test_who_wants_to_make_it_another_amount_gets_that_one_or_none(words):
     assert said_and_read_out_again(words, "No, send 250.") == "sent"
 
 
+@pytest.mark.parametrize("words, then", [
+    ("Yes, and also 50 to Priya in India.", "sent"), ("Yes, send it. And 50 dollars to Priya Shah in India.", "sent"), ("Okay, and another 50 to Priya in India.", "sent"),
+    *((words, "changed amount after the read-back") for words in ("Yes, and make it 50 to Maria.", "Yes, and 50 to Priya instead.", "Yes, but 50 to Priya.", "Yes, and not 250, 50 to Priya.", "Yes, 50 to Priya in India.", "Yes, then 50 to Maria.", "Yes, and make it 50.")),
+])
+def test_a_yes_and_another_one_leaves_the_first_as_it_was(words, then):
+    """It's read out anew before a yes to it counts. Until then no plain yes sent it any more."""
+    assert said_and_read_out_again(words) == then
+    assert said_and_read_out_again(words, "Make it 300.") == "changed amount after the read-back"
+
+
 @pytest.mark.parametrize("words", ["I said three times that.", "I told you, 3 times the amount."])
 def test_a_multiple_isnt_how_often(words):
     from app.policy import without_how_often
