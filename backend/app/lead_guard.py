@@ -97,6 +97,7 @@ def forget(state: CallState) -> None:
     state.fees.clear()
     state.minutes.clear()
     state.paid.clear()
+    state.warning = ("", "")
 
 
 def _close(one: float, other: float) -> bool:
@@ -193,7 +194,7 @@ def _is_so(claims: Any, payment: dict[str, Any], part: str) -> bool:
 def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
     claims = state.guard.claims
     prepared = state.policy.prepared
-    if prepared and sentence.strip() in sentences(prepared.readback):
+    if prepared and sentence.strip() in (*sentences(prepared.readback), *sentences(state.warning[1])):
         return None
     text = _DOLLARS_AND.sub(r"$\1.\2", sentence.replace("\u2019", "'"))
     text = _A_DOLLAR.sub("$1.00", text)

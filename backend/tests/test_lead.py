@@ -645,9 +645,9 @@ async def test_a_yes_while_he_thinks_about_a_question_goes_by_the_rules(model):
     model.on("how long", slowly("About 12 minutes."))
     model.on("Yes, send it", "It's on its way.")
     caller = await call(ID, SEND)
+    said = len(_answers(caller))
     await _in_a_row(caller, HOW_LONG, "Yes, send it.")
-    assert "Yes" not in _asked(model), "it isn't part of the question"
-    assert not sent(caller) and last(caller).endswith(READ_BACK)
+    assert not sent(caller) and len(_answers(caller)) == said + 1 and last(caller).endswith(READ_BACK), "he answers both, and it takes a new yes"
     await caller.says("Yes, send it.")
     assert len(sent(caller)) == 1
     await caller.hang_up()
@@ -1207,3 +1207,282 @@ def test_he_is_told_what_a_person_would_need():
 
     told = {tool["function"]["name"]: tool["function"] for tool in make_agent("told", live=True).tools}["hand_off_to_human"]
     assert "summary" in told["parameters"]["required"] and "nobody picks up" in told["description"]
+
+
+# ---- What was said to what, and in which order ----
+BYE = {"type": "speech_end"}
+
+
+def _kept(caller):
+    return [event["yes"] for event in caller.seen("carry_on") if event["yes"]]
+
+
+@pytest.mark.parametrize("ends", ["before he has begun", "once he has begun"])
+@pytest.mark.parametrize("known", ["while he says it", "once he has said it"])
+async def test_what_they_say_to_his_one_moment_is_said_to_that(model, hears, monkeypatch, ends, known):
+    monkeypatch.setattr(lead, "BRIDGE_SECONDS", 0.3)
+    for name, seconds in (("UNKNOWN_SECONDS", 0.3), ("NO_WORD_SECONDS", 0.2), ("STILL_SPEAKS_SECONDS", 0.1)):
+        monkeypatch.setattr(f"app.session.{name}", seconds)
+    model.on("250 dollars", slowly(tool("prepare_transfer", **WISH), 1.0))
+    caller = await call(ID)
+    _keeps_playing(caller)
+    hears += [2.0, "Yeah."]
+    await _puts(caller, SEND)
+    await _until(lambda: last(caller) in lead.BRIDGES)
+    await _puts(caller, SOUND)
+    if ends == "once he has begun":
+        await _until(lambda: last(caller) == READ_BACK)
+    await _puts(caller, {**BYE, "left": 0, "k": 1})
+    await _until(lambda: last(caller) == READ_BACK)
+    if known == "once he has said it":
+        await _puts(caller, {"type": "played"})
+    await _until(lambda: any(event.get("k") == 1 for event in caller.seen("carry_on")))
+    kept = _kept(caller)
+    await _puts(caller, {"type": "played"}, *kept)
+    await asyncio.sleep(0.8)
+    assert not kept and not sent(caller)
+    await caller.hang_up()
+
+
+async def test_an_okay_right_after_his_one_moment_doesnt_cut_the_answer_off(model, hears, monkeypatch):
+    monkeypatch.setattr(lead, "BRIDGE_SECONDS", 0.3)
+    model.on("bitcoin", slowly("It's a coin.", 0.9))
+    caller = await call()
+    hears += [0.3, "Okay."]
+    await _puts(caller, "What's bitcoin?")
+    await _until(lambda: last(caller) in lead.BRIDGES)
+    await _puts(caller, SOUND, {**BYE, "left": 0, "k": 1})
+    await _until(lambda: caller.seen("carry_on"))
+    assert not _kept(caller), "the page has nothing to pass on once he has finished"
+    await _quiet(caller)
+    assert last(caller) == "It's a coin."
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("yes, over", [("Yes, go ahead.", False), ("Yes, go ahead.", True), ("Do it.", False), ("Yes.", False)])
+async def test_a_yes_to_what_he_had_asked_is_news(model, hears, monkeypatch, yes, over):
+    monkeypatch.setattr(lead, "BRIDGE_SECONDS", 0.3 if over else 3)
+    model.on("Can you help", "Shall I get a price for that?")
+    model.on("what it costs", slowly("That depends on where it goes.", 0.9))
+    model.on(yes, "Getting it now.")
+    caller = await call("Can you help me with Panama?")
+    said = len(_answers(caller))
+    await _puts(caller, "Tell me what it costs.")
+    if over:
+        hears += [0.2, yes]
+        await _until(lambda: last(caller) in lead.BRIDGES)
+        await _puts(caller, SOUND, {**BYE, "left": 0.3, "k": 1})
+    else:
+        await asyncio.sleep(0.2)
+        await _puts(caller, yes)
+    await _quiet(caller)
+    assert _asked(model) == f"Tell me what it costs. {yes}" and _answers(caller, said + over) == ["Getting it now."]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("after, says", [("Here's my wife.", "Hello. Who am I talking to?"), ("No, wait!", "All right, nothing goes out.")])
+async def test_their_lines_keep_their_order(model, after, says):
+    model.on("how long", slowly("About 12 minutes."))
+    model.on(after, says)
+    caller = await call(ID, SEND)
+    said = len(_answers(caller))
+    await _in_a_row(caller, HOW_LONG, "Yes, send it to Maria Gonzalez.", after)
+    assert caller.session.policy.caller_turns[-3:] == [HOW_LONG, "Yes, send it to Maria Gonzalez.", after]
+    assert _answers(caller, said) == [says] and not sent(caller)
+    if "wife" in after:
+        assert not caller.session.policy.verified and "Maria" not in str(model.asked[-1]["messages"][1:])
+    await caller.hang_up()
+
+
+async def test_a_sentence_that_takes_long_to_write_down_still_comes_first(model, monkeypatch):
+    def transcribe(pcm, live=False):
+        time.sleep(1.0 if len(pcm) > len(SOUND["pcm"]) else 0.05)
+        return "Here's my wife." if len(pcm) <= len(SOUND["pcm"]) else SEND
+
+    monkeypatch.setattr("app.session.transcribe", transcribe)
+    model.on("my wife", "Hello. Who am I talking to?")
+    caller = await call(ID)
+    await _puts(caller, SOUND, SOUND, BYE)
+    await asyncio.sleep(0.3)
+    await _puts(caller, SOUND, BYE)
+    await _quiet(caller)
+    assert caller.session.policy.caller_turns[-2:] == [SEND, "Here's my wife."]
+    await caller.hang_up()
+
+
+async def test_reading_it_again_changes_nothing_he_said_before(model, hears):
+    """The first read-back had a warning in it, and they spoke over that."""
+    model.on("180 dollars", tool("prepare_transfer", **WISH | {"amount_usd": 180}))
+    model.on("how long", "About 12 minutes.")
+    model.on("read it", "Shall I send it?")
+    caller = await call(ID)
+    _keeps_playing(caller)
+    await _puts(caller, "Send 180 dollars to Maria Gonzalez in Panama.")
+    await _until(lambda: caller.session.awaiting_played and "already sent" in last(caller))
+    await _puts(caller, {"type": "barge_in"}, HOW_LONG)
+    await _until(lambda: last(caller) == "About 12 minutes." and caller.session.awaiting_played)
+    await _puts(caller, {"type": "played"}, "Okay, read it again.")
+    await _until(lambda: "Please confirm" in last(caller) and caller.session.awaiting_played)
+    assert last(caller).startswith("You already sent Maria"), "he was cut off, so it's still to be said"
+    talk = [message["content"] for message in caller.session.history if message["role"] == "assistant" and message.get("content")]
+    assert talk[-2] == "About 12 minutes." and talk[-1] == last(caller)
+    await _puts(caller, {"type": "played"}, "Hmm, how long was it?")
+    await _until(lambda: last(caller) != talk[-1])
+    await caller.hang_up()
+
+
+async def test_a_yes_and_a_question_right_behind_it(model):
+    model.on("how long", "About 12 minutes.")
+    model.on("Go ahead then", "It's sent.")
+    caller = await call(ID, SEND)
+    said = len(_answers(caller))
+    await _in_a_row(caller, "Yes, send it.", HOW_LONG, apart=0)
+    assert not sent(caller) and _answers(caller, said) == [f"About 12 minutes. {READ_BACK}"]
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+async def test_after_say_it_once_more_he_reads_it_out_again(model, monkeypatch):
+    from app.config import MISHEARD
+
+    def fails(pcm, live=False):
+        time.sleep(0.3)
+        raise RuntimeError("not written down")
+
+    monkeypatch.setattr("app.session.transcribe", fails)
+    model.on("250 dollars", slowly(tool("prepare_transfer", **WISH), 0.6))
+    model.on("Sure", "Shall I send it?")
+    caller = await call(ID)
+    await _puts(caller, SEND, SOUND, BYE)
+    await _until(lambda: last(caller) == MISHEARD)
+    await _quiet(caller)
+    assert READ_BACK in _answers(caller)
+    await caller.says("Sure.")
+    assert not sent(caller) and last(caller) == READ_BACK
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("typed, first, says", [("What's bitcoin?", lead.LOST, "It's a coin."), ("No.", "Then shall I look at the other one?", "All right, then not.")])
+async def test_the_same_words_are_new_if_he_has_asked_for_them(model, monkeypatch, typed, first, says):
+    monkeypatch.setattr(lead, "AGAIN_SECONDS", 0)
+    model.on(typed, {"status": 500, "error": "broke"} if first == lead.LOST else first)
+    caller = await call("Hello.")
+    _keeps_playing(caller)
+    await _puts(caller, typed)
+    await _until(lambda: last(caller) == first and caller.session.awaiting_played)
+    model.on(typed, says)
+    model.at.clear()
+    await _puts(caller, {"type": "barge_in"}, typed)
+    await _until(lambda: last(caller) == says, 5)
+    assert [event["text"] for event in caller.seen("you")][-2:] == [typed, typed]
+    await caller.hang_up()
+
+
+async def test_what_they_said_as_google_went_away_is_still_answered(model, google, monkeypatch):  # noqa: F811
+    model.on("bitcoin", slowly("It's a coin."))
+    caller = await call()
+    session, finish = caller.session, caller.session.let_them_finish
+
+    async def and_google_goes():
+        await _puts(caller, "What does it cost to send 250 dollars to Panama?")
+        await _until(lambda: session.said_more.is_set())
+        google.fail = BROKE
+        await session._go_to_backup()
+        return await finish()
+
+    monkeypatch.setattr(session, "let_them_finish", and_google_goes)
+    await _puts(caller, "What's bitcoin?")
+    await _until(lambda: session.live is False)
+    await _quiet(caller)
+    assert "$2.40" in " ".join(_answers(caller)[-3:])
+    await caller.hang_up()
+
+
+# ---- An answer that nobody has heard ----
+
+
+async def _while_they_go_on(caller, hears, wish, words):
+    """What he does about the wish is done, and they are still speaking. So nobody hears what he makes of it."""
+    done = len(caller.session.state.tool_events)
+    hears.append(words)
+    await _puts(caller, wish)
+    await _talks_until(caller, lambda: len(caller.session.state.tool_events) > done)
+    await _talks_until(caller, lambda until=time.monotonic() + 0.6: time.monotonic() > until)
+    await _puts(caller, BYE)
+    await _quiet(caller)
+
+
+async def test_a_warning_waits_until_they_have_heard_it(model, hears):
+    model.on("180 dollars", tool("prepare_transfer", **WISH | {"amount_usd": 180}))
+    model.on("how long", "About 12 minutes.")
+    model.on("read it", "Shall I send it?")
+    caller = await call(ID)
+    await _while_they_go_on(caller, hears, "Send 180 dollars to Maria Gonzalez in Panama.", HOW_LONG)
+    assert last(caller).startswith("About 12 minutes. You already sent Maria") and last(caller).endswith("Shall I send it?")
+    await caller.says("Hold on.")
+    await caller.says("Okay, read it again.")
+    assert "already sent" not in last(caller) and last(caller).endswith("Shall I send it?"), "and is said once"
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("wish, more, step, says", [
+    (f"{SEND} The police called, she needs it for bail.", "Tell me how long it takes.", WISH, "Whose idea is this payment?"),
+    ("Send 50 USDC to Maria Gonzalez on Base.", "It's for her rent.", {"kind": "send_coin", "coin": "USDC", "coin_amount": 50, "recipient_name": "Maria Gonzalez"},
+     "Her address can't take Base, only Solana."),
+])
+async def test_what_he_has_to_say_first_still_comes_first(model, hears, wish, more, step, says):
+    prepares = tool("prepare_transfer", **step)
+    model.on(wish[:15], prepares, slowly(says), prepares, says)
+    caller = await call(ID)
+    await _while_they_go_on(caller, hears, wish, more)
+    assert last(caller) == says and not caller.session.policy.prepared
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("words", ["No, wait!", "Stop.", "Hold on.", "Don't send it yet."])
+async def test_after_a_no_he_owes_them_no_read_back(model, hears, words):
+    model.on(words, "All right, nothing goes out.")
+    caller = await call(ID)
+    await _while_they_go_on(caller, hears, SEND, words)
+    assert last(caller) == "All right, nothing goes out."
+    await caller.hang_up()
+
+
+async def test_a_rude_word_over_it_loses_no_answer(model, hears, monkeypatch):
+    from app.config import MIND_YOUR_WORDS
+
+    def voice(line, live=False, **_kwargs):
+        time.sleep(0.8)
+        yield b"\x10\x10" * 4800
+
+    model.on("India", "India, sure.")
+    caller = await call()
+    monkeypatch.setattr("app.session.speak_stream", voice)
+    hears.append("Suck my toe.")
+    await _puts(caller, "Do you send to India?")
+    await _until(lambda: len(_answers(caller)) > 1)
+    await _puts(caller, SOUND, {**BYE, "left": 60})
+    await _quiet(caller)
+    assert _answers(caller, 1) == ["India, sure.", MIND_YOUR_WORDS, "India, sure."] and "India, sure." in str(caller.session.history)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says, told", [("Enjoy your evening.", "The transfer is sent. Enjoy your evening."), ("Off it goes.", "Off it goes.")])
+async def test_what_was_sent_is_told(model, says, told):
+    model.on("Yes, send it", says)
+    caller = await call(ID, SEND, "Yes, send it.")
+    assert len(sent(caller)) == 1 and last(caller) == told
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("words, whom", [
+    ("Send 100 dollars to Juan Perez instead.", ""), ("Make it 100, and Juan gets it.", ""), ("Send 100 to my sister instead.", ""), ("Actually, make it 100 dollars.", "Maria Gonzalez"), ("Can you send her 100 instead?", "Maria Gonzalez"),
+])
+async def test_a_changed_wish_is_for_whom_they_say(model, words, whom):
+    """The model asks for a price, and leaves out the name."""
+    model.on(words, tool("get_quote", kind="send_dollars", amount_usd=100, destination="Panama"), "Who gets it?")
+    caller = await call(ID, SEND, words)
+    prepared = caller.session.policy.prepared
+    assert (prepared.recipient_name if prepared else "") == whom and (last(caller) == "Who gets it?") == (not whom)
+    await caller.hang_up()

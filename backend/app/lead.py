@@ -181,10 +181,21 @@ def at_once(state: CallState, args: dict[str, Any]) -> dict[str, Any] | None:
         return None
     kind = str(args.get("kind") or "")
     alike = waiting and (waiting.kind or "send_dollars") == (kind or "send_dollars")
-    name = str(args.get("recipient_name") or "") or (waiting.recipient_name if waiting and alike else "")
+    name = str(args.get("recipient_name") or "") or (waiting.recipient_name if waiting and alike and not _names_another(policy, waiting) else "")
     if _unsaid(state, args) or kind not in coins.SWAPS and not (name and policy.said_the_name(name)):
         return None
     return prepare(state, {**args, "recipient_name": name})
+
+
+def _names_another(policy: PolicyEngine, waiting: Any) -> bool:
+    """"Send 100 to Juan Perez instead." The one that waits is for Maria. In doubt too: then he says himself whom it's for."""
+    from app import where
+    from app.first_names import FIRST_NAMES
+
+    since, ours = policy.caller_turns[waiting.prepared_at_turn :], waiting.recipient_name
+    named = [match[1].lower() for turn in since for match in where.TO_WHOM.finditer(turn)]
+    named += [word for turn in since for word in re.findall(r"[^\W\d_]+", turn.lower()) if word in FIRST_NAMES]
+    return policy._asked_for_another(since, only="name") or any(name not in ours.lower().split() and policy.relatives.get(name) != ours for name in named)
 
 
 def _unsaid(state: CallState, args: dict[str, Any]) -> dict[str, Any] | None:
@@ -378,13 +389,31 @@ class Turn:
     looked: list[tuple[str, dict[str, Any]]] = field(default_factory=list)  # What code has looked up for it.
     news: str = ""  # What code did, for him to know.
     added: int = 0  # How often they said more before they had heard a word of his.
-    cut: bool = False  # He didn't get to the end of his answer.
+    agreed: bool | None = None  # In what they added: a yes to the transfer that waits, or a no.
+    final: str = ""  # His answer.
+    cut: bool = False  # He didn't get to the end of it.
+    told: dict[str, Any] = field(default_factory=dict)  # What the rules had down as said when he began to think about it.
+
+
+_SAID_ONCE = ("whose_idea", "scam_asked_at", "cleared_at", "network_heard_at")
+
+
+def _told(policy: PolicyEngine) -> dict[str, Any]:
+    return {name: getattr(policy, name) for name in (*_SAID_ONCE, "network_kept", "sent_at_turn")}
+
+
+def take_back(policy: PolicyEngine, turn: Turn) -> None:
+    """Nobody has heard this answer. What the rules want said once isn't said yet. What was sent stays sent, and the network kept for the next one."""
+    same = turn.told.get("sent_at_turn") == policy.sent_at_turn
+    for name in (*_SAID_ONCE, *(["network_kept"] if same else [])):
+        setattr(policy, name, turn.told.get(name, getattr(policy, name)))
 
 
 async def answer(session: CallSession, turn: Turn) -> str:
     """What he says to all of it, once. What they say before they have heard a word belongs to it as well: on real calls it waited in line, and was
     answered 7 to 18 seconds later. The money rules, the tools and the check of each sentence are the same as on every call."""
     while True:
+        turn.told = _told(session.policy)
         try:
             line = await _answer(session, turn)
             if not await session.let_them_finish():
@@ -392,6 +421,7 @@ async def answer(session: CallSession, turn: Turn) -> str:
                 return line
         except SaidMore:
             session._replace_agent()  # It's still at the first half, so it loses the call's tools for good.
+        take_back(session.policy, turn)
         await session._emit_tools()  # What it has done comes before what they said since.
         await session.take_in_more(turn)
         log.info("turn %s: they said more, so he thinks about all of it", session.turn_index)
@@ -412,18 +442,20 @@ async def _by_code(session: CallSession, turn: Turn) -> str:
         if result.get("allowed"):
             turn.news = ""  # `_sent` tells him.
         elif session.said_more.is_set():
-            turn.news = "The caller said yes and went on talking, so nothing was sent."
+            turn.news, turn.agreed = "The caller said yes and went on talking, so nothing was sent.", True
         elif session.policy.prepared and result.get("reason") in _ASK_AGAIN and (again := await asyncio.to_thread(_ready_again, session)):
             session._because("the code", "a yes that came too late for the read-back, so he reads it out again")
-            return session._note_turn(turn.text, f"Let me read that once more, so we both mean the same thing. {again}")
+            return session._note_turn(turn.text, _with_the_warning(session, f"Let me read that once more, so we both mean the same thing. {again}"))
         else:
             turn.news = f"The caller said yes, but nothing was sent: {result.get('reason')}. Tell them, and what can be done."
     elif session.policy.prepared and _the_same_id(session, turn.text) and (again := await asyncio.to_thread(_ready_again, session)):
         session._because("the code", "the same two numbers once more, so he goes on with the read-back")
-        return session._note_turn(turn.text, f"Got those already. {again}")
+        return session._note_turn(turn.text, _with_the_warning(session, f"Got those already. {again}"))
     elif (desk := session._identity_turn(turn.text)) and desk.phone and turn.checked != (desk.customer, desk.phone):
         turn.checked = (desk.customer, desk.phone)
         turn.news = await asyncio.to_thread(_check_the_id, session, desk)
+    elif turn.agreed and session.policy.prepared:
+        turn.news = "They have also said yes to the transfer, but only after something else. So nothing is sent yet, and code reads it out once more after your answer."
     return ""
 
 
@@ -501,7 +533,7 @@ async def _answer(session: CallSession, turn: Turn) -> str:
         session._replaced("The model", f"asked again: {wrong}", first, " ".join(kept))
     elif wrong:
         session._replaced("The guard", f"left out a sentence: {wrong}", said, " ".join(kept))
-    line = with_read_back(session, " ".join(_and_nobody_picks_up(session, kept)))
+    line = _with_the_warning(session, with_read_back(session, " ".join(_and_its_done(session, _and_nobody_picks_up(session, kept)))))
     if not line:
         line = _sent_plainly(session) or (TANGLED if session.policy.verified else WHO_IS_IT)
     if session.history and session.history[-1].get("role") == "assistant":
@@ -524,6 +556,26 @@ def _and_nobody_picks_up(session: CallSession, kept: list[str]) -> list[str]:
     prepared = session.policy.prepared
     at = len(kept) - 1 if prepared and kept and kept[-1] == prepared.readback else len(kept)  # The read-back stays last.
     return [*kept[:at], NOBODY, *kept[at:]]
+
+
+_SAYS_DONE = re.compile(
+    r"\b(?:sent|sending|on (?:its|the) way|off it goes|gone|goes? out|went|done|through|swapped|moved|transferred|arriv\w*|land\w*|(?:should|will|'ll) have|has it|complete\w*|confirmed|all set)\b", re.IGNORECASE
+)
+
+
+def _and_its_done(session: CallSession, kept: list[str]) -> list[str]:
+    """Money that has moved is told, whatever else he answers."""
+    if not kept or not _sent(session) or any(_SAYS_DONE.search(part) for part in kept):
+        return kept
+    return [sentences(_sent_plainly(session))[0], *kept]
+
+
+def _with_the_warning(session: CallSession, line: str) -> str:
+    """What looked like a slip is said once, right before the read-back. If they went on talking, nobody has heard it yet."""
+    readback, warning = session.state.warning
+    if not warning or readback not in line or warning in line:
+        return line
+    return line.replace(readback, f"{warning} {readback}")
 
 
 def _this_turn(session: CallSession, *names: str) -> list[dict[str, Any]]:
@@ -698,7 +750,7 @@ def with_read_back(session: CallSession, answer: str) -> str:
     before, ours, after = answer.partition(prepared.readback)
     if ours and not after.strip():
         return answer
-    owed = not ours and "?" not in answer and _never_read_out(session, prepared)
+    owed = not ours and "?" not in answer and _owes_it(session, prepared)
     if not ours and not owed and not _ASKS_TO_SEND.search(answer) and "Please confirm" not in answer:
         return answer
     rest = [part for part in sentences(before) if not _ASKS_TO_SEND.search(part) and not part.startswith("Please confirm")]
@@ -707,10 +759,12 @@ def with_read_back(session: CallSession, answer: str) -> str:
     return " ".join([*(part for part in rest if not _says_it_too(part, prepared)), prepared.readback])
 
 
-def _never_read_out(session: CallSession, prepared: Any) -> bool:
-    """It was made ready for what they said first, and then they said more. He still owes them the read-back."""
-    made = _this_turn(session, "prepare_transfer") if session.turn and session.turn.added else []
-    return any(one["result"].get("transfer_id") == prepared.transfer_id for one in made)
+def _owes_it(session: CallSession, prepared: Any) -> bool:
+    """It was made ready for what they said first, and then they said more, or a yes to it was part of that. Not after a "no, wait"."""
+    turn = session.turn
+    if not turn or not turn.added or turn.agreed is False:
+        return False
+    return bool(turn.agreed) or any(one["result"].get("transfer_id") == prepared.transfer_id for one in _this_turn(session, "prepare_transfer"))
 
 
 def _says_it_too(sentence: str, prepared: Any) -> bool:

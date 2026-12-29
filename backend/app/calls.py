@@ -99,6 +99,7 @@ class CallState:
     fees: list[float] = field(default_factory=list)
     minutes: list[float] = field(default_factory=list)
     paid: dict[str, dict[str, Any]] = field(default_factory=dict)  # Their payments that he has seen on this call, each with a status of its own.
+    warning: tuple[str, str] = ("", "")  # A read-back, and what has to be said before it, until they have heard that.
     leading: bool = False  # The model leads this turn (`lead`). The script asks its own way.
     told_pick: bool = False  # He has said that he compared the ways.
     trace: tracing.CallTrace | tracing.NoTrace = tracing.OFF
@@ -332,6 +333,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         state.guard.learned(result)
         if state.leading:
             lead_guard.remember(state, result)
+            if result.get("heads_up"):
+                state.warning = (str(result.get("readback")), str(result["heads_up"]))
         if name == "confirm_transfer" and result.get("allowed"):
             state.guard.confirmed()
         dropped = quoted and not state.policy.open_quotes and name == "verify_caller"
