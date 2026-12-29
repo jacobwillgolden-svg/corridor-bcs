@@ -283,6 +283,9 @@ class CallSession:
         self.moment_turn = 0  # In which he last asked them for a moment.
         self.silent_yet = self.cut_waits = False  # His voice is being made, and nothing of the line has been heard. And they have typed over that.
         self.sounds_until = 0.0  # When all that he has said so far will have been heard.
+        self.silence: asyncio.Task | None = None  # Waits for them to say something, and he speaks up if they don't. While the model leads.
+        self.spoke_up = 0  # How often he has, since they last said anything,
+        self.silent_after = -1  # which was after so many lines of theirs.
         self.bridge_from = int(self.call_id, 16) % len(lead.BRIDGES)  # Not the same first one on every call.
 
     async def run(self, live: bool = False, backup: bool = False) -> None:
@@ -343,7 +346,7 @@ class CallSession:
             limits.tts.release(self.call_id)
             self.played.set()
             replace_agent(self.state, f"{self.call_id}-over")  # A late tool call can't act for a call that has ended.
-            for task in (*self.tasks, *self.listening):
+            for task in (*self.tasks, *self.listening, *([self.silence] if self.silence else [])):
                 task.cancel()
             self._stop_agent()
             self.ears.close()
@@ -1607,6 +1610,8 @@ class CallSession:
         if self.maybe_yes == self.turn_index and heard and self.policy.prepared:
             self._start(self._ask_again(loud.BE_CERTAIN, "something like a yes was heard over his last words", noisy=False))
         await self._state("listening")
+        if heard and self.leads:
+            lead.mind_the_silence(self)
         return heard
 
     async def _until_played(self) -> bool:

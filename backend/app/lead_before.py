@@ -153,7 +153,7 @@ _THERE_IS_ONE = re.compile(
 )
 _KNOWS_THE_ID = re.compile(rf"\bi (?:do |already |certainly |definitely )*(?:know|recogni[sz]e|remember|'ve seen|have seen|'ve heard of|found|spotted) (?:that|this|your|the|those|these) (?:\w+ )?{_ID}\b|\b(?:i|we) (?:do |already )*(?:know|recogni[sz]e|remember) (?:you\b(?=\W*(?:$|from|already|well|by|and|now))|your (?:voice|name)|that (?:voice|name)|who you are\b)", _I)
 _AGAIN = re.compile(
-    r"\bwelcome back\b|\b(?:good|nice|great|lovely|glad|always (?:good|nice|a pleasure)|a pleasure)\b(?: \w+)? to (?:have|see|hear|hear from|speak to|speak with|talk to) you (?:back|again|once more)\b|\bback again\b|\blong time no\b|\bas (?:always|usual|last time)\b(?=\W*$)|"
+    r"\bwelcome back\b|\b(?:good|nice|great|lovely|glad|always (?:good|nice|a pleasure)|a pleasure)\b(?: \w+)? to (?:have|see|hear|hear from|speak to|speak with|talk to) you (?:back|again|once more)\b|\bback again\b|\blong time no\b|\b(?:same|you|send\w*|dollars|to (?-i:[A-Z])\w+|to (?:her|him|them))\b[^.?!]{0,24}\bas (?:always|usual|last time)\b(?=\W*$)|"
     r"\byou(?:'ve| have) (?:\w+ )?(?:been|used|sent|called|worked|dealt|banked|done|bought)\b[^.?!]*\b(?:us\b|before\b|with me\b|with this desk\b|for (?:years|months|ages)|since (?!we\b|you\b)|last (?:week|month|time|year))|"
     r"\b(?:we|you and i|i)(?:'ve| have)? (?:already )?(?:spoken|talked|met|spoke|chatted|done this)\b[^.?!]*\b(?:before|last|again|yesterday|already)\b|\b(?:same|just) (?:thing |one |person )?as (?:last time|always|usual|before)\b|\byour usual\b|"
     r"\byou(?:'re| are) (?:\w+ )?(?:one of our|a|an|our|my) (?:\w+ )?(?:long[- ]?(?:time|standing)|regulars?|loyal|returning|existing|favou?rite|valued|best|trusted|known|old)\b|\byou(?:'re| are) (?:one of (?:ours|our)|a regular)\b", _I

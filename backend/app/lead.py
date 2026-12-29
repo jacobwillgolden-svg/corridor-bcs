@@ -41,6 +41,10 @@ MOST_TOKENS = 1000  # His thinking is counted in it.
 
 HELLO = "Corridor, hello. I've read the fine print, so you don't have to. What can I do for you?"
 LOST = "Sorry, I lost my thread for a second there. Say that again for me?"
+SPEAKS_UP = ("Still there?", "Are you still with me?")  # When the model has no words for it.
+# So long nobody says anything before he speaks up. He has asked something; he hasn't; they look for the two numbers; they have asked him to wait.
+SILENT_SECONDS, SAID_SECONDS, LOOKS_SECONDS, HOLDS_SECONDS = 14.0, 22.0, 25.0, 45.0
+MOST_TIMES = 2  # In one silence.
 TANGLED = "I got tangled up in my own fine print there. Ask me that once more?"
 _YOUR_ID = "What's your customer ID, and the last four digits of your phone?"
 TELL_WHO = f"I can only tell you that once I know who you are. {_YOUR_ID}"
@@ -1204,3 +1208,103 @@ def lead_in(messages: list[dict[str, Any]]) -> str:
             said = [part for part in sentences(str(message.get("content") or "").strip()) if not _FIGURE.search(part)]
             return " ".join(said[:2])
     return ""
+
+
+# ---- Nobody says anything ----
+
+
+_ASKS_TO_WAIT = re.compile(
+    r"\b(?:hold on|hang on|wait|(?:one|a|two|just a|give me a|half a) (?:second|sec|moment|minute|min)s?|be right back|brb|back in a|at the door|(?:the|my) (?:door|phone|kettle|kids?)|let me (?:check|look|find|get|see|think|ask)|looking for|i'll (?:check|look|ask|get it))\b", re.IGNORECASE
+)
+
+
+def _how_long_silent(session: CallSession) -> float:
+    heard = session.policy.caller_turns[-1] if session.policy.caller_turns else ""
+    if _ASKS_TO_WAIT.search(heard):
+        return HOLDS_SECONDS
+    if not session.policy.verified and lead_guard._ASKS_FOR_THE_TWO.search(session.line):
+        return LOOKS_SECONDS
+    return SILENT_SECONDS if session.line.rstrip().endswith("?") else SAID_SECONDS
+
+
+def mind_the_silence(session: CallSession) -> None:
+    """They have heard him out. If they say nothing for long he speaks up, as anybody would, and picks up what is open."""
+    if session.silence and session.silence is not asyncio.current_task():
+        session.silence.cancel()
+    session.silence = asyncio.create_task(_silence(session, session.turn_index, session.asked))
+
+
+async def _silence(session: CallSession, turn: int, asked: int) -> None:
+    said = len(session.policy.caller_turns)
+    if session.silent_after != said:
+        session.spoke_up, session.silent_after = 0, said  # They have said something since.
+    if session.spoke_up >= (1 if session.policy.prepared else MOST_TIMES):
+        return  # A yes is for what they heard last. A word of his after the read-back would take it away from them.
+    since, most = time.monotonic(), _how_long_silent(session)
+    while time.monotonic() - max(since, session.sound_at) < most or _somebody_speaks(session):
+        await asyncio.sleep(min(0.25, most / 4))
+        if session.turn_index != turn or session.ended or session.closing or not session.leads:
+            return
+        if session.asked != asked:
+            since, asked = time.monotonic(), session.asked  # A noise. If it was a word, there's a new turn soon.
+    session._start(speak_up(session, turn))
+
+
+def _somebody_speaks(session: CallSession) -> bool:
+    return bool(session.they_speak() or session.waiting or session.said_more.is_set())
+
+
+async def speak_up(session: CallSession, turn: int) -> None:
+    """One thing about what is open, in his own words. A transfer that waits is read out again, because a yes counts only for what they heard last."""
+    async with session.turn_lock:
+        if session.turn_index != turn or session.closing or session.ended or _somebody_speaks(session):
+            return
+        session.spoke_up += 1
+        session.turn_index += 1
+        session.muted, session.turns_tools, policy = False, len(session.state.tool_events), session.policy
+        before, asked = policy.line, policy.asked.get(len(policy.caller_turns))
+        session.trace.note("turn", by="silence")
+        session._because("the silence", "they have said nothing for a while, so he speaks up")
+        prepared, own, set_line = policy.prepared, "", SPEAKS_UP[(session.spoke_up - 1 + session.bridge_from) % len(SPEAKS_UP)]
+        if prepared:
+            again = await asyncio.to_thread(_ready_again, session)
+            line = f"{set_line} {again}" if again else ""
+        else:
+            own = await _his_own_words(session)
+            line = own or set_line
+        if not line or _somebody_speaks(session):
+            return  # They were a moment faster, and get their answer.
+        _add_to_the_talk(session, line)
+        await session._speak_checked(line)
+        if not own and not prepared:  # "Still there?" "Panama." That answers what he had asked before.
+            policy.line, policy.asked[len(policy.caller_turns)] = before, asked or ""
+        await session._finish_turn()
+
+
+NOBODY_SPEAKS = (
+    "They have said nothing for a while. Say one short thing: ask again what you still need from them, in other words than before, or say what is still open. If nothing is open, ask whether they're still there. "
+    "Use no tool and give no figure."
+)
+
+
+async def _his_own_words(session: CallSession) -> str:
+    """Nothing if he takes too long, or if none of it may be said. Then a set line does."""
+    task = asyncio.create_task(asyncio.to_thread(session._run_hermes, f"{NOTE}{NOBODY_SPEAKS}]", True))
+    until = time.monotonic() + SECOND_SECONDS
+    while not task.done() and time.monotonic() < until and not _somebody_speaks(session):
+        await asyncio.sleep(0.02)
+    if not task.done() or task.cancelled() or task.exception():
+        task.cancel()
+        session._replace_agent()
+        return ""
+    if session.state.tool_events[session.turns_tools :]:
+        session._replace_agent()  # He was only to say something.
+        return ""
+    said, _ = _true_ones(session, str(task.result().get("final_response") or ""))
+    return " ".join(said[:2])
+
+
+def _add_to_the_talk(session: CallSession, line: str) -> None:
+    """Two answers in a row, one behind the other. The model reads them as one."""
+    if session.history and session.history[-1].get("role") == "assistant" and isinstance(session.history[-1].get("content"), str):
+        session.history[-1] = {**session.history[-1], "content": f"{session.history[-1]['content']} {line}".strip()}

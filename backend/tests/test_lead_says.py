@@ -17,7 +17,7 @@ from tests.lead_states import MAKE
 def _ours():
     from app import config
 
-    from_lead = [getattr(lead, name) for name in ("HELLO", "LOST", "TANGLED", "TELL_WHO", "DO_WHO", "NOTHING_YET", "TWO_VERSIONS", "NOBODY")] + [*lead.BRIDGES, *lead.ONCE_MORE, *lead.READS_AGAIN, "Got those already."]
+    from_lead = [getattr(lead, name) for name in ("HELLO", "LOST", "TANGLED", "TELL_WHO", "DO_WHO", "NOTHING_YET", "TWO_VERSIONS", "NOBODY")] + [*lead.BRIDGES, *lead.ONCE_MORE, *lead.READS_AGAIN, *lead.SPEAKS_UP, "Got those already."]
     from_loud = [loud.BE_CERTAIN, loud.WHICH_NUMBER, loud.COME_CLOSER, loud.TYPE_IT]
     return [*from_lead, *from_loud, config.MISHEARD, config.MIND_YOUR_WORDS, config.RUDE_GOODBYE, config.CANT_HEAR, config.OUT_OF_TIME, config.ENOUGH]
 
@@ -92,3 +92,109 @@ def test_a_rate_he_has_looked_up_may_be_reckoned_with():
     assert checked(state, f"That's about {100 * rate:,.0f} rupees.")[1] is None
     assert checked(state, f"$100 would be {100 * rate:,.2f} rupees.")[1] is None
     assert checked(state, f"That's about {112 * rate:,.0f} rupees.")[1]
+
+
+SMALL_TALK = """
+    Dry, as always.
+    I'm folded and well, as usual.
+    Paper-thin, as always.
+    Good to hear.
+    Glad you asked.
+    Good question for a rainy day.
+    I've been here the whole time.
+    You've got a good ear.
+    You've made my day.
+    You've come to the right place.
+    You're right.
+    You're quick.
+    You're very kind.
+    You're funny.
+    That's fair.
+    That's a new one.
+    That's you all over, straight to the point.
+    I know the feeling.
+    I know a thing or two about fees.
+    I see.
+    I see what you mean.
+    I remember when bitcoin was a rumor.
+    I've read worse.
+    I've seen every kind of paper there is.
+    I've got all day.
+    I've got the time if you have.
+    I've told you the fee, and now I'll shut up.
+    I've heard that one before, and I still like it.
+    There's no such thing as a silly question.
+    There's always a catch, and here it's the fee.
+    There's nothing to sign.
+    Everybody's nervous the first time.
+    Someone's hungry.
+    It's been a long day for paper.
+    It's a long story, folded twice.
+    Tomorrow's another day.
+    Have a good weekend.
+    Enjoy your lunch.
+    Say hello to your sister from me.
+    Your sister's lucky to have you.
+    Your mother will be pleased.
+    Your English is better than my origami.
+    Your call, really.
+    Your turn.
+    My mother was a phone book.
+    Monday's my least favorite, everything's stapled.
+    Nobody likes fees, least of all me.
+    Nobody reads the fine print, that's why I'm here.
+    Banks love a Friday, nothing happens till Monday.
+    I'd offer you tea, but I go soggy.
+    I work nights, weekends and in the rain, if it's dry.
+    You sound tired.
+    You sound like you're in a hurry.
+    You had me at hello.
+    You said Panama, right?
+    You were saying?
+    Go on, I'm listening.
+    Sorry, I talked over you.
+    Sorry, that was me.
+    My fault.
+    Let me put that better.
+    Let me say that again, slower.
+    In short, yes.
+    In short, no.
+    Not that I know of.
+    Not here, no.
+    Yes and no.
+    It depends.
+    Could be.
+    Who knows.
+    Beats me.
+    Fair point.
+    Noted.
+    Deal.
+    Easy.
+    Gladly.
+    With pleasure.
+    Right away.
+    Nicely done.
+    Well spotted.
+    Ouch.
+    Ha, no.
+    Aha.
+    Hm, let me think.
+    One thing at a time, then.
+    First things first.
+    Speaking of money, what's this for?
+    What brings you here?
+    What's on your mind?
+    How's your day going?
+    Are you sitting comfortably?
+    Do you want the short answer or the long one?
+    Is it raining where you are?
+    Shall I explain it another way?
+    Would it help if I went slower?
+    Is it for something nice?
+"""
+
+
+@pytest.mark.parametrize("name", MAKE)
+def test_nothing_stops_his_small_talk(name):
+    wrong = [line for line in (one.strip() for one in SMALL_TALK.strip().splitlines()) if checked(MAKE[name](), line)[1]]
+    assert not wrong

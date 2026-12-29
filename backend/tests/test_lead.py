@@ -2561,3 +2561,87 @@ async def test_where_were_we(model, comes_back):
     await caller.says("Yes, send it.")
     assert len(sent(caller)) == 1
     await caller.hang_up()
+
+
+# ---- Nobody says anything ----
+@pytest.fixture
+def soon(monkeypatch):
+    for name in ("SILENT_SECONDS", "SAID_SECONDS", "LOOKS_SECONDS"):
+        monkeypatch.setattr(lead, name, 0.4)
+
+
+async def _speaks_up(caller, times=1, within=4.0):
+    """He says something by himself, and they hear it to its end."""
+    before = len(caller.seen("turn"))
+    until = time.monotonic() + within
+    while len(caller.seen("turn")) < before + times and time.monotonic() < until:
+        await asyncio.sleep(0.02)
+    await asyncio.sleep(0.05)
+    caller.turns = len(caller.seen("turn"))
+    return caller.turns - before
+
+
+async def test_when_they_say_nothing_he_picks_up_what_is_open(model, soon):
+    model.on("said nothing for a while", "Which country does she live in, by the way?", "No hurry. Panama, Colombia, somewhere else?")
+    model.on("to my sister", "Gladly. Where does she live?")
+    caller = await call(ID, "I want to send 200 dollars to my sister Maria Gonzalez.")
+    assert await _speaks_up(caller) == 1 and last(caller) == "Which country does she live in, by the way?"
+    assert await _speaks_up(caller) == 1 and last(caller) == "No hurry. Panama, Colombia, somewhere else?"
+    assert await _speaks_up(caller, within=1.5) == 0, "twice is enough"
+    model.on("Panama", tool("prepare_transfer", **{**WISH, "amount_usd": 200}))
+    await caller.says("Panama.")
+    assert "send $200 to Maria Gonzalez in Panama" in last(caller)
+    assert "said nothing" not in str(caller.session.history)
+    await caller.hang_up()
+
+
+async def test_a_transfer_that_waits_is_read_out_again_and_only_once(model, soon):
+    """"Still there?" alone would stand between the read-back and their yes."""
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, SEND)
+    assert await _speaks_up(caller) == 1
+    assert last(caller).endswith(READ_BACK) and last(caller).removesuffix(READ_BACK).strip() in lead.SPEAKS_UP
+    assert await _speaks_up(caller, within=1.5) == 0 and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", [tool("confirm_transfer", transfer_id="PREP-0001"), tool("prepare_transfer", **WISH), "It's sent.", slowly("Too late.", 1.5)])
+async def test_whatever_the_model_does_in_a_silence_a_set_line_stands_in(model, soon, monkeypatch, says):
+    monkeypatch.setattr(lead, "SECOND_SECONDS", 0.8)
+    model.on("said nothing for a while", says, "Fine.")
+    caller = await call(ID, "Hm.")
+    assert await _speaks_up(caller) == 1
+    assert last(caller) in lead.SPEAKS_UP and not sent(caller)
+    await caller.hang_up()
+
+
+async def test_still_there_changes_nothing_of_what_he_had_asked(model, soon):
+    model.on("said nothing for a while", "It's sent.")
+    model.on("my sister", "Which country is she in?")
+    model.on("Panama", tool("prepare_transfer", **{**WISH, "amount_usd": 200}))
+    caller = await call(ID, "200 dollars to my sister Maria Gonzalez.")
+    assert await _speaks_up(caller) == 1 and last(caller) in lead.SPEAKS_UP
+    await caller.says("Panama.")
+    assert "send $200 to Maria Gonzalez in Panama" in last(caller)
+    await caller.hang_up()
+
+
+async def test_somebody_who_asked_him_to_wait_is_left_alone_for_longer(model, soon):
+    model.on("Hold on", "Take your time.")
+    model.on("What's", "Dry, as always.")
+    caller = await call("Hold on, I need my glasses.")
+    assert await _speaks_up(caller, within=1.5) == 0
+    await caller.hang_up()
+
+
+async def test_what_they_say_just_then_comes_first(model, soon):
+    model.on("said nothing for a while", slowly("Still thinking?", 0.7))
+    model.on("weather", "Dry, as always.")
+    caller = await call("Hm.")
+    while not caller.session.spoke_up:
+        await asyncio.sleep(0.02)
+    await caller.says("How's the weather?")
+    assert last(caller) == "Dry, as always." and "Still thinking?" not in str(caller.seen("agent"))
+    await caller.hang_up()
