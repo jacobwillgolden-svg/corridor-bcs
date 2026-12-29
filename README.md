@@ -183,6 +183,7 @@ All settings are environment variables. `.env.example` lists the common ones.
 | `LANGFUSE_BASE_URL` | empty | The Langfuse region or server, such as `https://us.cloud.langfuse.com`. Without it nothing is sent. |
 | `LANGFUSE_SAMPLE_RATE` | 1 | Share of calls that is traced, from 0 to 1. |
 | `TTS_SECOND` | empty | `gemini-3.8-flash-lite-tts` lets a second Google voice model, Gemini Flash-Lite TTS, go on when the first has used up its day. |
+| `TTS_LINES_PER_DAY` / `TTS_LINES_PER_MINUTE` | 100 / 10 | New lines each voice model may make. Google AI Studio shows what an account has. Under 5 a day or 2 a minute he hardly speaks. |
 | `DATABASE_PATH` | `corridor.db` | Call log. Daily counts are kept next to it, so a restart doesn't reset them. |
 | `SAID_DIR` | empty | Folder where lines the voice has made are kept. Without it only the latest 60 are, until the next restart. |
 
