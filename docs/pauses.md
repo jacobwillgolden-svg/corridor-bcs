@@ -70,15 +70,18 @@ said and what went out looks for a payment too many. It's shown four planted fau
 
 ## What it costs
 
-| | Extra requests on a normal call | On a bad day |
+| | On a normal call | On a bad day |
 | --- | --- | --- |
-| The model, asked again after 2.3 s | about one in forty requests, by the times of the stand-in | one or two for each answer that hangs |
-| The voice, asked again after 1.8 s | none | one for each line that hangs or fails, as many as before |
-| The recording | none | none more than before, only sooner |
-| Lines kept for silence | none; 14 lines are made once, on the first day, while nobody calls | none |
+| The model, asked again after 2.3 s | nothing in the stand-in's normal calls. By its spread about one request in forty is that slow. | one or two more for each answer that hangs |
+| The voice, asked again after 1.8 s | nothing | one more for a line that hangs or fails, as many as before |
+| The recording | nothing | as many as before, only sooner |
+| Lines kept for silence | nothing. 14 lines are made once, while nobody calls (`SAID_DIR` has to be set, or they are gone with the next start). | nothing |
 
 The server's log says when it happened: `the model: asked 2 times, and no. 2 answered after 3.6 s`. If that stands there often on good days, 2.3 s is too
 short for the real thing.
+
+**Left out:** to begin with the first sentence while the rest is still being written. It would need a second line of the voice for most answers, and the
+day has a hundred. And the check of an answer looks at all of it.
 
 ## Measured
 
@@ -86,7 +89,7 @@ short for the real thing.
 to the real server as the page does.
 
 ```sh
-hermes/src/.venv/bin/python tools/bad_day/run.py                 # Every kind of day, 41 calls, about three minutes.
+hermes/src/.venv/bin/python tools/bad_day/run.py                 # Every kind of day, 44 calls, about three minutes.
 hermes/src/.venv/bin/python tools/bad_day/run.py --only model    # One of them.
 hermes/src/.venv/bin/python tools/bad_day/caller.py --bad model:hang:once --bad voice:any:0.2   # One call, as JSON.
 ```

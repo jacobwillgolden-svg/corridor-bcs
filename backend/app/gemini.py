@@ -269,7 +269,7 @@ def _refused(model: str, exc: Exception) -> bool:
 def warm_up(others: tuple[str, ...] = ()) -> None:
     """The greeting, ready before the first call. And of the `others` those that are kept, so that nobody waits for a cold disk in the middle of a call."""
     try:
-        for _ in speak_stream(lead.HELLO if lead.ON else HELLO, True, greeting=True):
+        for _ in speak_stream(lead.HELLO if lead.ON else HELLO, True, greeting=True, late=LATE_VOICE_SECONDS):  # Somebody may be calling already.
             pass
     except Exception as exc:
         log.warning("the greeting isn't ready: %s", type(exc).__name__)
