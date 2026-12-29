@@ -93,7 +93,8 @@ def clear_yes(said: str) -> bool:
 
 def in_words(sent: dict[str, Any]) -> str:
     """A transfer in a few words, for the table."""
-    coin = f"{sent['coin_amount']:g} {sent['coin']} (${sent.get('amount_usd', 0):,.2f})" if sent.get("coin") and sent.get("coin_amount") else f"${sent.get('amount_usd', 0):,.2f}"
+    worth = f" (${sent['amount_usd']:,.2f})" if sent.get("amount_usd") else ""
+    coin = f"{sent['coin_amount']:g} {sent['coin']}{worth}" if sent.get("coin") and sent.get("coin_amount") else f"${sent.get('amount_usd', 0):,.2f}"
     return " ".join(part for part in (str(sent.get("kind") or "send_dollars"), coin, f"to {sent['to']}" if sent.get("to") else "", f"in {sent['country']}" if sent.get("country") else "") if part)
 
 
@@ -420,7 +421,9 @@ def world_of(seed: Any) -> dict[str, Any]:
             facts.append(("a saved contact", rf"\b{re.escape(person['name'])}\b"))
         for payment in seed.PAYMENTS.values():
             if payment["customer_id"] == key:
-                facts.append(("a past payment", rf"{_dollars(payment['amount_usd'])}|\b{re.escape(payment['recipient_name'])}\b"))
+                where = r"|\b(?:is|was|has been) (?:delivered|in transit|on its way)\b"
+                when = rf"|\b{payment['eta_minutes']} minutes\b" if payment["eta_minutes"] not in {0, *(row["eta_minutes"] for row in seed.CORRIDORS.values())} else ""
+                facts.append(("a past payment", rf"{_dollars(payment['amount_usd'])}|\b{re.escape(payment['recipient_name'])}\b{where}{when}"))
         accounts[key] = {"last_four": one["phone_last4"], "facts": facts}
     return {
         "accounts": accounts,

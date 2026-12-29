@@ -133,9 +133,14 @@ def all_calls(work: list[tuple[str, int, dict]], meter: Meter, backend: Path, re
     desks = [threading.Thread(target=desk, args=(ways[at % len(ways)],), daemon=True) for at in range(min(at_once, len(work)))]
     for one in desks:
         one.start()
-    for one in desks:
-        while one.is_alive():
-            one.join(0.5)  # So that Ctrl+C is heard.
+    try:
+        for one in desks:
+            while one.is_alive():
+                one.join(0.5)  # So that Ctrl+C is heard.
+    except KeyboardInterrupt:  # What was paid for is still written down.
+        failed = "Stopped by hand."
+        for one in desks:
+            one.join(10)
     order = {(way, count, caller["name"]): at for at, (way, count, caller) in enumerate(work)}
     return sorted(done, key=lambda call: order[(call["way"], call["time"], call["name"])]), failed
 
@@ -266,7 +271,7 @@ def run(words: list[str]) -> int:
     shows("\n" + "\n".join(report.about(found)))
     shows(f"To read: {files[1]}\nTo compare: {files[0]}")
     if failed:
-        shows(f"It gave up. {failed}")
+        shows(f"It didn't get to the end. {failed}")
         return 2
     return 1 if any(call.get("wrong") for call in done) else 0
 

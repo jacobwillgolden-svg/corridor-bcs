@@ -182,7 +182,7 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> tuple[str, bool]:
         sums = [sum(call["numbers"][name] for key in both for call in runs[key]) / max(1, sum(len(runs[key]) for key in both)) for runs in (old, new)]
         rows.append((what, f"{sums[0]:.2f}", f"{sums[1]:.2f}", f"{sums[1] - sums[0]:+.2f}" if abs(sums[1] - sums[0]) >= 0.005 else "same"))
     text += ["## A call on average", "", table(("", "before", "after", "change"), rows), ""]
-    notes = [f"Before: {before['made']}, commit {before['commit']}. After: {after['made']}, commit {after['commit']}. {len(both)} callers are in both."]
+    notes = [f"Before: {before['made']}, commit {before['commit']}. After: {after['made']}, commit {after['commit']}. {len({key[0] for key in both})} callers are in both."]
     notes += [f"As faulty as before: {', '.join(' '.join(filter(None, (key[0], f'({CLERKS[key[1]]})' if key[1] else ''))) for key in still)}."] if still else []
     notes += [f"Only in the later run: {', '.join(sorted({key[0] for key in added}))}."] if added else []
     gone = sorted({key[0] for key in old if key not in new})

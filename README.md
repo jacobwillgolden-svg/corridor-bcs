@@ -167,6 +167,13 @@ BROWSERS=chromium,webkit npm run test:page
 
 The tests make no network requests. Gemini, speech and rates are all faked.
 
+## How good are his conversations?
+
+53 callers ring him: some in a hurry, some changing their minds, some trying to trick him. Code checks whether the money was right, whether
+anything was told before the ID, and whether he got anywhere. One command runs it without a key in about half a minute, and `compare` shows what a change
+made better or worse. Without a key a script plays the model, so that tests our code and not how well a real model talks. A run with the
+real model takes a key and a limit in dollars, and none has been published yet. [How it works, and what it can't find](evals/README.md).
+
 ## Settings
 
 All settings are environment variables. `.env.example` lists the common ones.
