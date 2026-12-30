@@ -4,33 +4,6 @@
   border-color: transparent;
 }
 
-.in-call .hero-sky {
-  opacity: 0.35;
-}
-
-/* In a call the planet rises behind the paper. */
-.money-globe {
-  position: absolute;
-  left: 41%;
-  right: -3%;
-  top: 0;
-  height: 88svh;
-  animation: planet-in 1.1s var(--out) both;
-}
-
-.money-globe canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-@keyframes planet-in {
-  from {
-    opacity: 0;
-    transform: translateY(7%) scale(0.94);
-  }
-}
-
 /* ui/Scene.tsx: a scene fades in over its still picture, and the picture out under it. */
 picture {
   display: contents;
@@ -62,18 +35,6 @@ canvas.drawn {
   from {
     opacity: 0;
   }
-}
-
-.in-call .hero-soft {
-  display: none;
-}
-
-.in-call .fallback {
-  object-position: 50% 28%; /* His face, however low the strip is. */
-}
-
-.in-call .hero-canvas {
-  pointer-events: none;
 }
 
 input {
@@ -1446,17 +1407,8 @@ input::placeholder {
     overflow: clip;
   }
 
-  .in-call :is(.money-globe, .hero-canvas, .fallback, .call-panel) {
+  .in-call .call-panel {
     grid-area: 1 / 1;
-  }
-
-  .in-call :is(.money-globe, .hero-canvas, .fallback) {
-    position: sticky;
-    inset: 0 auto auto;
-  }
-
-  .in-call > .money-globe {
-    margin: 0 -3% 0 41%;
   }
 }
 
@@ -2204,20 +2156,6 @@ select {
     --scene: clamp(64px, calc(100dvh - 800px), 32dvh);
   }
 
-  .in-call .hero-canvas,
-  .in-call .fallback {
-    top: 0;
-    bottom: auto;
-    height: calc(var(--scene) + 24px);
-  }
-
-  .in-call .money-globe {
-    left: 0;
-    right: 22%;
-    top: 0;
-    height: calc(var(--scene) + 12px);
-  }
-
   .in-call .hero-shade,
   .in-call.hero::after {
     display: none;
@@ -2625,16 +2563,12 @@ select {
   }
 
   /* They keep their place while a call that is taller than the window scrolls. */
-  .in-call :is(.hero-canvas, .fallback, .money-globe) {
+  .in-call > .hall {
     grid-area: 1 / 1;
     position: sticky;
     inset: 0 auto auto;
-    width: 105%;
+    width: 100vw;
     height: 100dvh;
-  }
-
-  .in-call .money-globe {
-    height: 78dvh;
   }
 
   .in-call .call-panel {

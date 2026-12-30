@@ -1,0 +1,82 @@
+/* The hall during a call. What the first screen shows of it is in first.css. */
+
+/* Its sizes are those of the picture, 1920 by 1080. Hall.tsx puts it on its place in the window. */
+.hall-call {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #0b0f0c;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.9s var(--ease), visibility 0s 0.9s;
+}
+
+.answered .hall-call {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.9s var(--ease), visibility 0s;
+}
+
+/* Where the picture ends above the lower edge of a high window, the marble goes on in the dark. */
+.hall-call::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--ends, 100%) - 90px) 0 0;
+  background: linear-gradient(transparent, #0b0f0c 88px);
+}
+
+.hall-picture {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+}
+
+.hall-layer {
+  position: absolute;
+  left: var(--from, 0);
+  width: var(--wide, 1920px);
+  max-width: none;
+}
+
+/* The light takes its time from one place to the next, and has faded into its new shape before it is there. */
+.sun {
+  position: absolute;
+  overflow: hidden;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  opacity: 0;
+  transition: transform 1.9s var(--walk), opacity 0.7s ease-in 0.9s;
+}
+
+.sun.here {
+  opacity: 1;
+  transition: transform 1.9s var(--walk), opacity 0.8s ease-out 0.2s;
+}
+
+.sun,
+.sun-behind {
+  --walk: cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+.sun-behind {
+  position: absolute;
+  width: 1920px;
+  height: 1080px;
+  transition: transform 1.9s var(--walk);
+}
+
+/* What stands on it has to be read: his words on the left, on a computer. */
+@media (min-width: 900px) {
+  .in-call .hero-shade {
+    background: linear-gradient(90deg, rgba(8, 10, 16, 0.95) 0, rgba(8, 10, 16, 0.88) 27%, transparent 50%);
+  }
+
+  .hero.in-call > .hall {
+    grid-area: 1 / 1;
+    position: sticky;
+    inset: 0 auto auto;
+  }
+}

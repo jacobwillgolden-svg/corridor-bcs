@@ -283,6 +283,18 @@ a:focus-visible {
   pointer-events: auto;
 }
 
+/* The first screen and the call have the hall's colours: ivory, brass, and the red of the telephone. */
+.top,
+.hero,
+.calling {
+  --text: #fbf1df;
+  --muted: #d9cfbd;
+  --button: #d21e2b;
+  --button-hover: #b51824;
+  --brass: #f3c777;
+  color: var(--text);
+}
+
 .hero {
   position: relative;
   min-height: 100svh;
@@ -294,33 +306,25 @@ a:focus-visible {
   outline: none;
 }
 
-.hero-sky {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 92% 88% at 36% 78%, #1c3350 0%, #0a192d 48%, transparent 100%), #040915;
-  transition: opacity 1.2s var(--ease);
-}
-
-/* The scene, its still picture, and before both a shadow of it that comes with these rules. */
-.hero-canvas,
+/* The hall: its picture, and before that a shadow of it that comes with these rules. */
+.hall,
 .hero-soft,
-.hero .fallback {
+.hall .first {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100svh;
-  margin: 0;
-  display: block;
   object-fit: cover;
+  object-position: 72% 100%; /* The telephone, however narrow the window is. */
 }
 
 .hero-soft {
-  background: url("./stills/soft-wide.webp") center / cover;
+  background: url("./stills/soft-wide.webp") 72% 100% / cover;
   filter: blur(18px);
   transition: opacity 0.7s var(--ease);
 }
 
-.hero:has(.drawn, .here) .hero-soft {
+.hall:has(.first.here) .hero-soft {
   opacity: 0;
 }
 
@@ -336,7 +340,7 @@ a:focus-visible {
 .hero-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(5, 11, 22, 0.88) 0%, rgba(5, 11, 22, 0.6) 26%, rgba(5, 11, 22, 0.14) 40%, transparent 52%);
+  background: linear-gradient(90deg, rgba(5, 11, 22, 0.94) 0, rgba(5, 11, 22, 0.84) 32%, transparent 58%);
   pointer-events: none;
 }
 
@@ -447,6 +451,10 @@ a:focus-visible {
   align-items: center;
 }
 
+.hero .primary {
+  color: #fff;
+}
+
 .start-row .primary {
   position: relative;
   padding-inline: 22px;
@@ -458,7 +466,7 @@ a:focus-visible {
   position: absolute;
   inset: -1px;
   border-radius: inherit;
-  border: 1px solid var(--button);
+  border: 1px solid #ff5a5f;
   animation: ring 2.8s ease-out 1.6s infinite;
   pointer-events: none;
 }
@@ -477,7 +485,7 @@ a:focus-visible {
 
 .to-record {
   padding: 10px 6px;
-  color: var(--button);
+  color: var(--brass);
 }
 
 /* These lines can reach the lit paper, where the shade is thin: they need a backing to be read. */
@@ -558,20 +566,12 @@ a:focus-visible {
     display: none;
   }
 
-  .hero-canvas,
-  .hero-soft,
-  .hero .fallback {
-    top: auto;
-    bottom: 0;
-    height: 62svh;
-  }
-
   .hero-soft {
     background-image: url("./stills/soft-phone.webp");
   }
 
   .hero-shade {
-    background: linear-gradient(var(--ground) 30%, transparent 62%);
+    background: linear-gradient(rgba(5, 11, 22, 0.8), rgba(5, 11, 22, 0.86) 46%, transparent 66%);
   }
 
   .hero-copy {
@@ -589,9 +589,9 @@ a:focus-visible {
   }
 }
 
-/* An iPhone with Safari's bars: what he has to say comes before more about him, or it would be cut off below. */
+/* An iPhone with Safari's bars: fewer words, so the telephone stands clear of them, and what he has to say isn't cut off below. */
 @media (max-width: 899px) and (max-height: 740px) {
-  .hero-copy:has(.notice) .hero-more {
+  .hero-more {
     display: none;
   }
 
@@ -632,13 +632,10 @@ a:focus-visible {
     background: linear-gradient(90deg, var(--ground) 42%, transparent 70%);
   }
 
-  .hero:not(.in-call) .hero-canvas,
-  .hero:not(.in-call) .hero-soft,
-  .hero:not(.in-call) .fallback {
+  .hero:not(.in-call) .hall {
     left: auto;
     right: 0;
     width: 60%;
-    height: 100svh;
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%); /* Or its left edge is a line through the picture. */
     mask-image: linear-gradient(90deg, transparent, #000 40%);
   }

@@ -14,10 +14,9 @@ import {
   type Balances, type Decision, type QuoteView, type ReadyView,
 } from "./decisions";
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
-import { HeroStage, type ClerkMood, type HeroHandle } from "./HeroStage";
+import { afterHisTurn, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, light, SHUT, type Gates } from "./hall/gates";
+import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
-import { MoneyGlobe, type MoneyGlobeHandle } from "./moneyglobe/MoneyGlobe";
-import { afterTool, NO_TRIP, takenBack, type Trip } from "./moneyglobe/drive";
 import { Below } from "./sections/Below";
 import { useEndInView } from "./ui/follow";
 import { called, isUp, onThePhone } from "./ui/room";
@@ -105,11 +104,6 @@ const STATE_WORDS: Record<CallState | "idle", string> = {
   speaking: "Speaking",
 };
 
-function clerkMood(state: CallState | "idle"): ClerkMood {
-  if (state === "hearing" || state === "thinking" || state === "speaking") return state;
-  return "waiting";
-}
-
 const VOICES: Record<Mode, string> = { live: "Live AI", backup: "Backup script", demo: "Scripted demo" };
 const LINES: Record<Mode, string> = { live: "Live", backup: "Backup script", demo: "Scripted demo" };
 
@@ -165,13 +159,11 @@ const MIC_STOPPED: Notice = { text: "Your microphone stopped.", next: "Type your
 const HELD_BACK: Notice = { text: "Your browser is holding his voice back.", next: "Tap anywhere to hear him." };
 
 export default function App() {
-  const heroRef = useRef<HeroHandle>(null);
   const callRef = useRef<Call | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const heroSection = useRef<HTMLElement>(null);
   const turned = useRef(-DOUBLE_TAP_MS); // When the start page and the call last changed places.
-  const lastCaller = useRef("");
   const freshTurn = useRef(true);
 
   const [onCall, setOnCall] = useState(false);
@@ -203,10 +195,9 @@ export default function App() {
   const [bank, setBank] = useState(false);
   const [offered, setOffered] = useState(false);
   const [quoteLife, setQuoteLife] = useState<QuoteLife>("live");
-  const [trip, setTrip] = useState<Trip>(NO_TRIP);
+  const [gates, setGates] = useState<Gates>(SHUT);
   const [draft, setDraft] = useState("");
   const waveRef = useRef<WaveHandle>(null);
-  const globeRef = useRef<MoneyGlobeHandle>(null);
   const captionsRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [micOn, setMicOn] = useState(false);
@@ -220,9 +211,8 @@ export default function App() {
   const swap = isSwap(quote?.kind);
   const row = offered ? "offer" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
   const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row];
-  const shownTrip = useMemo<Trip>(() => (waits && trip.state === "quoted" ? { ...trip, state: "ready" } : trip), [trip, waits]);
   const quoteState: QuoteState =
-    quoteLife !== "live" ? quoteLife : trip.state === "held" ? "held" : waits && ready ? "ready" : "open";
+    quoteLife !== "live" ? quoteLife : gates.held ? "held" : waits && ready ? "ready" : "open";
 
   const caption = useMemo(() => {
     if (said) return { who: "Clerk", text: said };
@@ -253,13 +243,7 @@ export default function App() {
     };
   }, [caption]);
 
-  useEffect(() => {
-    heroRef.current?.mood(clerkMood(callState));
-  }, [callState]);
-
   useEffect(() => setStep((before) => stepOf(stage, before)), [stage]);
-
-  useEffect(() => heroRef.current?.call(onCall), [onCall]);
 
   useEffect(() => {
     if (!onCall) return;
@@ -275,7 +259,10 @@ export default function App() {
     if (!quote || quoteLife !== "live") return;
     const ttl = quoteLasts.current * 1000;
     const remaining = quote.expiresAt === null ? ttl : Math.min(ttl, quote.expiresAt * 1000 - Date.now());
-    const timer = window.setTimeout(() => setQuoteLife("expired"), Math.max(0, remaining));
+    const timer = window.setTimeout(() => {
+      setQuoteLife("expired");
+      setGates(afterTheQuote);
+    }, Math.max(0, remaining));
     return () => window.clearTimeout(timer);
   }, [quote, quoteLife]);
 
@@ -303,7 +290,7 @@ export default function App() {
     setBalances(null);
     setBank(false);
     setOffered(false);
-    setTrip(NO_TRIP);
+    setGates(SHUT);
     setStage("idle");
     setStep(0);
     setKnown(false);
@@ -317,10 +304,7 @@ export default function App() {
     setTapped([]);
     setYesWaits(false);
     taken.current = [];
-    lastCaller.current = "";
     freshTurn.current = true;
-    heroRef.current?.mood("waiting");
-    heroRef.current?.voice(0);
   }
 
   /** A notice that stands for a while. After it the button that turns a stopped microphone on is back. */
@@ -336,7 +320,6 @@ export default function App() {
     setNotice(null);
     resetCallView();
     called(true);
-    heroRef.current?.shred();
     setOnCall(true);
     try {
       callRef.current = callDesk(
@@ -370,13 +353,12 @@ export default function App() {
             taken.current.push(text);
             setOffered(false);
             setNotice((now) => (now?.typeInstead ? null : now));
-            lastCaller.current = text;
             freshTurn.current = true;
             setHeard(text);
             setSaid("");
             const at = ++count.current;
             setLines((prev) => [...prev, { role: "caller", text, at }]);
-            heroRef.current?.say(text);
+            setGates((now) => afterWords(now, text));
           },
           agent: (text) => {
             unanswered.current = false;
@@ -396,11 +378,13 @@ export default function App() {
           turn: () => {
             freshTurn.current = true;
             notSaid.current = false;
+            setGates(afterHisTurn);
             const answered = taken.current.splice(0); // One that was tapped since is still on its way to him.
             setTapped((before) => before.filter((line) => !answered.includes(line)));
           },
           stage: (next) => {
             setStage(next);
+            setGates((now) => afterStage(now, next));
             if (!isStranger(next)) return;
             setKnown(false);
             setBalances(null);
@@ -432,8 +416,6 @@ export default function App() {
                 inputRef.current?.blur(); // A phone's keyboard would cover his question and the yes.
                 setDraft((line) => (line.startsWith("Make it ") ? "" : line)); // Half an amount, cut off by the new price.
               }
-              heroRef.current?.shred();
-              if (lastCaller.current) heroRef.current?.say(lastCaller.current);
               const nextQuote = quoteFromTool(event);
               setQuote(nextQuote);
               setReady(null);
@@ -441,23 +423,19 @@ export default function App() {
             }
             if (name === "get_quote" && !result.allowed) setQuote(null);
             if (sends) setQuoteLife("sent");
-            if (sends) heroRef.current?.lock();
-            if (!result.allowed) heroRef.current?.refuse();
             const at = ++count.current;
             setDecisions((prev) => [...prev, { ...decisionFromTool(event), at }]);
-            setTrip((before) => afterTool(before, event));
+            setGates((now) => afterTool(now, event));
           },
           dropped: () => {
             aYesSends.current = false;
             setQuote(null);
             setReady(null);
             setOffered(false);
-            setTrip(takenBack);
+            setGates(afterTakingBack);
           },
           stopped: (text, why) => {
-            heroRef.current?.shred();
             waveRef.current?.cut();
-            globeRef.current?.stopped();
             const at = ++count.current;
             setDecisions((prev) => [...prev, { ...decisionFromStop(text, why), at }]);
           },
@@ -475,10 +453,7 @@ export default function App() {
           },
           // 25 and 60 times a second, so past React, or the whole page would be drawn again each time.
           micLevel: (level) => waveRef.current?.mic(level),
-          voiceLevel: (level) => {
-            waveRef.current?.voice(level);
-            heroRef.current?.voice(level);
-          },
+          voiceLevel: (level) => waveRef.current?.voice(level),
           ended: (why, spoke) => {
             called(false);
             callRef.current = null;
@@ -493,7 +468,6 @@ export default function App() {
             const justSent = why === "line" && notSaid.current;
             if (why !== "denied") setNotice(maybe ?? (justSent ? JUST_SENT : CUT_OFF[why]) ?? null);
             void askHours().then(knowHours);
-            heroRef.current?.mood("waiting");
           },
         },
         !hours.closed, // Nobody is asked for a microphone he won't listen to. A live call asks once it starts.
@@ -615,9 +589,7 @@ export default function App() {
         tabIndex={-1}
         ref={heroSection}
       >
-        <div className="hero-sky" />
-        {onCall ? <MoneyGlobe ref={globeRef} trip={shownTrip} /> : null}
-        <HeroStage ref={heroRef} />
+        <Hall onCall={onCall} light={light(gates)} />
         <div className="hero-shade" />
         {!onCall ? (
           <div className="hero-copy">

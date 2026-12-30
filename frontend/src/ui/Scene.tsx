@@ -6,7 +6,7 @@ import { fetched, line, onceFree } from "./room";
 export type StillFiles = { phone: [avif: string, webp: string]; wide?: [avif: string, webp: string] };
 
 /** What stands in a scene's place until it is drawn, or instead of it. It fades in once it is there, and out when it goes `away`. */
-export function Still({ files, className = "", alt = "", away = false }: { files: StillFiles; className?: string; alt?: string; away?: boolean }) {
+export function Still({ files, className = "", alt = "", away = false, onDone }: { files: StillFiles; className?: string; alt?: string; away?: boolean; onDone?: () => void }) {
   const [here, setHere] = useState(false);
   const phones = "(max-width: 899px)";
   const wide = files.wide ?? files.phone;
@@ -17,7 +17,7 @@ export function Still({ files, className = "", alt = "", away = false }: { files
       <source type="image/avif" srcSet={wide[0]} />
       <source srcSet={wide[1]} />
       {/* Without a src of its own: Safari fetches that at once, before the picture has its say. */}
-      <img className={`still ${className}${here && !away ? " here" : ""}`} alt={alt} decoding="async" onLoad={() => setHere(true)} />
+      <img className={`still ${className}${here && !away ? " here" : ""}`} alt={alt} decoding="async" onLoad={() => (setHere(true), onDone?.())} onError={onDone} />
     </picture>
   );
 }
