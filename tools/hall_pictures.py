@@ -39,22 +39,44 @@ for name in ("dark", "lit"):
     save(layer, f"{name}-wide", 44, 60)
     save(sized(layer.crop((PHONE[0], 0, PHONE[1], layer.height)), 976), f"{name}-phone", 42, 56)
 
-places = json.loads((LAYERS / "layers.json").read_text())["files"]
+listed = json.loads((LAYERS / "layers.json").read_text())
+places, points = listed["files"], listed["points"]
 for name in ("dollars", "rate", "pesos"):
     mask = Image.open(LAYERS / f"mask-{name}.png")
     # Every browser takes a mask as WebP. Half the size is enough: its edges are soft.
     mask.resize((mask.width // 2, mask.height // 2), Image.Resampling.LANCZOS).save(OUT / f"sun-{name}.webp", quality=1, alpha_quality=30, method=6)
     print(f"sun-{name:8} at {places[f'mask-{name}']['at']}", f"webp {(OUT / f'sun-{name}.webp').stat().st_size:,}")
 
+NAMES = {"capsule": "capsule-usdt"}
+
+
+def cut_outs(folder: str, wanted) -> None:
+    """Pictures of single things, on nothing, each at the size it has in the whole picture."""
+    out = OUT / folder
+    out.mkdir(exist_ok=True)
+    total = 0
+    for path in sorted(LAYERS.glob("*.png")):
+        if not wanted(path.stem):
+            continue
+        thing, name = Image.open(path), NAMES.get(path.stem, path.stem)
+        thing.save(out / f"{name}.avif", quality=50, speed=2)
+        thing.save(out / f"{name}.webp", quality=60, alpha_quality=60, method=6)
+        total += (out / f"{name}.avif").stat().st_size
+    print(f"{folder}: {len(list(out.glob('*.avif')))} pictures, {total:,} bytes together as AVIF")
+
+
+TUBE = ("gate", "capsule", "tube")
+BALANCE = ("stand", "beam", "pan", "coin", "balance-usd-100")
+cut_outs("tube", lambda name: name.startswith(TUBE))
+cut_outs("balance", lambda name: name.startswith(BALANCE))
+# Where they go, for src/hall/Tube.tsx and Balance.tsx: other renders need no other code.
+(FRONTEND / "hall/places.json").write_text(json.dumps({
+    "at": {NAMES.get(name, name): one["at"] for name, one in sorted(places.items()) if name.startswith(TUBE + BALANCE) and not name.endswith("-sun")},
+    "gates": [y for _, y in points["gates"]],
+    "way": points["capsule_up"],  # x, y, turn, size and how much of the way is done, from the foot of the tube to its end.
+    "drawn": points["capsule_waits_at"],  # Where on it the capsule was when its picture was made.
+    "pivot": points["beam_pivot"],
+    "hooks": points["beam_hooks"],
+}) + "\n", encoding="utf-8", newline="\n")
 # The old notes, each in the shade and in the sun. Where each comes from: design/notes.md.
-NOTES = OUT / "notes"
-NOTES.mkdir(exist_ok=True)
-total = 0
-for path in sorted(LAYERS.glob("*.png")):
-    if path.stem.startswith(("layer", "mask", "usdt")):
-        continue
-    note = Image.open(path)
-    note.save(NOTES / f"{path.stem}.avif", quality=50, speed=2)
-    note.save(NOTES / f"{path.stem}.webp", quality=60, alpha_quality=60, method=6)
-    total += (NOTES / f"{path.stem}.avif").stat().st_size
-print(f"{len(list(NOTES.glob('*.avif')))} pictures of notes, {total:,} bytes together as AVIF")
+cut_outs("notes", lambda name: name[:4] in {"usd-", "ars-", "aud-", "brl-", "cad-", "chf-", "cop-", "eur-", "gbp-", "idr-", "inr-", "jpy-", "php-", "pln-", "uah-"})

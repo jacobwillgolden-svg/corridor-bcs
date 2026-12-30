@@ -166,7 +166,7 @@ button {
   border: 1px solid rgba(251, 241, 223, 0.55); /* The edge is what shows a button on a panel of the same colour. */
   background: var(--panel-raised);
   color: var(--text);
-  border-radius: 8px;
+  border-radius: 3px;
   padding: 10px 14px;
   transition: background var(--press) var(--ease), border-color var(--press) var(--ease), color var(--press) var(--ease);
 }
@@ -506,7 +506,7 @@ a:focus-visible {
   padding: 22px 28px;
   background: var(--ground-raised);
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  border-radius: 3px;
   font-size: 1.1rem;
 }
 

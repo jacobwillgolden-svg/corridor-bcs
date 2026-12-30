@@ -5,7 +5,6 @@ import "./App.css";
 import "./hall/hall.css";
 import "./call/call.css";
 import "./call/his-voice.css";
-import "./coins/coins.css";
 
 /** Takes over the first screen, which the build has written into the page already. */
 export function start() {

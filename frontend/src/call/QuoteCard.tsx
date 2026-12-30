@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { SmallCoin } from "../coins/Coin";
 import { coins, isSwap, money, type QuoteView, type ReadyView } from "../decisions";
 import { formatArrival, formatRateLine, rateNote } from "../rates";
 import { useCount } from "../ui/motion";
@@ -88,19 +87,14 @@ export function QuoteCard({ quote: quoted, state, ready, onAmount, account }: Pr
   const changes = (!quote.kind || quote.kind === "buy_coin") && (open || state === "expired");
   const extra = network || quote.kind === "swap_coin"; // It goes on top of coins, so there's no sum with it.
   const withFee = quote.kind === "sell_coin" || extra ? "" : figure(quote.amount + quote.fee);
-  const coin = quote.kind === "sell_coin" || quote.kind === "swap_coin" ? quote.fromCoin || quote.coin : quote.kind ? quote.coin : "";
 
   return (
     <div className={`quote quote-${state}`}>
       <p className="quote-sum">
         {sent ? <strong className="quote-done">{swap ? "Swapped" : "Sent"}</strong> : null}
-        {coin ? <SmallCoin what={coin} /> : null}
         {changes ? (
           <button type="button" className="quote-change" aria-label={`Change the amount, ${dollars(quote.amount)}`} onClick={() => onAmount(round(figure(quote.amount)))}>
             <span className="quote-amount">{sum}</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z" />
-            </svg>
           </button>
         ) : (
           <span className="quote-amount">{sum}</span>
@@ -152,13 +146,7 @@ export function QuoteCard({ quote: quoted, state, ready, onAmount, account }: Pr
                 {rate}
                 {/* Any earlier it may be looked up again: once he knows who calls, or when the money comes from the bank. */}
                 {state === "ready" ? (
-                  <span className="quote-lock">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="4" y="10.5" width="16" height="10.5" rx="2.5" />
-                      <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
-                    </svg>
-                    Locked
-                  </span>
+                  <span className="quote-lock">Locked</span>
                 ) : null}
               </dd>
             </div>

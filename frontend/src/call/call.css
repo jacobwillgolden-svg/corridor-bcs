@@ -90,7 +90,7 @@
 
 .call-dock button {
   padding: 0 14px;
-  border-radius: 7px;
+  border-radius: 3px;
   background: rgba(20, 21, 21, 0.85);
   font-size: 0.94rem;
   font-weight: 600;
@@ -127,7 +127,7 @@
   flex: 1 1 0;
   min-width: 0;
   border-color: rgba(251, 241, 223, 0.55);
-  border-radius: 7px;
+  border-radius: 3px;
   background: rgba(20, 21, 21, 0.85);
 }
 
@@ -327,13 +327,6 @@
   animation: rise 0.6s var(--out) both;
 }
 
-.quote-sum .coin-small {
-  width: 24px;
-  height: 24px;
-  margin-right: 7px;
-  vertical-align: -3px;
-}
-
 .quote-amount,
 .quote-done {
   font: 400 2.1rem / 2.5rem Gloock, var(--font);
@@ -372,15 +365,6 @@
   content: "";
   position: absolute;
   inset: -6px -8px;
-}
-
-.quote-change svg {
-  align-self: center;
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
 }
 
 /* He says what looks wrong. This keeps it in sight until the yes. */
@@ -430,32 +414,18 @@
   text-align: right;
 }
 
+/* A stamp, that comes down once. */
 .quote-lock {
+  display: inline-block;
   margin-left: 8px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.quote-lock svg {
-  width: 13px;
-  height: 13px;
-  margin-right: 1px;
-  vertical-align: -1.5px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-}
-
-/* The shackle comes down once. */
-.quote-lock path {
-  animation: lock 0.35s cubic-bezier(0.3, 1.7, 0.5, 1) 0.5s backwards;
-}
-
-@keyframes lock {
-  from {
-    transform: translateY(-4px);
-  }
+  padding: 0 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  font-size: 0.92em;
+  line-height: 1.15em;
+  font-weight: 700;
+  transform: rotate(-2deg);
+  animation: slip-in 0.35s cubic-bezier(0.3, 1.7, 0.5, 1) 0.4s backwards;
 }
 
 .quote-foot {

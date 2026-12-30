@@ -1,4 +1,3 @@
-import { SmallCoin } from "../coins/Coin";
 import { coins, money, type Balances } from "../decisions";
 import { useCount } from "../ui/motion";
 
@@ -11,7 +10,6 @@ function Held({ what, amount }: { what: string; amount: number }) {
   const places = what.startsWith("USD") ? 100 : 1e6;
   return (
     <span className="held">
-      <SmallCoin what={what} />
       <span className="held-figure">
         <span aria-hidden="true">{figure(Math.round(shown * places) / places)}</span>
         <span className="sr-only">{what === "USD" ? money(amount, "USD") : coins(amount, what)}</span>

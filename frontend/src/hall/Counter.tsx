@@ -2,18 +2,22 @@ import { useRef } from "react";
 import { CURRENCIES, type Country } from "../countries";
 import { formatRateNumber } from "../rates";
 import type { StillFiles } from "../ui/Scene";
+import { Balance } from "./Balance";
 import { PICTURE } from "./crop";
 import { matrixTo } from "./flat";
-import type { Light } from "./gates";
+import { light as lightOf, type Gates, type Light } from "./gates";
 import { dollarName, fan, OTHERS, PAPER } from "./notes";
+import { Piece } from "./Piece";
 import { DARK, LIT, LIT_TOP, SUN } from "./pictures";
+import { Tube } from "./Tube";
 
 const PHONES = "(max-width: 899px)";
-const FILES = import.meta.glob<string>("./pictures/notes/*", { query: "?no-inline", import: "default", eager: true });
-const file = (name: string, kind: "avif" | "webp") => FILES[`./pictures/notes/${name}.${kind}`];
-
 /** What the price is about. The rate goes, and the notes stay in the shade, once it has run out. */
-export type OnCounter = { kind: string; dollars: number; country: Country | null; receives: number; rate: number; coin: string; ranOut: boolean };
+export type OnCounter = {
+  kind: string; dollars: number; country: Country | null; receives: number; rate: number;
+  coin: string; fromCoin: string; // Without a kind it's dollars to another country, and there's no coin.
+  state: "open" | "ready" | "sent" | "expired" | "held";
+};
 
 /** One layer of the picture, on its place. A phone's file holds only the part that a phone can see. */
 function Layer({ files, top = 0, height = PICTURE.height, onHere }: { files: StillFiles; top?: number; height?: number; onHere?: () => void }) {
@@ -24,17 +28,6 @@ function Layer({ files, top = 0, height = PICTURE.height, onHere }: { files: Sti
       <source type="image/avif" srcSet={files.wide![0]} />
       <source srcSet={files.wide![1]} />
       <img className="hall-layer" alt="" decoding="async" style={{ top, height }} onLoad={onHere} />
-    </picture>
-  );
-}
-
-/** One that gets lost leaves its place empty, and the slip says it all the same. */
-function Piece({ name, at: [left, top, width, height] }: { name: string; at: readonly [number, number, number, number] }) {
-  return (
-    <picture>
-      <source type="image/avif" srcSet={file(name, "avif")} />
-      <source srcSet={file(name, "webp")} />
-      <img className="piece" alt="" decoding="async" style={{ left, top, width, height }} onLoad={({ currentTarget }) => currentTarget.classList.add("here")} />
     </picture>
   );
 }
@@ -64,13 +57,18 @@ function Paper({ sum, money }: { sum: string; money: string }) {
   );
 }
 
+/** Notes for dollars that go abroad, the banker's balance for a coin. */
 function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
+  if (on.kind) {
+    const away = on.kind === "sell_coin" || on.kind === "swap_coin" ? on.fromCoin || on.coin : on.coin;
+    return <Balance of={{ coin: away, against: on.kind === "swap_coin" ? on.coin : "" }} state={on.state === "sent" ? "gone" : on.state === "ready" ? "level" : "open"} sun={sun} />;
+  }
   const other = on.country ? OTHERS[on.country] : undefined;
   const lit = sun ? "-sun" : "";
   return (
     <>
-      {fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={file + lit} at={at} />)}
-      {other ? <Piece key={other.file} name={other.file + lit} at={other.at} /> : null}
+      {fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}${lit}`} at={at} />)}
+      {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} /> : null}
       {!other && on.country ? <Paper sum={Math.floor(on.receives).toLocaleString("en-US")} money={CURRENCIES[on.country]} /> : null}
     </>
   );
@@ -92,7 +90,7 @@ function Sun({ light, on }: { light: Light; on: OnCounter | null }) {
       >
         <div className="sun-behind" style={{ left: -left, top: -top, transform: `translateX(${-away}px)` }}>
           <Layer files={LIT} top={LIT_TOP} height={PICTURE.height - LIT_TOP} />
-          {on && !on.kind ? <Money on={on} sun /> : null}
+          {on ? <Money on={on} sun /> : null}
         </div>
       </div>
     );
@@ -109,20 +107,26 @@ function Rate({ on, light }: { on: OnCounter; light: Light }) {
   );
 }
 
-/** What a call sees of the hall: the counter in the shade and in the sun, and what lies on it. A file of its own, fetched for a call. */
-export function Counter({ onCall, light, on, onHere }: { onCall: boolean; light: Light; on: OnCounter | null; onHere: () => void }) {
-  const notes = onCall && on && !on.kind ? on : null;
+/** What a call sees of the hall: the counter in the shade and in the sun, what lies on it, and the tube. A file of its own, fetched for a call. */
+export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates: Gates; on: OnCounter | null; onHere: () => void }) {
+  const light = lightOf(gates);
+  const notes = on && !on.kind ? on : null;
   return (
     <>
       <Layer files={DARK} onHere={onHere} />
-      {notes ? <Money on={notes} /> : null}
-      {onCall ? <Sun light={light} on={on} /> : null}
-      {onCall && on && !on.ranOut ? <Rate on={on} light={light} /> : null}
-      {notes ? (
-        <p className="note-names">
-          <span>{dollarName(fan(notes.dollars))}</span>
-          <span>{(notes.country && OTHERS[notes.country]?.name) || "Our paper, not a note"}</span>
-        </p>
+      {onCall ? (
+        <>
+          {on ? <Money on={on} /> : null}
+          <Sun light={light} on={on} />
+          <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} />
+          {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
+          {notes ? (
+            <p className="note-names">
+              <span>{dollarName(fan(notes.dollars))}</span>
+              <span>{(notes.country && OTHERS[notes.country]?.name) || "Our paper, not a note"}</span>
+            </p>
+          ) : null}
+        </>
       ) : null}
     </>
   );

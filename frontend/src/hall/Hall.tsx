@@ -3,7 +3,7 @@ import { fetched } from "../ui/room";
 import { Still, useScene } from "../ui/Scene";
 import type { Counter, OnCounter } from "./Counter";
 import { crop, PHONE, PICTURE, type Room } from "./crop";
-import type { Light } from "./gates";
+import type { Gates } from "./gates";
 import { FIRST } from "./first";
 
 const PHONES = "(max-width: 899px)";
@@ -22,7 +22,7 @@ function free(hall: DOMRect): Room {
 /** The marble hall behind the first screen and the call. The words and the button never wait for it: at first there is only a shadow of it,
  *  which the page brings along, then a picture. The call has its own, with the receiver off the hook, and they come only when the
  *  connection has room for them. Without them the first picture stays, and the call works just the same. */
-export function Hall({ onCall, light, on }: { onCall: boolean; light: Light; on: OnCounter | null }) {
+export function Hall({ onCall, gates, on }: { onCall: boolean; gates: Gates; on: OnCounter | null }) {
   const hall = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(false);
@@ -66,7 +66,7 @@ export function Hall({ onCall, light, on }: { onCall: boolean; light: Light; on:
       {draw ? (
         <div className="hall-call" aria-hidden="true">
           <div className="hall-picture" ref={picture}>
-            {Inside ? <Inside onCall={onCall} light={light} on={on} onHere={() => setHere(true)} /> : null}
+            {Inside ? <Inside onCall={onCall} gates={gates} on={on} onHere={() => setHere(true)} /> : null}
           </div>
         </div>
       ) : null}

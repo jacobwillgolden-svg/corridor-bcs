@@ -76,6 +76,114 @@
   transition: transform 1.9s var(--walk);
 }
 
+/* The tube. Its gates light up on the server's word, the capsule goes on it (Tube.tsx). */
+.gate {
+  opacity: 0;
+  transition: opacity 0.5s var(--ease);
+}
+
+.gate.open {
+  opacity: 1;
+}
+
+.capsule {
+  position: absolute;
+}
+
+.gate-names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gate-names li {
+  position: absolute;
+  padding: 0 calc(5px / var(--scale, 1));
+  border-radius: calc(4px / var(--scale, 1));
+  background: rgba(8, 10, 10, 0.72);
+  font-size: calc(12px / var(--scale, 1));
+  line-height: 1.5;
+  white-space: nowrap;
+  color: #d3c8b5;
+  transform: translateY(-50%);
+}
+
+.gate-names .yes {
+  color: #ffe9c4;
+}
+
+.gate-names .no {
+  background: #7d1119;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* The banker's balance. The pans hang from the ends of the beam, and so always straight. */
+.balance > div {
+  position: absolute;
+  transition: transform 0.9s var(--ease);
+}
+
+.beam {
+  transform-origin: var(--x) var(--y);
+}
+
+.balance.open > div {
+  animation: sway-beam 2.6s ease-in-out infinite alternate;
+}
+
+.balance.open > .left {
+  --down: calc(var(--arm) * 0.0349); /* The sine of the two degrees. */
+  animation-name: sway-pan;
+}
+
+.balance.open > .right {
+  --down: calc(var(--arm) * -0.0349);
+  animation-name: sway-pan;
+}
+
+@keyframes sway-beam {
+  from {
+    transform: rotate(-2deg);
+  }
+
+  to {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes sway-pan {
+  from {
+    transform: translateY(var(--down));
+  }
+
+  to {
+    transform: translateY(calc(-1 * var(--down)));
+  }
+}
+
+.balance.gone > .beam {
+  transform: rotate(3deg);
+}
+
+.balance.gone > .left {
+  transform: translateY(calc(var(--arm) * -0.0523));
+}
+
+.balance.gone > .right {
+  transform: translateY(calc(var(--arm) * 0.0523));
+}
+
+.balance.gone .left .weighed {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .balance.open > div {
+    animation: none;
+  }
+}
+
 /* What lies on the counter. */
 .piece {
   position: absolute;
@@ -197,6 +305,11 @@
     background: linear-gradient(transparent, #0b0f0c 32px);
   }
 
+  /* The slip says at which gate it stands. */
+  .gate-names {
+    display: none;
+  }
+
   .note-names {
     font-size: calc(10.5px / var(--scale, 1));
   }
@@ -207,6 +320,12 @@
     bottom: auto;
     font-size: 0.78rem;
     line-height: 1.25rem;
+  }
+
+  .simulated span {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(8, 10, 10, 0.66);
   }
 
   /* The longer line doesn't fit beside "Your turn". */

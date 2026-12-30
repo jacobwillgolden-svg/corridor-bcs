@@ -14,7 +14,7 @@ import {
   type Balances, type Decision, type QuoteView, type ReadyView,
 } from "./decisions";
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
-import { afterHisTurn, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, light, SHUT, type Gates } from "./hall/gates";
+import { afterHisTurn, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
 import { Below } from "./sections/Below";
@@ -559,7 +559,7 @@ export default function App() {
 
   const onCounter = useMemo(() => quote && {
     kind: quote.kind, dollars: quote.amount, country: countryFromName(quote.destination), receives: quote.receiveAmount,
-    rate: quote.rate, coin: quote.coin, ranOut: quoteState === "expired",
+    rate: quote.rate, coin: quote.coin, fromCoin: quote.fromCoin, state: quoteState,
   }, [quote, quoteState]);
   const wallet = known && balances ? <Wallet balances={balances} bank={bank} /> : null;
 
@@ -592,7 +592,7 @@ export default function App() {
         tabIndex={-1}
         ref={heroSection}
       >
-        <Hall onCall={onCall} light={light(gates)} on={onCounter} />
+        <Hall onCall={onCall} gates={gates} on={onCounter} />
         <div className="hero-shade" />
         {!onCall ? (
           <div className="hero-copy">
