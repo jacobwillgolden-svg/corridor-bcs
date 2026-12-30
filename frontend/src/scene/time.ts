@@ -73,7 +73,7 @@ export function curveOf(material: Material): { easing: string; ms: number } {
   const spring = new Spring(0, material), at: number[] = [0];
   spring.target = 1;
   while (at.length < 400 && spring.step(1 / 60, 0.004)) at.push(spring.value);
-  const every = Math.max(1, Math.floor(at.length / 32)), points = at.filter((_, i) => i % every === 0 && i < at.length - 1).map((value) => +value.toFixed(3));
+  const every = Math.max(1, Math.ceil(at.length / 40)), points = at.filter((_, i) => i % every === 0 && i < at.length - 1).map((value) => +value.toFixed(3));
   return { easing: `linear(${[...points, 1].join(", ")})`, ms: Math.round((at.length / 60) * 1000) };
 }
 

@@ -14,6 +14,9 @@ let frame = 0;
 let last = 0;
 let still = false;
 let away = false;
+let told = (_: boolean) => {};
+let was = false;
+const say = () => moving.size > 0 !== was && told((was = !was));
 
 const stopped = () => still || away || document.hidden;
 
@@ -23,6 +26,7 @@ function run(now: number) {
   last = now;
   for (const one of moving) if (!one.step(seconds)) moving.delete(one);
   if (moving.size) frame = requestAnimationFrame(run);
+  say();
 }
 
 /** Nobody sees it, or nobody wants it to move: then everything is where it was going, and nothing is replayed later. */
@@ -32,6 +36,7 @@ function settle() {
   const all = [...moving];
   moving.clear();
   for (const one of all) one.rest();
+  say();
 }
 
 /** Sets something going. While it moves already, it just goes on. */
@@ -41,6 +46,7 @@ export function move(one: Mover) {
   if (frame) return;
   last = performance.now();
   frame = requestAnimationFrame(run);
+  say();
 }
 
 export function stop(one: Mover) {
@@ -54,11 +60,10 @@ export function stillness(on: boolean) {
 }
 export const isStillNow = () => stopped();
 
-/** Whether something is moving. For the tests. */
-export const busy = () => moving.size;
-
-/** Looks after the hall: out of view it stands still. `seen` is told, so that the styles' own animations can stop as well. */
-export function watch(hall: Element, seen: (on: boolean) => void): () => void {
+/** Looks after the hall: out of view it stands still. `seen` is told, so that the styles' own animations can stop as well, and `moves` when the clock starts
+ *  and stops. */
+export function watch(hall: Element, seen: (on: boolean) => void, moves: (on: boolean) => void): () => void {
+  told = moves;
   const looks = new IntersectionObserver(([entry]) => {
     away = !entry.isIntersecting;
     if (away) settle();

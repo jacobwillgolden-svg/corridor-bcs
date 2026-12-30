@@ -2,12 +2,11 @@
  *  marble are cut out of them once, so that they can move by themselves, and small patches (tools/depth_pictures.py) show what was behind them. Without
  *  this file, or before it has come, the hall is one flat picture, and the call works just the same. */
 
-import { rest as breather } from "../ui/room";
 import { between, EDGE, laid, lifted, onMarble, seated, seen, upright, type Eye, type Seen } from "./camera";
 import { isStillNow, move, stop, watch, type Mover } from "./frame";
 import { tell } from "./moments";
 import places from "./places.json";
-import { inCss, MATERIALS, Spring } from "./time";
+import { CURVES, inCss, LENGTHS, MATERIALS, Spring } from "./time";
 
 const FILES = import.meta.glob<string>("./pictures/*.webp", { query: "?no-inline", import: "default", eager: true });
 const AT = places.at as unknown as Record<string, readonly [number, number, number, number]>;
@@ -20,6 +19,9 @@ const SHEETS = { wide: { width: 1920, height: 1080 }, tall: { width: 720, height
 const GLANCE = { x: 15, y: 7 };
 const HANDED = 0.19; // As far along the camera's way the call's picture has taken over.
 const HOVERS = 0.16; // The receiver is off already, and the counter isn't here yet.
+
+/** Between two cuts. A tap, and a call that begins, go first. (Not the one of ui/room.ts: that would add to what a call has to wait for.) */
+const breather = () => new Promise<void>((done) => (window.requestIdleCallback ? window.requestIdleCallback(() => done(), { timeout: 400 }) : void setTimeout(done, 30)));
 
 async function loaded(name: string): Promise<HTMLImageElement> {
   const image = new Image();
@@ -69,6 +71,8 @@ export function stage(hall: HTMLElement): Stage {
   const lead = new Spring(0, MATERIALS.lead), camera = new Spring(0, MATERIALS.camera), hand = new Spring(0, MATERIALS.hand), push = new Spring(0, MATERIALS.wood);
   const [x, y, scroll] = [new Spring(0, MATERIALS.glance), new Spring(0, MATERIALS.glance), new Spring(0, { response: 0.3, damping: 1 })];
   let now: Now = { onCall: false, here: false, calm: false };
+  const hero = hall.closest<HTMLElement>(".hero");
+  inCss(hero ?? hall);
   let kind: "wide" | "tall" | null = null; // The first screen's picture that is in pieces.
   let first: Pieces = {}, call: Pieces = {};
   let dressing = 0;
@@ -221,6 +225,20 @@ export function stage(hall: HTMLElement): Stage {
       throw cause;
     }
   };
+  /** The shade behind the words is another one during a call, and the words of the first screen are new when it comes back. Neither may jump. */
+  let shade = "";
+  const words = (onCall: boolean) => {
+    const over = hero?.querySelector<HTMLElement>(".hero-shade");
+    if (over && shade && !isStillNow()) {
+      const old = Object.assign(over.cloneNode() as HTMLElement, { ariaHidden: "true" });
+      old.style.background = shade;
+      over.after(old);
+      const goes = () => old.remove();
+      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LENGTHS.slow, easing: CURVES.fade }).finished.then(goes, goes);
+    }
+    if (over) shade = getComputedStyle(over).backgroundImage;
+    if (!onCall && !isStillNow()) hero?.querySelector(".hero-copy")?.animate([{ opacity: 0, transform: "translateY(10px)" }, {}], { duration: LENGTHS.move, delay: LENGTHS.quick, easing: CURVES.out, fill: "backwards" });
+  };
   const warn = (cause: unknown) => console.warn("The hall stays flat.", cause);
 
   const away = new AbortController(), listen = { passive: true, signal: away.signal };
@@ -238,13 +256,14 @@ export function stage(hall: HTMLElement): Stage {
     scroll.target = now.onCall ? 0 : Math.min(window.scrollY, window.innerHeight * 1.1);
     if (!now.onCall) go();
   }, listen);
-  window.addEventListener("resize", () => draw(), listen);
+  window.addEventListener("resize", () => {
+    draw();
+    shade = getComputedStyle(hero?.querySelector(".hero-shade") ?? hall).backgroundImage;
+  }, listen);
   phones.addEventListener("change", () => void dressFirst().catch(warn), listen);
 
-  inCss(hall.closest<HTMLElement>(".hero") ?? hall);
   flag(hall, "scened", true);
-  const hero = hall.closest<HTMLElement>(".hero");
-  const unwatch = watch(hall, (on) => hero && flag(hero, "unseen", !on));
+  const unwatch = watch(hall, (on) => hero && flag(hero, "unseen", !on), (on) => flag(hall, "moves", on));
   const lands = (event: TransitionEvent) => {
     const sun = event.target as HTMLElement;
     if (event.propertyName !== "opacity" || !sun.classList?.contains("sun") || !sun.classList.contains("here")) return;
@@ -253,6 +272,7 @@ export function stage(hall: HTMLElement): Stage {
   hall.addEventListener("transitionend", lands, listen);
   hall.addEventListener("animationend", (event) => event.animationName === "dealt" && tell("note-dealt", Number((event.target as HTMLElement).dataset.n ?? 0), 0.3), listen);
   void dressFirst().catch(warn);
+  shade = getComputedStyle(hero?.querySelector(".hero-shade") ?? hall).backgroundImage;
   draw();
 
   return {
@@ -265,8 +285,8 @@ export function stage(hall: HTMLElement): Stage {
       if (next.onCall !== before.onCall) {
         tell(next.onCall ? "lifting" : "hanging-up");
         if (next.onCall) hand.speed = Math.max(hand.speed, 1.2); // It answers the tap at once.
-        x.target = next.onCall ? x.target * 0.6 : x.target;
         scroll.target = 0;
+        words(next.onCall);
       }
       go();
     },
@@ -275,7 +295,7 @@ export function stage(hall: HTMLElement): Stage {
       stop(mover);
       away.abort();
       unwatch();
-      for (const name of ["scened", "deep", "travels", "rides"]) flag(hall, name, false);
+      for (const name of ["scened", "deep", "travels", "rides", "moves"]) flag(hall, name, false);
       for (const one of [view, far, near, find(".hall-call"), find(".call-view")]) one?.removeAttribute("style");
       for (const one of hall.querySelectorAll(".sheet")) one.remove();
     },

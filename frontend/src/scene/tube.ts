@@ -89,6 +89,12 @@ export function tube(): Tube {
     return first < 0 ? gates.length : first;
   };
 
+  /** The gate that the roll has to stay below: the first that isn't passed, or whose shutter isn't out of its way yet. */
+  const stops = () => {
+    const first = truth.seals.findIndex((seal) => seal !== "yes");
+    return Math.min(shut(), first < 0 ? gates.length : first);
+  };
+
   /** The server is far ahead of the picture: then everything hurries. */
   const late = () => truth.sent && !!roll && roll.at < WAITS[4] - 40;
 
@@ -110,11 +116,17 @@ export function tube(): Tube {
 
   const target = () => {
     if (!truth.priced) return -COUNTER;
-    const next = shut();
+    const next = stops();
     if (truth.sent && next === gates.length) return TOP + 400;
     const floats = next > 1 ? breath.value * FLOATS.by * Math.sin((time * 2 * Math.PI) / FLOATS.every) : 0;
     const at = WAITS[Math.min(next, gates.length - 1)];
     return at + (truth.pressed && next === gates.length - 1 ? PRESSES : 0) + floats;
+  };
+
+  /** Money for a new transfer lies on the counter. */
+  const begins = () => {
+    [gone, waits, lies] = [false, -1, AFTER];
+    roll = { at: -COUNTER, speed: 0, seen: 0, tilt: 0 };
   };
 
   const goes = (dt: number) => {
@@ -141,13 +153,14 @@ export function tube(): Tube {
     roll.tilt = tilt.value;
     roll.seen = truth.priced ? Math.min(1, roll.seen + dt / 0.18) : on ? Math.max(0, Math.min(roll.seen, (roll.at + COUNTER) / 130)) : roll.seen;
     AT.forEach((at, i) => (lit[i] = Math.exp(-(((roll!.at - at) / 46) ** 2)) * Math.min(1, Math.abs(roll!.speed) / 420)));
-    const next = shut();
+    const next = stops();
     if (next !== waits && next < gates.length && truth.priced && was > 0 && roll.speed <= 0 && roll.at > 0) tell("roll-stops", (waits = next), 0.3);
     if (roll.at >= TOP) {
       gone = true;
       roll = null;
       lit.fill(0);
       tell("roll-out", 0, 1);
+      if (truth.priced && !truth.sent) begins(); // The next one was asked for while this one was on its way out.
     } else if (!truth.priced && (roll.seen <= 0.01 || roll.at <= -COUNTER + 2)) {
       roll = null;
       lit.fill(0);
@@ -174,7 +187,7 @@ export function tube(): Tube {
     time = breathes ? time + dt : 0;
     goes(dt);
     if (roll) {
-      const floats = breath.value > 0.01 && shut() > 1;
+      const floats = breath.value > 0.01 && stops() > 1;
       if (floats || Math.abs(target() - roll.at) > 0.05 || Math.abs(roll.speed) > 0.4 || roll.seen < 1) moves = true;
       else [roll.at, roll.speed, roll.tilt] = [target(), 0, 0];
     }
@@ -190,19 +203,9 @@ export function tube(): Tube {
     },
     lit,
     want(next) {
-      if (next.priced && !truth.priced) {
-        gone = false;
-        waits = -1;
-        if (!roll) lies = AFTER;
-        roll ??= { at: -COUNTER, speed: 0, seen: 0, tilt: 0 };
-      }
-      if (truth.sent && !next.sent && next.priced && gone) {
-        // The next transfer, on the same call.
-        gone = false;
-        waits = -1;
-        lies = AFTER;
-        roll = { at: -COUNTER, speed: 0, seen: 0, tilt: 0 };
-      }
+      // What is still falling back from the last one turns round, and is this one's.
+      if (next.priced && !roll && (!truth.priced || (truth.sent && !next.sent))) begins();
+      if (next.priced && !next.sent) gone = false;
       truth = next;
     },
     step(seconds) {
@@ -223,7 +226,7 @@ export function tube(): Tube {
       time = 0;
       if (truth.sent) gone = true;
       if (truth.sent || !truth.priced) roll = null;
-      else roll = { at: WAITS[Math.min(shut(), gates.length - 1)], speed: 0, seen: 1, tilt: 0 };
+      else roll = { at: WAITS[Math.min(stops(), gates.length - 1)], speed: 0, seen: 1, tilt: 0 };
     },
   };
   return one;

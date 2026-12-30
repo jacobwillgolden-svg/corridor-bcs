@@ -48,8 +48,18 @@ export function on(moment: Moment | "*", run: (told: Told) => void): () => void 
   return () => void all.delete(run);
 }
 
+/** Runs once at that moment, and after `ms` at the latest: the hall may not be there, or stand still. Gives what takes it back. */
+export function once(moment: Moment, at: number, ms: number, run: () => void): () => void {
+  const now = () => (end(), run());
+  const timer = setTimeout(now, ms), off = on(moment, (told) => told.at === at && now());
+  const end = () => (clearTimeout(timer), off());
+  return end;
+}
+
+/** It's also an event on the document, "moment", for what isn't part of the page's own code, such as the tests. */
 export function tell(moment: Moment, at = 0, strength = 0.5) {
   const told: Told = { moment, at, strength: Math.max(0, Math.min(1, strength)) };
+  if (typeof document !== "undefined") document.dispatchEvent(new CustomEvent("moment", { detail: told }));
   for (const run of [...(listening.get(moment) ?? []), ...(listening.get("*") ?? [])]) {
     try {
       run(told);
