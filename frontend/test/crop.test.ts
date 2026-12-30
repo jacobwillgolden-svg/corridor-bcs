@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { crop, LONGEST, PHONE, PICTURE, SEEN } from "../src/hall/crop.ts";
+import { CARD_ENDS, crop, LONGEST, PHONE, PICTURE, SEEN } from "../src/hall/crop.ts";
 
 /** Window, and the part of it that no words cover. */
 const WINDOWS: [string, [number, number], [left: number, bottom: number]][] = [
@@ -21,6 +21,10 @@ for (const [name, [width, height], [left, bottom]] of WINDOWS) {
     assert.ok(SEEN.bottom * scale + y <= free.bottom + 1, "the rate is behind the words");
     assert.ok(SEEN.top * scale + y >= -0.5, "the receiver is above the window");
     assert.ok(SEEN.right * scale + x <= free.right + 1, "the other note is outside");
+    if (phone) {
+      const card = crop({ width, height }, free, phone, undefined, CARD_ENDS);
+      assert.ok(card.y <= 0 && CARD_ENDS * card.scale + card.y <= free.bottom + 1, "the card is behind the words");
+    }
     if (left) assert.ok(SEEN.left * scale + x >= left - 1, "the dollars are behind the words");
   });
 }

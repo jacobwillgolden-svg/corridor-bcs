@@ -133,7 +133,7 @@ export function banknote(paper: HTMLElement): Note | null {
   const size = () => ({ width: paper.clientWidth, height: paper.clientHeight });
   const all = ({ width, height }: { width: number; height: number }) => {
     const [x, y, radius] = width < 380 ? [width - 52, 64, 42] : [width - 60, 76, 52];
-    return { width, height, waves: WAVES, mouth: [x, y] as const, lines: [...fibres(width, height), ...rosette(x, y, radius), ...border(width, height)] };
+    return { width, height, waves: WAVES, mouth: [x, y] as const, lines: [...fibres(width, height), ...(height > y + radius + 30 ? rosette(x, y, radius) : []), ...border(width, height)] };
   };
   let now = size();
   const field = waveField(lines, all(now));

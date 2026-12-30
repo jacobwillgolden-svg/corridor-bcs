@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { NAME, RECORDED } from "./brand";
-import { CallerCard } from "./call/CallerCard";
+import { CallerCard, CUSTOMER } from "./call/CallerCard";
 import { HisVoice } from "./call/HisVoice";
 import { LastDecision } from "./call/LastDecision";
 import { QuoteCard, type QuoteState } from "./call/QuoteCard";
@@ -29,7 +29,7 @@ const FIND_PAYMENT = { label: "Find my payment", text: "Where is payment PAY-240
 const MY_ID = "My customer ID is CUST-1001 and the last four is 4412.";
 const TO_SAY = {
   who: [
-    { label: "Give my ID", text: MY_ID },
+    { label: "Show my card", text: MY_ID },
     { label: "Ask the price", text: "Quote 250 dollars to Panama for Maria Gonzalez." },
     BREAK_THE_RULES,
   ],
@@ -582,6 +582,9 @@ export default function App() {
     rate: quote.rate, coin: quote.coin, fromCoin: quote.fromCoin, state: quoteState,
     to: ready?.to ?? "", eta: quote.etaMinutes, fromBank: quote.fromBank,
   }, [quote, quoteState, ready]);
+  // The card goes across when it's shown, comes back when it was no match, and makes room for the money.
+  const shows = known || (!gates.stopped && tapped.some((line) => line.startsWith(MY_ID)));
+  const card = { who: CUSTOMER, where: onCounter ? "gone" as const : shows ? "his" as const : "yours" as const, onPush: () => sendLine(MY_ID, true) };
   const wallet = known && balances ? <Wallet balances={balances} bank={bank} /> : null;
 
   return (
@@ -613,7 +616,7 @@ export default function App() {
         tabIndex={-1}
         ref={heroSection}
       >
-        <Hall onCall={onCall} gates={gates} on={onCounter} swings={swings} onClocks={showClocks} />
+        <Hall onCall={onCall} gates={gates} on={onCounter} card={card} swings={swings} onClocks={showClocks} />
         <div className="hero-shade" />
         {!onCall ? (
           <div className="hero-copy">

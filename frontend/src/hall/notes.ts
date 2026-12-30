@@ -14,6 +14,13 @@ export const DOLLARS: { worth: number; year: number; file: string; at: At }[] = 
   { worth: 1, year: 1890, file: "usd-1-1890-back", at: [841, 768, 336, 129] },
 ];
 
+/** Hundreds with a paper band round them and three loose ones on top, as thick as so many notes are. */
+export const BUNDLES: { many: number; file: string; at: At }[] = [
+  { many: 10, file: "usd-100-bundle-10", at: [821, 748, 389, 168] },
+  { many: 25, file: "usd-100-bundle-25", at: [814, 744, 397, 186] },
+  { many: 50, file: "usd-100-bundle-50", at: [806, 738, 408, 217] },
+];
+
 export const OTHERS: Partial<Record<Country, Note>> = {
   Argentina: { file: "ars-200pesos-1895-front", name: "200 pesos, 1895", at: [1448, 749, 336, 95] },
   Australia: { file: "aud-1pound-1918-back", name: "1 pound, 1918", at: [1448, 749, 336, 95] },
@@ -44,13 +51,19 @@ function change(sum: number): { note: (typeof DOLLARS)[number]; many: number }[]
 
 const LOOSE = 3; // So many of one kind lie loose, each with its number in sight. More of them are a stack, and the words count it.
 const STACK = 7;
+const BANDED = 8; // From so many hundreds on they're a bundle.
 const HORIZON = 655; // From a note's place up to where the counter would end. What lies further back is smaller by as much.
 
 /** The dollar notes that make a sum, from the lowest up: the hundreds in front, the small ones behind them. At most `room` px upwards. */
 export function fan(sum: number, room = 92, places?: Record<string, At>): { file: string; worth: number; at: At }[] {
   const piles = change(sum).reverse().flatMap(({ note, many }) => (many > LOOSE ? [{ note, many: Math.min(many, STACK) }] : Array.from({ length: many }, () => ({ note, many: 1 }))));
   const step = Math.min(room / 2, room / Math.max(1, piles.length - 1));
+  const hundreds = Math.floor(sum / 100 + 1e-6);
   return piles.flatMap(({ note: { file, worth, at }, many }, pile) => {
+    if (worth === 100 && hundreds >= BANDED) {
+      const { file, at } = BUNDLES.reduce((best, one) => (Math.abs(one.many - hundreds) < Math.abs(best.many - hundreds) ? one : best));
+      return [{ file, worth, at: places?.[file] ?? at }]; // The largest, so it lies in front.
+    }
     const back = (piles.length - 1 - pile) * step, size = 1 - back / HORIZON;
     const [left, top, width, height] = places?.[file] ?? at;
     return Array.from({ length: many }, (_, i) => ({
@@ -68,6 +81,6 @@ export function counted(sum: number): string {
 
 /** "Dollars, 1918 and 1890": the years of the notes. */
 export function dollarName(notes: { file: string }[]): string {
-  const years = [...new Set(notes.map(({ file }) => DOLLARS.find((note) => note.file === file)!.year))].sort((a, b) => b - a);
+  const years = [...new Set(notes.map(({ file }) => DOLLARS.find((note) => file.startsWith(`usd-${note.worth}-`))!.year))].sort((a, b) => b - a);
   return years.length ? `Dollars, ${years.length > 1 ? `${years.slice(0, -1).join(", ")} and ${years.at(-1)}` : years[0]}` : "";
 }

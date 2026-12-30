@@ -84,6 +84,26 @@ inBrowser("only the money that is needed is fetched, none before a price, and wh
   assert.ok(!(await page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".hall-picture img")].some((img) => img.complete && !img.naturalWidth && getComputedStyle(img.closest(".piece") ?? img).opacity !== "0"))), "a broken picture lies on the counter");
 });
 
+inBrowser("the customer's card goes across when it's shown, comes back if it was no match, and is gone before the money lies there", async (open) => {
+  const page = await inTheHall(open);
+  const lies = (where: string) => settles(page, (where) => {
+    const now = (document.querySelector(".id-card-place") as HTMLElement | null)?.dataset.where;
+    return now === where ? "" : `the card is ${now ?? "missing"}, not ${where}`;
+  }, where);
+  await lies("yours");
+  await page.evaluate(() => (document.querySelector(".id-card") as HTMLElement).click());
+  await lies("his");
+  assert.equal(await page.evaluate(() => (window as any).desk.sent.filter((one: any) => one.type === "text").map((one: any) => one.text).join()), "My customer ID is CUST-1001 and the last four is 4412.");
+  await shows(page, { gates: "-----" }); // Only the server opens the gate.
+  await says(page, [{ type: "tool", name: "verify_caller", reason: "The details didn't match.", result: { allowed: false } }]);
+  await lies("yours");
+  await says(page, part(1));
+  await lies("his");
+  await says(page, [COLOMBIA]);
+  await lies("gone");
+  assert.ok(await page.evaluate(() => !!document.querySelector(".id-card-place")!.closest("[aria-hidden=true]")), "a screen reader hears the card and the slip");
+});
+
 inBrowser("a coin goes on the balance, which sways while the price is open and is level once it's locked", async (open) => {
   const page = await inTheHall(open);
   await says(page, [...part(1), BITCOIN]);

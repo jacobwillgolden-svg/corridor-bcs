@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fetched } from "../ui/room";
 import { Still, useScene } from "../ui/Scene";
 import type { Clocks } from "./Clocks";
-import type { Counter, OnCounter } from "./Counter";
-import { crop, PHONE, PICTURE, type Room } from "./crop";
+import type { Card, Counter, OnCounter } from "./Counter";
+import { PIECES } from "../pieces";
+import { CARD_ENDS, crop, PHONE, PICTURE, type Room } from "./crop";
 import type { Gates } from "./gates";
 import { FIRST } from "./first";
 
@@ -23,7 +24,7 @@ function free(hall: DOMRect): Room {
 /** The marble hall behind the first screen and the call. The words and the button never wait for it: at first there is only a shadow of it,
  *  which the page brings along, then a picture. The call has its own, with the receiver off the hook, and they come only when the
  *  connection has room for them. Without them the first picture stays, and the call works just the same. */
-export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean; gates: Gates; on: OnCounter | null; swings: boolean; onClocks: () => void }) {
+export function Hall({ onCall, gates, on, card, swings, onClocks }: { onCall: boolean; gates: Gates; on: OnCounter | null; card: Card; swings: boolean; onClocks: () => void }) {
   const hall = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(false);
@@ -33,6 +34,7 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
   const answered = onCall && here;
   const [Inside, setInside] = useState<typeof Counter | null>(null);
   const notes = answered && !!on && on.kind !== "swap_coin" && on.dollars >= 1;
+  const lone = PIECES.card && !on; // Only the card lies there.
   const [Hands, setHands] = useState<typeof Clocks | null>(null);
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
     if (!onCall || !box) return;
     const place = () => {
       const seen = box.getBoundingClientRect(), phone = window.matchMedia(PHONES).matches;
-      const { scale, x, y } = crop(seen, free(seen), phone, document.querySelector(".folded") ? 0 : undefined); // The whole tube, while the capsule goes.
+      const { scale, x, y } = crop(seen, free(seen), phone, document.querySelector(".folded") ? 0 : undefined, phone && lone ? CARD_ENDS : undefined); // The whole tube, while the capsule goes.
       if (picture.current) picture.current.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
       box.style.setProperty("--scale", `${scale}`);
       box.style.setProperty("--ends", `${y + PICTURE.height * scale}px`);
@@ -75,7 +77,7 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
     const words = document.querySelector(".call-panel");
     if (words) sized.observe(words);
     return () => sized.disconnect();
-  }, [onCall, draw]);
+  }, [onCall, draw, lone]);
 
   return (
     <div className={`hall${answered ? " answered" : ""}${swings ? "" : " at-rest"}`} ref={hall}>
@@ -85,7 +87,7 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
       {draw ? (
         <div className="hall-call" aria-hidden="true">
           <div className="hall-picture" ref={picture}>
-            {Inside ? <Inside onCall={onCall} gates={gates} on={on} onHere={() => setHere(true)} /> : null}
+            {Inside ? <Inside onCall={onCall} gates={gates} on={on} card={card} swings={swings} onHere={() => setHere(true)} /> : null}
           </div>
         </div>
       ) : null}

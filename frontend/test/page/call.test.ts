@@ -21,7 +21,7 @@ const ID = "My customer ID is CUST-1001 and the last four is 4412.";
 const READY = { type: "ready", seconds: 300, quote_seconds: 90, mode: "live", mic: true, closed: "", opens: "" };
 /** Whether the button for the ID can be seen, and so be pressed. */
 const offersId = (on: boolean) => {
-  const button = [...document.querySelectorAll(".suggest button")].find((one) => one.textContent === "Give my ID");
+  const button = [...document.querySelectorAll(".suggest button")].find((one) => one.textContent === "Show my card");
   const there = !!button && getComputedStyle(button).visibility === "visible";
   return there === on ? "" : there ? "he can still be given the ID" : "there is no way to give the ID";
 };
@@ -190,7 +190,7 @@ for (const how of ["tapped", "typed"]) {
     await settles(page, () => (/tap a line below/.test(document.querySelector(".caption-text")?.textContent ?? "") ? "" : "nothing says what else they can do"));
     await pause(600); // Sooner, it would be the second half of a double tap.
     assert.equal(await page.evaluate(() => (window as any).desk.sent.length), 0, "he isn't called before that");
-    if (how === "tapped") await tap(page, "Give my ID");
+    if (how === "tapped") await tap(page, "Show my card");
     else {
       await page.fill("#caller-text", ID);
       await page.keyboard.press("Enter");
@@ -244,11 +244,11 @@ inBrowser("a line that is tapped again and again is sent once until he has answe
   await says(page, part(0).slice(0, 2));
   await page.evaluate(() => (window as any).desk.speaks(3)); // His greeting is still to be heard.
   await pause(600);
-  for (let taps = 0; taps < 3; taps++) await tap(page, "Give my ID");
+  for (let taps = 0; taps < 3; taps++) await tap(page, "Show my card");
   // What the cut brings is about his greeting: he hasn't answered anything yet.
   await says(page, [{ type: "flush" }, { type: "state", state: "listening" }, { type: "turn", n: 0 }, { type: "state", state: "listening" }]);
   await pause(100);
-  await tap(page, "Give my ID");
+  await tap(page, "Show my card");
   assert.deepEqual([await lines(page), await cuts(page)], [[ID], 1]);
   await says(page, part(1));
   const ask = { type: "you", text: "What's my balance?" }, thinks = { type: "state", state: "thinking" }, speaks = { type: "state", state: "speaking" };
@@ -315,15 +315,15 @@ inBrowser("the button for the ID is gone once it is tapped, and is back only if 
   await says(page, part(0));
   await pause(600);
   await settles(page, offersId, true);
-  await tap(page, "Give my ID");
+  await tap(page, "Show my card");
   await settles(page, offersId, false);
   await says(page, [{ type: "you", text: ID }, { type: "state", state: "thinking" }, { type: "agent", text: "One second." }]);
   await settles(page, offersId, false);
   await says(page, [{ type: "agent", text: "I didn't get that." }, { type: "turn", n: 1 }, { type: "state", state: "listening" }]);
   await settles(page, offersId, true);
-  await tap(page, "Give my ID");
+  await tap(page, "Show my card");
   await says(page, part(1).slice(0, 4)); // He has checked it, and hasn't said a word yet.
-  await settles(page, () => ([...document.querySelectorAll(".suggest button")].some((one) => one.textContent === "Give my ID") ? "it is still there" : ""));
+  await settles(page, () => ([...document.querySelectorAll(".suggest button")].some((one) => one.textContent === "Show my card") ? "it is still there" : ""));
   await says(page, part(1).slice(4));
   await settles(page, offersId, false);
 });
@@ -334,12 +334,12 @@ inBrowser("somebody who only taps gets from the ID to a transfer that is sent, o
     const now = [...document.querySelectorAll(".suggest button")].map((one) => one.textContent).join(", ");
     return now === labels.join(", ") ? "" : `the buttons are ${now}`;
   }, labels);
-  const who = ["Give my ID", "Ask the price", "Break the rules"];
+  const who = ["Show my card", "Ask the price", "Break the rules"];
   await asks(page);
   await page.click(".start-row .primary");
   await offers(who);
   await pause(600);
-  await tap(page, "Give my ID");
+  await tap(page, "Show my card");
   await settles(page, () => ((window as any).desk.sent[0]?.type === "start" ? "" : "he doesn't pick up"), undefined, 2);
   await says(page, [READY, ...part(0)]);
   await offers(who); // The same as before he picked up.

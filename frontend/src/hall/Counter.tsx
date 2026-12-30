@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { CURRENCIES, type Country } from "../countries";
 import { PIECES } from "../pieces";
 import { formatRateNumber } from "../rates";
+import { useWide } from "../ui/motion";
 import type { StillFiles } from "../ui/Scene";
 import { Balance } from "./Balance";
 import { Clocks } from "./Clocks";
@@ -9,6 +10,7 @@ import { PICTURE } from "./crop";
 import { light as lightOf, type Gates, type Light } from "./gates";
 import { Draft } from "./Draft";
 import { Folded } from "./Folded";
+import { IdCard, type Customer, type Where } from "./IdCard";
 import { counted, dollarName, fan, OTHERS, type Note } from "./notes";
 import { Piece } from "./Piece";
 import places from "./places.json";
@@ -103,7 +105,9 @@ function Counted({ sum, notes }: { sum: number; notes: { file: string }[] }) {
 }
 
 /** What a call sees of the hall: the counter in the shade and in the sun, what lies on it, and the tube. A file of its own, fetched for a call. */
-export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates: Gates; on: OnCounter | null; onHere: () => void }) {
+export type Card = { who: Customer; where: Where; onPush: () => void };
+export function Counter({ onCall, gates, on, card, swings, onHere }: { onCall: boolean; gates: Gates; on: OnCounter | null; card: Card; swings: boolean; onHere: () => void }) {
+  const wide = useWide();
   const light = lightOf(gates);
   const notes = on && !on.kind ? on : null;
   const single = on ? besideCoin(on) : [];
@@ -115,6 +119,7 @@ export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates:
         <>
           {on ? <Money on={on} /> : null}
           <Sun light={light} on={on} />
+          {PIECES.card ? <IdCard {...card} phone={!wide} still={!swings} /> : null}
           <Folded on={on} />
           <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} />
           {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}

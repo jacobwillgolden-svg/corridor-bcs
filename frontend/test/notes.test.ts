@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CURRENCIES } from "../src/countries.ts";
 import { matrixTo } from "../src/hall/flat.ts";
-import { counted, dollarName, DOLLARS, fan, OTHERS } from "../src/hall/notes.ts";
+import { BUNDLES, counted, dollarName, DOLLARS, fan, OTHERS } from "../src/hall/notes.ts";
 
 const root = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 /** What the words under the notes add up to. */
@@ -28,14 +28,21 @@ test("up to three of a kind lie loose with their numbers in sight, and more are 
   assert.ok(tops[1] - tops[0] > 35 && tops[2] - tops[1] > 35, `one covers another's number: ${tops}`);
   assert.deepEqual(fan(170).map(({ worth }) => worth), [20, 50, 100], "the largest lies in front");
   assert.deepEqual(fan(300).at(-1)!.at, DOLLARS[0].at, "and in its own place");
-  assert.ok(fan(2500).length > 3 && fan(250_000).length < 12, "a stack is a few pictures, not one for each note");
+  assert.ok(fan(500).length === 5 && fan(250_000).length < 12, "a stack is a few pictures, not one for each note");
   assert.deepEqual(fan(0.6), []);
   assert.equal(dollarName(fan(20)), "Dollars, 1890");
   assert.equal(dollarName(fan(250)), "Dollars, 1918 and 1890");
 });
 
+test("from eight hundreds on they are a banded bundle, as thick as the number says", () => {
+  const front = (sum: number) => fan(sum).at(-1)!.file;
+  assert.deepEqual([700, 800, 1240, 2500, 4000, 90_000].map(front), ["usd-100-1890-back", "usd-100-bundle-10", "usd-100-bundle-10", "usd-100-bundle-25", "usd-100-bundle-50", "usd-100-bundle-50"]);
+  assert.equal(fan(2500).length, 1);
+  assert.equal(dollarName(fan(2500)), "Dollars, 1890");
+});
+
 test("beside the balance each of them has a picture too", () => {
-  for (const { file } of DOLLARS) for (const end of [".avif", ".webp", "-sun.avif", "-sun.webp"]) assert.ok(existsSync(root(`frontend/src/hall/pictures/notes/${file}-right${end}`)), file + end);
+  for (const { file } of [...DOLLARS, ...BUNDLES]) for (const end of [".avif", ".webp", "-sun.avif", "-sun.webp"]) assert.ok(existsSync(root(`frontend/src/hall/pictures/notes/${file}-right${end}`)), file + end);
 });
 
 test("each note is there in the shade and in the sun, for every browser, and says where it comes from", () => {
