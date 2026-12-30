@@ -1,6 +1,5 @@
-import { useRef, type CSSProperties } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import bridge from "../../../design/break/bridge-amber.webp?url";
-import { NAME } from "../brand";
 import small from "../stills/bridge.webp";
 import { useReveal } from "../ui/motion";
 import "./door.css";
@@ -13,20 +12,27 @@ const JOINTS = [
   [62.7, 39.1, 10], [69.8, 41.4, 9.5], [76.5, 45.4, 9], [82.7, 50.5, 8.5],
 ] as const;
 
-const REAL: [what: string, how: string][] = [
+type Lines = [what: string, how: ReactNode][];
+const REAL: Lines = [
   ["The conversation", "A language model finds the words, as long as there are live minutes left for the day. After that a script does."],
   ["The rules", "The checks, the tools and the guard run as they stand in the code."],
   ["The market rates", "Most quotes go by a real rate, one a day. USDT and USDC have a made-up price."],
   ["The regulators", "Each fact on the cards has its source beside it."],
+  ["The old banknotes", (
+    <>
+      They are in the public domain. Most of the scans are from the Smithsonian’s National Museum of American History, by way of Wikimedia
+      Commons. <File path="design/notes.md">Where each one comes from</File>
+    </>
+  )],
 ];
-const MADE_UP: [what: string, how: string][] = [
-  ["The money", "No real money or crypto moves."],
-  ["The company and its customers", "With their numbers, balances and saved names."],
+const MADE_UP: Lines = [
+  ["The money", "No real money or crypto moves. What the ledger calls sent is a note in the server’s memory."],
+  ["The company and its customers", "With their numbers, their balances and the names they have saved."],
   ["The ways to send", "Their fees, their times and how reliable they are."],
-  ["The person he hands you to", "Nobody picks up."],
+  ["The person he hands you to", "Nobody picks up. He only says it."],
 ];
 
-const Side = ({ name, lines }: { name: string; lines: typeof REAL }) => (
+const Side = ({ name, lines }: { name: string; lines: Lines }) => (
   <div>
     <h3>{name}</h3>
     <dl>
@@ -67,7 +73,7 @@ export function Footer({ still }: { still: boolean }) {
           <div className={`door${seen ? " crossed" : ""}`} ref={door}>
             <div className="outside" aria-hidden="true">
               <div className="foot-scene">
-                <img src={bridge} srcSet={`${small} 1200w, ${bridge} 1792w`} sizes="(max-width: 899px) 190vw, 100vw" alt="" width={1792} height={1008} loading="lazy" decoding="async" />
+                <img src={bridge} srcSet={`${small} 1200w, ${bridge} 1792w`} sizes="(max-width: 899px) 215vw, 142vh" alt="" width={1792} height={1008} loading="lazy" decoding="async" />
                 {JOINTS.map(([x, y, size], i) => (
                   <i key={x} style={{ left: `${x}%`, top: `${y}%`, width: `${size}%`, "--i": i } as CSSProperties} />
                 ))}
@@ -75,33 +81,26 @@ export function Footer({ still }: { still: boolean }) {
             </div>
             <div className="architrave" aria-hidden="true" />
             <div className="farewell" ref={sky}>
-              <p className="foot-name">Made by Jacob Golden</p>
+              <p className="foot-name"><span>Made by</span> <span>Jacob Golden</span></p>
               <p className="foot-links">
                 <a href="https://github.com/jacobwillgolden-svg/corridor-bcs" target="_blank" rel="noreferrer">
                   The code is on GitHub<span className="sr-only">, in a new tab</span>
                 </a>
                 <a href="#call">Back to the call</a>
               </p>
+              <div className="foot-print">
+                <p>The company, customers, routes, balances and transfers are simulated. Demo quotes may use market rates. No real money or crypto moves.</p>
+                <p>
+                  With thanks to{" "}
+                  <a href="https://thesovereignchain.com/" target="_blank" rel="noreferrer">
+                    The Sovereign Chain
+                    <span className="sr-only">, in a new tab</span>
+                  </a>
+                  , whose work on cross-border payments inspired this page. The walk through the five checks is inspired by CorgiMix’s AttuneDH.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="foot-print">
-          <p>
-            {NAME} is a demo. The company, customers, routes, balances and transfers are simulated. Demo quotes may use market rates. No real money or crypto
-            moves.
-          </p>
-          <p>
-            With thanks to{" "}
-            <a href="https://thesovereignchain.com/" target="_blank" rel="noreferrer">
-              The Sovereign Chain
-              <span className="sr-only">, in a new tab</span>
-            </a>
-            , whose work on cross-border payments inspired this page. The walk through the five checks is inspired by CorgiMix’s AttuneDH.
-          </p>
-          <p>
-            The old banknotes are in the public domain. Most of the scans are from the Smithsonian’s National Museum of American History, by way of
-            Wikimedia Commons. <File path="design/notes.md">Where each one comes from</File>
-          </p>
         </div>
       </footer>
     </>

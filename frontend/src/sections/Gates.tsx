@@ -2,7 +2,7 @@ import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from "
 import { curly } from "./curly";
 import gates from "./gateCode.json";
 import "./gates.css";
-import { eased, useWay } from "./way";
+import { shutter, useWay } from "./way";
 
 export const CODE = "https://github.com/jacobwillgolden-svg/corridor-bcs/blob/main/";
 
@@ -13,13 +13,6 @@ export const File = ({ path, children }: { path: string; children?: ReactNode })
     <span className="sr-only">, in a new tab</span>
   </a>
 );
-
-/** How far the shutter is up, by how far the page is through a gate: up over its first third, and down again just before the next. */
-export function shutter(at: number): { gate: number; up: number } {
-  const gate = Math.min(gates.length - 1, Math.max(0, Math.floor(at)));
-  const here = at - gate;
-  return { gate, up: eased(here, 0.06, 0.36) * (gate < gates.length - 1 ? 1 - eased(here, 0.88, 1) : 1) };
-}
 
 const isDim = /("[^"]*")|\b(if|not|or|return|def|None|False)\b/;
 
@@ -47,9 +40,9 @@ export function Gates({ still }: { still: boolean }) {
 
   useWay(
     list,
-    ({ top, height }) => ((window.innerHeight * (window.innerWidth < 900 ? 0.8 : 0.66) - top) / height) * gates.length,
+    ({ top, height }) => ((window.innerHeight * (window.innerWidth < 900 && window.innerHeight > 500 ? 0.8 : 0.66) - top) / height) * gates.length,
     (at) => {
-      const { gate, up } = shutter(at);
+      const { gate, up } = shutter(at, gates.length);
       setNow(gate);
       roller.current?.style.setProperty("--up", still ? "1" : up.toFixed(4));
     },
@@ -59,6 +52,13 @@ export function Gates({ still }: { still: boolean }) {
   return (
     <section className="gates" id="gates" aria-labelledby="gates-heading">
       <div className="gates-walk">
+        <div className="gates-head">
+          <h2 id="gates-heading">Money moves only when all five are true</h2>
+          <p className="room-lead">
+            A language model does the talking. It can ask for a transfer, and it can’t send one. Our code decides that, at five gates. Behind
+            each shutter are the lines that say no.
+          </p>
+        </div>
         <div className="pier">
           <div className="window brass">
             <div className="brass-in">
@@ -93,15 +93,7 @@ export function Gates({ still }: { still: boolean }) {
           </div>
         </div>
 
-        <div className="gates-words">
-          <div className="gates-head">
-            <h2 id="gates-heading">Money moves only when all five are true</h2>
-            <p className="room-lead">
-              A language model does the talking. It can ask for a transfer, and it can’t send one. Our code decides that, at five gates. Behind
-              each shutter are the lines that say no.
-            </p>
-          </div>
-          <ol className="gate-list" ref={list}>
+        <ol className="gate-list" ref={list}>
           {gates.map((gate, i) => (
             <li key={gate.name} className={i === now ? "now" : ""}>
               <span className="gate-number" aria-hidden="true">{i + 1}</span>
@@ -109,8 +101,7 @@ export function Gates({ still }: { still: boolean }) {
               <p>{curly(gate.says)}</p>
             </li>
           ))}
-          </ol>
-        </div>
+        </ol>
       </div>
 
       <div className="room works" id="how">

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { countryFromName } from "../countries";
 import { CHECKED, PLACES, type Place } from "../regulators";
-import { useReveal } from "../ui/motion";
+import { usePhone, useReveal } from "../ui/motion";
 import { curly } from "./curly";
 import "./drawers.css";
 
@@ -10,6 +10,18 @@ const DRAWERS = [...PLACES].sort((a, b) => a.place.localeCompare(b.place, "en"))
 const SENDS_TO = PLACES.filter(({ place }) => countryFromName(place)).length;
 
 function Card({ place }: { place: Place }) {
+  const facts = (
+    <ul className="facts">
+      {place.facts.map((fact) => (
+        <li key={fact.text}>
+          {curly(fact.text)}{" "}
+          <a href={fact.source} target="_blank" rel="noreferrer">
+            Source<span className="sr-only"> for this, in a new tab</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <article className="index-card" key={place.iso}>
       <div>
@@ -21,16 +33,12 @@ function Card({ place }: { place: Place }) {
           {place.iso === "USA" ? "Every transfer in this demo starts here." : countryFromName(place.place) ? "The demo sends here." : "The demo doesn’t send here."}
         </p>
       </div>
-      <ul className="facts">
-        {place.facts.map((fact) => (
-          <li key={fact.text}>
-            {curly(fact.text)}{" "}
-            <a href={fact.source} target="_blank" rel="noreferrer">
-              Source<span className="sr-only"> for this, in a new tab</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {usePhone() ? (
+        <details>
+          <summary>What {place.bodies.length > 1 ? "each one does" : "it does"}</summary>
+          {facts}
+        </details>
+      ) : facts}
     </article>
   );
 }

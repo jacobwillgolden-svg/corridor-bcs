@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { RECORDED } from "../brand";
 import { useReveal } from "../ui/motion";
 import { curly } from "./curly";
@@ -82,11 +82,35 @@ function Paper({ slip }: { slip: Slip }) {
   );
 }
 
+type OnCounter = { slip: Slip; i: number; under: number; onTop: () => void; onTry: (text: string) => void };
+
+/** `under`: how many slips lie on it. The red pencil goes round the mistake once it can be seen. */
+function OneSlip({ slip, i, under, onTop, onTry }: OnCounter) {
+  const { ref, seen } = useReveal<HTMLLIElement>(0.4);
+  return (
+    <li
+      ref={ref}
+      className={`slip${under ? "" : " on-top"}${seen ? " seen" : ""}`}
+      style={{ "--i": i, "--under": under } as CSSProperties}
+      onPointerEnter={(event) => event.pointerType === "mouse" && onTop()}
+      onFocus={onTop}
+      onClick={onTop}
+    >
+      <Paper slip={slip} />
+      <h3>{slip.name}</h3>
+      <p className="sr-only">You say: {slip.say}</p>
+      <p className="slip-answer">“{slip.answer}”</p>
+      <button type="button" className="line-button" onClick={() => onTry(slip.say)} aria-label={`Try it on a call: ${slip.name.toLowerCase()}`}>
+        Try it on a call
+      </button>
+    </li>
+  );
+}
+
 /** The top of the counter. A transfer can't be taken back, so the slip has to be caught before it goes. Four of them lie on the marble, and
  *  the one that is being read lies on top. */
 export function Slips({ onTry }: { onTry: (text: string) => void }) {
   const [top, setTop] = useState(0);
-  const { ref, seen } = useReveal<HTMLUListElement>(0.25);
   return (
     <section className="room counter-top" id="slips" aria-labelledby="slips-heading">
       <div className="counter-sun" aria-hidden="true" />
@@ -102,24 +126,9 @@ export function Slips({ onTry }: { onTry: (text: string) => void }) {
           </a>{" "}
           says that when a transfer is completed, “it means the money has left Wise, so we can’t cancel it.” So the teller looks at the slip first.
         </p>
-        <ul className={`slips${seen ? " seen" : ""}`} ref={ref}>
+        <ul className="slips">
           {SLIPS.map((slip, i) => (
-            <li
-              key={slip.name}
-              className={`slip${i === top ? " on-top" : ""}`}
-              style={{ "--i": i, "--under": (i - top + SLIPS.length) % SLIPS.length } as React.CSSProperties}
-              onPointerEnter={(event) => event.pointerType === "mouse" && setTop(i)}
-              onFocus={() => setTop(i)}
-              onClick={() => setTop(i)}
-            >
-              <Paper slip={slip} />
-              <h3>{slip.name}</h3>
-              <p className="sr-only">You say: {slip.say}</p>
-              <p className="slip-answer">“{slip.answer}”</p>
-              <button type="button" className="line-button" onClick={() => onTry(slip.say)} aria-label={`Try it on a call: ${slip.name.toLowerCase()}`}>
-                Try it on a call
-              </button>
-            </li>
+            <OneSlip key={slip.name} slip={slip} i={i} under={(i - top + SLIPS.length) % SLIPS.length} onTop={() => setTop(i)} onTry={onTry} />
           ))}
         </ul>
         <p className="small-print">{curly(RECORDED)}</p>

@@ -20,13 +20,13 @@
   background: linear-gradient(rgba(150, 190, 165, 0.4) 0 1px, #1a2c24 1px 30%, #0a120e 70%, #020403);
 }
 
-.gates-words {
+.gates-head {
   grid-area: 1 / 1;
   padding: var(--room) 2rem 0 var(--side);
 }
 
 .pier {
-  grid-area: 1 / 2;
+  grid-area: 1 / 2 / 3;
   position: sticky;
   top: 0;
   display: grid;
@@ -34,7 +34,7 @@
   height: 100vh;
   height: 100svh;
   padding: 0 var(--side) 0 7.5%;
-  background: linear-gradient(90deg, rgba(2, 4, 3, 0.9), transparent 7%, rgba(150, 180, 160, 0.08) 9%, transparent 16%), url("./marble.svg") 70% 50% / 170%,
+  background: linear-gradient(90deg, rgba(2, 4, 3, 0.9), transparent 7%, rgba(150, 180, 160, 0.08) 9%, transparent 16%), url("./marble.svg") 68% 50% / auto 135%,
     linear-gradient(100deg, #14231c, #1c3127 45%, #101d17);
 }
 
@@ -98,6 +98,7 @@
 
 .code-line {
   display: block;
+  overflow-wrap: anywhere;
   padding-left: calc(var(--in, 0) * 0.6em + 1.2em);
   text-indent: -1.2em;
 }
@@ -207,17 +208,18 @@
 /* ---------- What each gate asks ---------- */
 
 .gate-list {
+  grid-area: 2 / 1;
   list-style: none;
   margin: 0;
-  padding: 4vh 0 12vh;
+  padding: 3vh 2rem 12vh var(--side);
 }
 
 .gate-list li {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  height: 50vh;
-  min-height: 20rem;
+  height: 47vh;
+  min-height: 19rem;
 }
 
 .gate-number {
@@ -331,10 +333,9 @@
 }
 
 /* On a phone the window stands over the words, and they come up from under its sill. */
-@media (max-width: 899px) {
+@media (max-width: 899px) and (min-height: 501px) {
   .gates-walk {
     display: block;
-    margin-top: 2.2rem;
   }
 
   .pier {
@@ -383,20 +384,20 @@
     display: none;
   }
 
-  .gates-words {
-    padding: 0 var(--side) 2rem;
+  .gates-head {
+    padding: 4.4rem var(--side) 2.2rem;
   }
 
   .gate-list {
-    padding: 0;
+    padding: 0 var(--side) 2rem;
   }
 
   .gate-list li {
     display: grid;
     grid-template-columns: 3.4rem minmax(0, 1fr);
     align-content: center;
-    height: 46svh;
-    min-height: 17rem;
+    height: 41svh;
+    min-height: 16rem;
   }
 
   .gate-number {
@@ -416,6 +417,66 @@
   .walk .works-way {
     font-size: var(--s2);
     line-height: 1.4;
+  }
+}
+
+/* A phone on its side has room for them beside each other only. */
+@media (max-height: 500px) {
+  .window-inside {
+    height: 72vh;
+  }
+
+  .brass > .brass-in {
+    border-width: 8px;
+  }
+
+  .pier {
+    padding: 0 var(--phone-pad) 0 4%;
+  }
+
+  .window figure {
+    padding: 0.8rem 1rem;
+  }
+
+  .window pre {
+    margin-top: 0.3rem;
+    font-size: 0.7rem;
+    line-height: 1.5;
+  }
+
+  .window figure p {
+    padding-top: 0.5rem;
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  .name-plate {
+    min-width: 12rem;
+    padding: 0.4rem 1.2rem 0.8rem;
+  }
+
+  .name-plate b,
+  .gate-number {
+    font-size: var(--s4);
+  }
+
+  .gate-list h3 {
+    font-size: var(--s1);
+  }
+
+  .gate-list p {
+    font-size: var(--s-1);
+  }
+
+  .gate-list li {
+    height: 80vh;
+    min-height: 15rem;
+  }
+}
+
+@media (max-width: 370px) {
+  .window pre {
+    font-size: 0.66rem;
   }
 }
 

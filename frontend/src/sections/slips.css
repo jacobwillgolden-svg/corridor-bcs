@@ -32,9 +32,9 @@
 .counter-sun {
   position: absolute;
   z-index: -1;
-  left: -3%;
-  top: 14%;
-  width: 60%;
+  left: -4%;
+  top: 13%;
+  width: 55%;
   aspect-ratio: 534 / 416;
   background: url("./marble.svg") 30% 40% / 190%, linear-gradient(100deg, #5d5a36, #8f7340);
   opacity: 0.5;
@@ -137,13 +137,6 @@
   animation: laid 0.75s var(--out);
 }
 
-.slip:first-child.on-top .slip-paper {
-  animation: none;
-}
-
-.seen .slip.on-top .slip-paper {
-  animation: laid 0.75s var(--out);
-}
 
 /* A hand lays it on top of the others. */
 @keyframes laid {
@@ -190,7 +183,7 @@
 }
 
 /* Cut by an engraver: an outline, and lines inside it. */
-.slip-sum dd {
+.slip-paper .slip-sum dd {
   font-size: min(8.2rem, 27cqw);
   line-height: 1.12;
   letter-spacing: -0.01em;
@@ -222,9 +215,9 @@
 
 .ringed svg {
   position: absolute;
-  inset: -0.12em -0.2em -0.16em;
-  width: calc(100% + 0.4em);
-  height: calc(100% + 0.28em);
+  inset: -0.1em -0.26em -0.14em;
+  width: calc(100% + 0.52em);
+  height: calc(100% + 0.24em);
   overflow: visible;
 }
 
@@ -238,15 +231,17 @@
   opacity: 0.88;
 }
 
-.slip:not(.on-top) .ringed path {
-  opacity: 0;
+@media (min-width: 900px) {
+  .slip:not(.on-top) .ringed path {
+    opacity: 0;
+  }
 }
 
-.slips:not(.seen) .ringed path {
+.slip:not(.seen) .ringed path {
   stroke-dashoffset: 1;
 }
 
-.seen .slip.on-top .ringed path {
+.slip.seen.on-top .ringed path {
   animation: ringed 0.9s cubic-bezier(0.5, 0, 0.3, 1) 0.55s backwards;
 }
 
@@ -299,7 +294,7 @@
 
   .slip {
     display: block;
-    padding: 0 0 1.9rem;
+    padding: 0 0 1.5rem;
     border: 0;
   }
 
@@ -313,7 +308,7 @@
   }
 
   .slip h3 {
-    margin-top: 1.15rem;
+    margin-top: 1.6rem;
   }
 
   .slip .slip-answer {
@@ -322,7 +317,7 @@
   }
 
   .slip .slip-paper,
-  .seen .slip .slip-paper {
+  .slip.seen .slip-paper {
     position: relative;
     left: auto;
     top: auto;
@@ -369,21 +364,39 @@
   }
 
   .slip-paper .wrong dd {
-    font-size: 2.3rem;
+    font-size: 2.1rem;
     line-height: 1.1;
+    white-space: nowrap;
   }
 
   .slip-paper .slip-sum.wrong dd {
-    font-size: 4.6rem;
+    font-size: min(4.4rem, 17.5vw);
+    white-space: nowrap;
     -webkit-text-stroke-width: 1.2px;
   }
 
-  .slip .ringed path,
-  .seen .slip .ringed path {
+  .slip .ringed path {
     opacity: 0.88;
     stroke-width: 3.5px;
-    stroke-dashoffset: 0;
-    animation: none;
+  }
+
+  .wrong:not(.slip-sum) .ringed svg {
+    inset: -0.3em -0.42em -0.34em;
+    width: calc(100% + 0.84em);
+    height: calc(100% + 0.64em);
+  }
+
+  .slip.seen .ringed path {
+    animation: ringed 0.9s cubic-bezier(0.5, 0, 0.3, 1) 0.2s backwards;
+  }
+}
+
+/* Wider than a phone, a strip is no longer than what stands on it. */
+@media (min-width: 560px) and (max-width: 899px) {
+  .slip .slip-paper,
+  .slip:nth-child(even) .slip-paper {
+    width: 25rem;
+    margin-left: 0;
   }
 }
 
@@ -392,11 +405,4 @@
     color: CanvasText;
     background: none;
   }
-}
-
-.at-peace .slip .slip-paper,
-.at-peace .slip .ringed path {
-  animation: none;
-  transition: none;
-  stroke-dashoffset: 0;
 }

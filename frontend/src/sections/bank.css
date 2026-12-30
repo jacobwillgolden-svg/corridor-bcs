@@ -24,7 +24,7 @@
 
   --side: max(6vw, calc(50vw - 54rem));
   --gap: 28px;
-  --room: 8.5rem;
+  --room: 7.6rem;
 
   --plate: Plate, Georgia, "Times New Roman", serif;
   --paper: #f3ead6;
@@ -130,6 +130,14 @@
   border-color: #4c3311 #d8ab62 #f0cf8e #5e401a;
   box-shadow: inset 0 14px 26px rgba(0, 0, 0, 0.6), inset 0 0 5px rgba(0, 0, 0, 0.8);
   pointer-events: none;
+}
+
+/* For whoever has stopped the pendulums in the hall. First.css does the same for whoever asks for less motion. */
+.at-peace *,
+.at-peace *::before,
+.at-peace *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 @media (min-width: 1700px) and (min-height: 860px) {

@@ -11,6 +11,7 @@ const EXAMPLE = exampleThread(recorded);
 /** What the example sent, from the read-back that the caller said yes to. */
 const SENT = EXAMPLE.lines.map(({ text }) => /Please confirm: send (\$[\d,.]*\d)/.exec(text)?.[1]).findLast(Boolean);
 const FOR_A_BOOK = "(min-width: 1000px) and (min-height: 600px)";
+const FOR_A_POCKET = "(max-width: 899px)"; // As in ledger.css.
 
 const KINDS: { kind: Decision["decided"]; label: string }[] = [
   { kind: "allowed", label: "Allowed" },
@@ -108,14 +109,14 @@ function Book({ still }: { still: boolean }) {
             const rows: CSSProperties = { gridTemplateRows: spread.map(({ lines }) => `calc(${lines} * var(--rule))`).join(" ") };
             return (
               <Fragment key={s}>
-                <div className="leaf leaf-left" style={{ zIndex: at.left.over, transform: at.left.angle ? "rotateY(90deg)" : "none" }} ref={(page) => void (pages.current[s * 2] = page)}>
+                <div className="leaf leaf-left" style={{ zIndex: at.left.over }} ref={(page) => void (pages.current[s * 2] = page)}>
                   <p className="leaf-head">Said on the call</p>
                   <ol className="leaf-rows" style={rows}>
                     {spread.map(({ turn }) => <li key={turn}><Said turn={EXAMPLE.turns[turn]} caller="Caller" /></li>)}
                   </ol>
                   <p className="folio" aria-hidden="true">{s * 2 + 1}</p>
                 </div>
-                <div className="leaf leaf-right" style={{ zIndex: at.right.over }} ref={(page) => void (pages.current[s * 2 + 1] = page)}>
+                <div className={`leaf leaf-right${s === many - 1 ? " leaf-last" : ""}`} style={{ zIndex: at.right.over }} ref={(page) => void (pages.current[s * 2 + 1] = page)}>
                   <p className="leaf-head">What our code decided</p>
                   <ol className="leaf-rows" style={rows}>
                     {spread.map(({ turn }) => <li key={turn}><Decided steps={EXAMPLE.turns[turn].steps} /></li>)}
@@ -132,6 +133,31 @@ function Book({ still }: { still: boolean }) {
   );
 }
 
+/** One turn of the talk with what it led to, side by side or, on a phone, one below the other. */
+function Entry({ turn, caller, now = false }: { turn: Turn; caller: string; now?: boolean }) {
+  return (
+    <li className={`ledger-turn${now ? " ledger-now" : ""}`}>
+      <Said turn={turn} caller={caller} />
+      <Decided steps={turn.steps} waits={now} />
+    </li>
+  );
+}
+
+/** The example on a phone: the same leaves in a pocket book, to be swiped. */
+function PocketBook() {
+  return (
+    <div className="pocket" role="region" aria-label="The example call, in three pages" tabIndex={0}>
+      {SPREADS.map((spread, s) => (
+        <div className="pocket-page" key={s}>
+          <ol>{spread.map(({ turn }) => <Entry key={turn} turn={EXAMPLE.turns[turn]} caller="Caller" />)}</ol>
+          {s === SPREADS.length - 1 ? <Tally steps={EXAMPLE.steps} maybe={false} sum={SENT} /> : null}
+          <p className="folio" aria-hidden="true">{s + 1}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 type Props = { lines: SaidLine[]; decisions: SeenStep[]; maybeMoved: boolean; onCall: boolean; still: boolean };
 
 /** The ledger: an example until the visitor has made a call, and then that call. */
@@ -140,6 +166,7 @@ export function CallLedger({ lines, decisions, maybeMoved, onCall, still }: Prop
   const steps = example ? EXAMPLE.steps : decisions;
   const turns = example ? EXAMPLE.turns : toTurns(lines, steps);
   const [flat, setFlat] = useState(false);
+  const narrow = useMatches(FOR_A_POCKET);
   const bookish = useMatches(FOR_A_BOOK) && example && !still;
 
   return (
@@ -165,6 +192,8 @@ export function CallLedger({ lines, decisions, maybeMoved, onCall, still }: Prop
 
       {bookish && !flat ? (
         <Book still={still} />
+      ) : example && narrow ? (
+        <PocketBook />
       ) : (
         <div className="ledger">
           <div className="ledger-heads" aria-hidden="true">
@@ -173,15 +202,7 @@ export function CallLedger({ lines, decisions, maybeMoved, onCall, still }: Prop
           </div>
           {turns.length ? (
             <ol className="ledger-turns">
-              {turns.map((turn, i) => {
-                const now = onCall && i === turns.length - 1;
-                return (
-                  <li key={i} className={`ledger-turn${now ? " ledger-now" : ""}`}>
-                    <Said turn={turn} caller={example ? "Caller" : "You"} />
-                    <Decided steps={turn.steps} waits={now} />
-                  </li>
-                );
-              })}
+              {turns.map((turn, i) => <Entry key={i} turn={turn} caller={example ? "Caller" : "You"} now={onCall && i === turns.length - 1} />)}
             </ol>
           ) : (
             <p className="ledger-none ledger-empty">His first words go here.</p>

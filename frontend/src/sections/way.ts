@@ -6,6 +6,13 @@ export function eased(at: number, from: number, to: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** How far the window's shutter is up when the page is `at` gates down, out of `many`: up over the first third of a gate, and down again just
+ *  before the next. Behind the last it stays up. */
+export function shutter(at: number, many: number): { gate: number; up: number } {
+  const gate = Math.min(many - 1, Math.max(0, Math.floor(at))), here = at - gate;
+  return { gate, up: eased(here, 0.06, 0.36) * (gate < many - 1 ? 1 - eased(here, 0.88, 1) : 1) };
+}
+
 const SOFT_MS = 90; // A wheel scrolls in jumps. What follows the scroll takes this long to catch up.
 
 /** Tells `act` where the window stands, as `where` measures it, whenever that changes. It follows softly, or at once where `still`.
