@@ -1,0 +1,348 @@
+/** Engraved lines on an elastic skin. The cursor pushes the skin up, and it answers as a drumhead does: a crest ahead of a fast stroke, a
+ *  wake that rings out behind it, a ring where it is tapped. The waves of the banknote are the skin's contour lines, so they close into
+ *  rings round the cursor. Other lines (a rosette, the ridges of a fingerprint) are pushed aside by its slope. */
+
+export type Ink = readonly [r: number, g: number, b: number, alpha: number];
+export type Line = {
+  /** Where it runs, 3 to 5 px from point to point, how thick it is there, and its ink there if that isn't the line's own. */
+  points: [x: number, y: number, width: number, ink?: Ink][];
+  ink: Ink;
+  /** How far the skin pushes it, and how much it wanders by itself, from 0 to 1. */
+  bend: number;
+  drift: number;
+};
+/** A family of waves over the whole field, `every` px apart. Each sway is [height, length along, length across, speed]. */
+export type Waves = { every: number; width: number; ink: Ink; tilt: number; sways: [Sway, Sway, Sway] };
+type Sway = readonly [height: number, along: number, across: number, speed: number];
+/** Where small print stands: the lines get paler by `strength`, and nothing shows where that begins. */
+export type Calm = { x: number; y: number; width: number; height: number; strength: number };
+/** `mouth` is where a voice comes out of the field. */
+export type FieldLook = { lines: Line[]; waves?: [Waves, Waves]; mouth?: readonly [x: number, y: number]; width: number; height: number };
+
+const CELL = 5; // The skin is worked out every 5 px.
+const FAST = 250; // How fast a wave runs, in px a second. A quicker stroke has its crest ahead of it.
+const STIFF = 230; // Pulls the skin back at once, so that nothing moves far from the cursor.
+const LOSS = 3.4;
+const TIP = 11; // The radius of the push, in px.
+const PUSH = 25000;
+
+const SKIN = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D skin; uniform vec2 size, cells; uniform float dots, time;
+float up(vec2 cell) { return textureLod(skin, (cell + .5) / cells, 0.).r; }`;
+const LINE_VERTEX = `${SKIN}
+layout(location=0) in vec4 at; // place and direction
+layout(location=1) in vec4 how; // side, width, bend, drift
+layout(location=2) in vec4 ink;
+out float off, wide; out vec2 place; out vec4 color;
+vec2 slope(vec2 p) { p /= ${CELL}.; return vec2(up(p + vec2(1, 0)) - up(p - vec2(1, 0)), up(p + vec2(0, 1)) - up(p - vec2(0, 1))) / ${2 * CELL}.; }
+vec2 moved(vec2 p) {
+  p.y += how.w * (1.7 * sin(p.x / 58. + time * .8 + p.y / 33.) + 1.1 * sin(p.x / 23. - time * .6 + p.y / 47.));
+  vec2 s = slope(p) * 7.5 * how.z;
+  return p - s / (1. + length(s) / 22.);
+}
+void main() {
+  vec2 ahead = moved(at.xy + at.zw), behind = moved(at.xy - at.zw), p = moved(at.xy), way = normalize(ahead - behind + 1e-5);
+  float steep = min(length(slope(at.xy)), 1.5) * how.z, w = how.y * (1. + .4 * steep) * dots;
+  wide = max(w, 1.2); off = how.x * (wide * .5 + 1.); place = p;
+  color = vec4(ink.rgb, min(ink.a * min(w / wide, 1.) * (1. + .35 * steep), 1.));
+  p += vec2(-way.y, way.x) * off / dots;
+  gl_Position = vec4(p / size * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
+}`;
+const CALM = `uniform sampler2D calm; float pale(vec2 p) { return 1. - texture(calm, (p / ${CELL}. + .5) / cells).r; }`;
+const LINE_FRAGMENT = `${SKIN}
+${CALM}
+in float off, wide; in vec2 place; in vec4 color; out vec4 o;
+void main() { float c = clamp(wide * .5 - abs(off) + .5, 0., 1.) * color.a * pale(place); o = vec4(color.rgb * c, c); }`;
+const WAVE_VERTEX = `${SKIN}
+out vec2 place;
+void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); place = c * size; gl_Position = vec4(c * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }`;
+const WAVE_FRAGMENT = `${SKIN}
+${CALM}
+uniform vec4 inks[2], sways[6]; uniform vec3 shape[2]; // every, width, tilt
+in vec2 place; out vec4 o;
+float smoothUp(vec2 p) { // Between the cells it is round, or the lines would have corners.
+  vec2 q = p / ${CELL}., i = floor(q), f = q - i, f2 = f * f, f3 = f2 * f;
+  vec2 b = (4. - 6. * f2 + 3. * f3) / 6., d = f3 / 6., g0 = (1. - 3. * f + 3. * f2 - f3) / 6. + b, g1 = 1. - g0, s = i - 1. + b / g0, t = i + 1. + d / g1;
+  return g0.y * (g0.x * up(s) + g1.x * up(vec2(t.x, s.y))) + g1.y * (g0.x * up(vec2(s.x, t.y)) + g1.x * up(t));
+}
+void main() {
+  float high = smoothUp(place), light;
+  vec2 lean = vec2(dFdx(high), dFdy(high)) * dots; float steep = min(length(lean), 1.6);
+  light = mix(pale(place), 1., .22 * min(steep, 1.));
+  o = vec4(0.);
+  for (int i = 0; i < 2; i++) {
+    float h = place.y + place.x * shape[i].z + high;
+    for (int j = 0; j < 3; j++) { vec4 s = sways[i * 3 + j]; h += s.x * sin(place.x / s.y + place.y / s.z + time * s.w); }
+    float grade = length(vec2(dFdx(h), dFdy(h))) * dots, every = shape[i].x;
+    float width = shape[i].y * (1. + .5 * sin(place.x / 67. + place.y / 41. + float(i) * 2.) + .4 * steep);
+    float away = (.5 - abs(fract(h / every) - .5)) * every / max(grade, .2);
+    float line = clamp((width * .5 - away) * dots + .5, 0., 1.) * min(width * dots, 1.);
+    line = mix(line, min(width * grade / every, 1.), smoothstep(.55, 1., grade / every / dots * 2.)); // Closer than pixels, they're a tone.
+    float a = min(inks[i].a * (1. + .3 * steep), 1.) * line * light;
+    o = vec4(inks[i].rgb * a, a) + o * (1. - a);
+  }
+}`;
+
+/** Two corners for each point, and two triangles from one point to the next. */
+function laidOut(lines: Line[]): { corners: Float32Array; order: Uint32Array } {
+  const many = lines.reduce((all, { points }) => all + points.length, 0);
+  const corners = new Float32Array(many * 24), order = new Uint32Array(Math.max(0, many - lines.length) * 6);
+  let c = 0, o = 0, n = 0;
+  for (const { points, ink, bend, drift } of lines) {
+    points.forEach(([x, y, width, own], i) => {
+      const [ax, ay] = points[Math.max(0, i - 1)], [bx, by] = points[Math.min(points.length - 1, i + 1)];
+      const length = Math.hypot(bx - ax, by - ay) || 1;
+      for (const side of [-1, 1]) {
+        corners.set([x, y, (bx - ax) / length, (by - ay) / length, side, width, bend, drift, ...(own ?? ink)], c);
+        c += 12;
+      }
+      if (i) {
+        order.set([n - 2, n - 1, n, n - 1, n + 1, n], o);
+        o += 6;
+      }
+      n += 2;
+    });
+  }
+  return { corners, order };
+}
+
+/** The skin itself: how high it stands in each cell, and how fast it is rising. */
+function skinOf(width: number, height: number) {
+  const cols = Math.ceil(width / CELL) + 1, rows = Math.ceil(height / CELL) + 1;
+  const up = new Float32Array(cols * rows), speed = new Float32Array(cols * rows);
+  return {
+    cols, rows, up,
+    /** Speeds it up round a place, as a finger does. */
+    push(x: number, y: number, radius: number, much: number) {
+      const reach = radius * 2.6, r2 = radius * radius;
+      for (let j = Math.max(0, Math.ceil((y - reach) / CELL)); j <= Math.min(rows - 1, (y + reach) / CELL); j++)
+        for (let i = Math.max(0, Math.ceil((x - reach) / CELL)); i <= Math.min(cols - 1, (x + reach) / CELL); i++)
+          speed[j * cols + i] += much * Math.exp(-((i * CELL - x) ** 2 + (j * CELL - y) ** 2) / r2);
+    },
+    /** The same along a whole column. */
+    sweep(x: number, radius: number, much: number) {
+      for (let i = Math.max(0, Math.ceil((x - radius * 2.6) / CELL)); i <= Math.min(cols - 1, (x + radius * 2.6) / CELL); i++) {
+        const here = much * Math.exp(-(((i * CELL - x) / radius) ** 2));
+        for (let j = 0; j < rows; j++) speed[j * cols + i] += here;
+      }
+    },
+    /** Moves it on, and says how high it stands at most. */
+    run(seconds: number): number {
+      const pull = (FAST / CELL) ** 2, keep = Math.exp(-LOSS * seconds);
+      for (let j = 0, n = 0; j < rows; j++) for (let i = 0; i < cols; i++, n++) {
+        const here = up[n], left = i ? up[n - 1] : here, right = i < cols - 1 ? up[n + 1] : here, over = j ? up[n - cols] : here, under = j < rows - 1 ? up[n + cols] : here;
+        speed[n] = (speed[n] + (pull * (left + right + over + under - 4 * here) - STIFF * here) * seconds) * keep;
+      }
+      let most = 0;
+      for (let n = 0; n < up.length; n++) {
+        up[n] = Math.max(-40, Math.min(40, up[n] + speed[n] * seconds));
+        most = Math.max(most, Math.abs(up[n]));
+      }
+      return most;
+    },
+    flat() {
+      up.fill(0);
+      speed.fill(0);
+    },
+  };
+}
+
+export type Field = {
+  /** Other lines, for another size. */
+  draw: (look: FieldLook) => void;
+  /** The cursor or the finger, in the field's own pixels. */
+  touch: (x: number, y: number) => void;
+  leave: () => void;
+  /** A click: a ring runs out from it. */
+  tap: (x: number, y: number) => void;
+  /** One wave runs through from left to right. */
+  wave: () => void;
+  set: (what: { voice?: number; calm?: Calm[]; still?: boolean }) => void;
+  dispose: () => void;
+};
+
+/** Null where the browser can't draw it: what lies under the canvas has to do then. */
+export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | null {
+  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
+  if (!gl) return null;
+  const build = (...codes: [vertex: string, fragment: string]) => {
+    const program = gl.createProgram()!;
+    codes.forEach((code, i) => {
+      const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!;
+      gl.shaderSource(shader, code);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    });
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.warn("The lines can't be drawn here.", gl.getProgramInfoLog(program), ...gl.getAttachedShaders(program)!.map((one) => gl.getShaderInfoLog(one)));
+      return null;
+    }
+    gl.useProgram(program);
+    const at = (name: string) => gl.getUniformLocation(program, name);
+    gl.uniform1i(at("skin"), 0);
+    gl.uniform1i(at("calm"), 1);
+    return { program, at, time: at("time") };
+  };
+  const ofLines = build(LINE_VERTEX, LINE_FRAGMENT), ofWaves = build(WAVE_VERTEX, WAVE_FRAGMENT);
+  if (!ofLines || !ofWaves) return null;
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  for (const i of [0, 1, 2]) {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16);
+  }
+  for (const i of [1, 0]) {
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, how);
+  }
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  let look = first, skin = skinOf(first.width, first.height), count = 0;
+  let still = false, seen = true, gone = false, frame = 0, last = 0, time = 0, most = 0, calm: Calm[] = [];
+  let voice = 0, wanted = 0, front = Infinity;
+  const hand = { x: 0, y: 0, toX: 0, toY: 0, here: false, press: 0 };
+
+  const paint = () => {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, skin.cols, skin.rows, 0, gl.RED, gl.FLOAT, skin.up);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (look.waves) {
+      gl.useProgram(ofWaves.program);
+      gl.uniform1f(ofWaves.time, time);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.useProgram(ofLines.program);
+    gl.uniform1f(ofLines.time, time);
+    gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+  };
+
+  const move = (passed: number) => {
+    const steps = Math.ceil(passed / 0.0085), dt = passed / steps;
+    for (let i = 0; i < steps; i++) {
+      const { x, y } = hand, follow = 1 - Math.exp(-dt * 26);
+      hand.x += (hand.toX - x) * follow;
+      hand.y += (hand.toY - y) * follow;
+      hand.press += ((hand.here ? 1 : 0) - hand.press) * Math.min(1, dt * 16);
+      const went = Math.hypot(hand.x - x, hand.y - y), stroke = Math.min(went / dt / 420, 3.2), spots = Math.max(1, Math.ceil(went / 6));
+      if (hand.press > 0.02) for (let k = 1; k <= spots; k++) // A quick stroke touches each place for a moment only, so it pushes harder.
+        skin.push(x + ((hand.x - x) * k) / spots, y + ((hand.y - y) * k) / spots, TIP, (PUSH * (1 + 0.7 * stroke) * hand.press * dt) / spots);
+      if (look.mouth && voice > 0.02) skin.push(look.mouth[0], look.mouth[1], 15, 15000 * voice * Math.sin(time * 38) * dt);
+      if (front < look.width + 60) skin.sweep((front += dt * 620), 15, 11000 * dt);
+      time += dt;
+      most = skin.run(dt);
+    }
+  };
+  const busy = () => hand.here || hand.press > 0.02 || most > 0.12 || voice > 0.02 || front < look.width + 60;
+  const step = (now: number) => {
+    frame = 0;
+    if (gone || still || !seen) return;
+    frame = requestAnimationFrame(step);
+    if (!busy() && now - last < 31) return; // By itself it wanders so slowly that half the frames will do.
+    const passed = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (passed <= 0) return;
+    voice += (wanted - voice) * Math.min(1, passed * 9);
+    if (busy()) move(passed);
+    else {
+      if (most) skin.flat();
+      most = 0;
+      time += passed;
+    }
+    paint();
+  };
+  const go = () => {
+    if (!frame && !gone && !still && seen) {
+      last = performance.now();
+      frame = requestAnimationFrame(step);
+    }
+  };
+
+  const hush = () => {
+    const { cols, rows } = skin, tones = new Uint8Array(cols * rows);
+    for (const { x, y, width, height, strength } of calm) for (let j = 0, n = 0; j < rows; j++) for (let i = 0; i < cols; i++, n++) {
+      const away = Math.hypot(Math.max(x - i * CELL, i * CELL - x - width, 0), Math.max(y - j * CELL, j * CELL - y - height, 0));
+      const t = Math.min(1, away / 16);
+      tones[n] = Math.max(tones[n], 255 * strength * (1 - t * t * (3 - 2 * t)));
+    }
+    gl.activeTexture(gl.TEXTURE1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, cols, rows, 0, gl.RED, gl.UNSIGNED_BYTE, tones);
+    gl.activeTexture(gl.TEXTURE0);
+  };
+  const draw = (next: FieldLook) => {
+    look = next;
+    const { width, height } = look, dots = Math.min(window.devicePixelRatio || 1, 2);
+    skin = skinOf(width, height);
+    canvas.width = Math.round(width * dots);
+    canvas.height = Math.round(height * dots);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    const { corners, order } = laidOut(look.lines);
+    gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
+    count = order.length;
+    for (const { program, at } of [ofWaves, ofLines]) {
+      gl.useProgram(program);
+      gl.uniform2f(at("size"), width, height);
+      gl.uniform2f(at("cells"), skin.cols, skin.rows);
+      gl.uniform1f(at("dots"), dots);
+    }
+    if (look.waves) {
+      gl.useProgram(ofWaves.program);
+      gl.uniform4fv(ofWaves.at("inks"), look.waves.flatMap(({ ink }) => ink));
+      gl.uniform3fv(ofWaves.at("shape"), look.waves.flatMap(({ every, width: thick, tilt }) => [every, thick, tilt]));
+      gl.uniform4fv(ofWaves.at("sways"), look.waves.flatMap(({ sways }) => sways.flat()));
+    }
+    hush();
+    paint();
+  };
+  const watch = new IntersectionObserver(([entry]) => {
+    seen = entry.isIntersecting;
+    go();
+  });
+  watch.observe(canvas);
+  draw(first);
+  go();
+
+  return {
+    draw,
+    touch(x, y) {
+      if (!hand.here && hand.press < 0.05) [hand.x, hand.y] = [x, y]; // It presses where the cursor comes in, and doesn't fly there.
+      [hand.toX, hand.toY, hand.here] = [x, y, true];
+      go();
+    },
+    leave() {
+      hand.here = false;
+    },
+    tap(x, y) {
+      if (!still) skin.push(x, y, 14, 3000);
+      most = 1;
+      go();
+    },
+    wave() {
+      if (!still) front = -40;
+      go();
+    },
+    set(what) {
+      if (what.voice !== undefined) wanted = what.voice;
+      if (what.calm) {
+        calm = what.calm;
+        hush();
+      }
+      if (what.still !== undefined && what.still !== still) {
+        still = what.still;
+        skin.flat();
+      }
+      if (still) paint();
+      go();
+    },
+    dispose() {
+      gone = true;
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    },
+  };
+}

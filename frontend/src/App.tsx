@@ -15,6 +15,8 @@ import {
 } from "./decisions";
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
 import { afterHisTurn, afterReadOut, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
+import type { Note } from "./note/note";
+import { Printed } from "./note/Printed";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
 import { Below } from "./sections/Below";
@@ -200,6 +202,8 @@ export default function App() {
   const [gates, setGates] = useState<Gates>(SHUT);
   const [draft, setDraft] = useState("");
   const waveRef = useRef<WaveHandle>(null);
+  const paperRef = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<Note | null>(null);
   const captionsRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [micOn, setMicOn] = useState(false);
@@ -454,7 +458,7 @@ export default function App() {
           },
           // 25 and 60 times a second, so past React, or the whole page would be drawn again each time.
           micLevel: (level) => waveRef.current?.mic(level),
-          voiceLevel: (level) => waveRef.current?.voice(level),
+          voiceLevel: (level) => (waveRef.current?.voice(level), noteRef.current?.set({ voice: level })),
           ended: (why, spoke) => {
             called(false);
             callRef.current = null;
@@ -687,12 +691,13 @@ export default function App() {
             {noticeBox}
             <LastDecision step={decisions.filter((step) => step.at > closedAt).at(-1)} number={decisions.length} />
             {/* What's in writing lies on the counter as a paper slip. */}
-            <div className="paper">
+            <div className="paper" ref={paperRef}>
               <p className={`gate-line${gates.stopped || gates.ranOut || gates.held ? " gate-stop" : ""}`}>{gateWords(gates)}</p>
               {known ? null : <CallerCard small={quote !== null} />}
               {quote ? <QuoteCard quote={quote} state={quoteState} ready={ready} onAmount={changeAmount} account={quoteState === "sent" || offered ? null : wallet} /> : null}
               {!quote || offered || quoteState === "sent" ? wallet : null}
             </div>
+            <Printed paper={paperRef} note={noteRef} still={!swings} sent={quoteState === "sent"} />
           </div>
         )}
         {clocks ? (
