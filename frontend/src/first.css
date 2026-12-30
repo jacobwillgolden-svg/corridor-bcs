@@ -333,7 +333,7 @@ a:focus-visible {
   position: absolute;
   inset: 0;
   /* One soft shade for all the words. It goes out in steps so small that no edge of it is seen. */
-  background: linear-gradient(90deg, rgba(9, 11, 11, 0.93) 0, rgba(9, 11, 11, 0.9) 26%, rgba(9, 11, 11, 0.78) 36%, rgba(9, 11, 11, 0.45) 47%, rgba(9, 11, 11, 0.14) 56%, transparent 64%);
+  background: linear-gradient(rgba(9, 11, 11, 0.4), transparent 110px), linear-gradient(90deg, rgba(9, 11, 11, 0.93) 0, rgba(9, 11, 11, 0.9) 26%, rgba(9, 11, 11, 0.78) 36%, rgba(9, 11, 11, 0.45) 47%, rgba(9, 11, 11, 0.14) 56%, transparent 64%);
   pointer-events: none;
 }
 
@@ -538,7 +538,7 @@ a:focus-visible {
   }
 
   .hero-shade {
-    background: linear-gradient(rgba(9, 11, 11, 0.42), rgba(9, 11, 11, 0.56) 14%, rgba(9, 11, 11, 0.68) 40%, rgba(9, 11, 11, 0.64) 62%, transparent 78%);
+    background: linear-gradient(rgba(9, 11, 11, 0.46), rgba(9, 11, 11, 0.62) 12%, rgba(9, 11, 11, 0.68) 40%, rgba(9, 11, 11, 0.64) 62%, transparent 78%);
   }
 
   .hero-copy {

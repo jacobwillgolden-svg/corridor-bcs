@@ -762,7 +762,7 @@
 }
 
 /* A laptop. */
-@media (min-width: 900px) and (max-height: 760px) {
+@media (min-width: 900px) and (max-height: 850px) {
   .call-panel {
     gap: 9px;
     min-height: calc(100svh - 64px);

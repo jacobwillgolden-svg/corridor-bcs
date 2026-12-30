@@ -245,12 +245,17 @@ Many people open this page on a phone with two bars of signal, so it's built for
 
 **The page comes in the order it's needed.** The server's first answer is 7 kB. It holds the words, the look and a button that
 works. Next comes what a call needs, 13 kB more, so a call can be started before the rest of the page is there, and it goes on
-in it. Then come the rest of the first screen, the fonts and a still picture of the clerk. The sections below and the 3D scenes
+in it. Then come the rest of the first screen, the fonts and a picture of the hall. The sections below and the 3D scenes
 wait until the first screen is done.
 
+**The banking hall is made of pictures,** rendered in Blender and laid over each other: the counter in the shade, the same counter
+in the sun, the old notes, the balance and the tube with its five gates (`frontend/src/hall/`). `gates.ts` follows what the server has
+decided, and the light, the gates and the capsule follow `gates.ts`. `tools/hall_pictures.py` makes the files out of the renders. Where the
+notes come from, and what may be shown of them, is in [design/notes.md](design/notes.md).
+
 **A weak connection gets less, and still sees everything.** The page judges the connection by how its own files came
-(`frontend/src/ui/room.ts`). On a weak one a still picture stands in each scene's place until there's room for the scene. The coins
-in the wallet and on the price card stay pictures of 2 to 5 kB, and during a call nothing else is fetched. The two networks for a loud
+(`frontend/src/ui/room.ts`). On a weak one a still picture stands in each scene's place until there's room for the scene, and a call
+does without the hall's counter: the slip says everything that lies there. During a call nothing else is fetched. The two networks for a loud
 room are the exception, and they come only if the clerk's hello arrived at 45 kB a second or more: then his voice stays whole beside
 them. On a very weak one, or with the data saver on, the picture stays, and the page does without the networks.
 

@@ -228,7 +228,7 @@
   position: absolute;
   inset: -0.35em -1.1em;
   z-index: -1;
-  background: radial-gradient(closest-side, rgba(6, 16, 11, 0.84) 72%, rgba(6, 16, 11, 0.45) 86%, transparent);
+  background: radial-gradient(closest-side, rgba(6, 16, 11, 0.86) 80%, rgba(6, 16, 11, 0.45) 91%, transparent);
 }
 
 .stone-rate.lit {
@@ -273,6 +273,11 @@
 
 .hero.in-call::after {
   display: none;
+}
+
+/* Or the browser moves the page when the slip grows by a line, and the hall jumps with it. */
+.hero.in-call {
+  overflow-anchor: none;
 }
 
 @media (min-width: 900px) {
