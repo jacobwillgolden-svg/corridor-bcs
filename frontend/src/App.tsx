@@ -601,7 +601,7 @@ export default function App() {
         tabIndex={-1}
         ref={heroSection}
       >
-        <Hall onCall={onCall} gates={gates} on={onCounter} swings={swings} onClocks={showClocks} />
+        <Hall onCall={onCall} gates={gates} on={onCounter} speaks={callState === "speaking"} swings={swings} onClocks={showClocks} />
         <div className="hero-shade" />
         {!onCall ? (
           <div className="hero-copy">

@@ -1,4 +1,5 @@
 import "./first.css";
+import "./scene/arrive.css";
 import accents from "./fonts/accents.woff2?url";
 import medium from "./fonts/mono-medium.woff2?url";
 import mono from "./fonts/mono-regular.woff2?url";
@@ -11,8 +12,6 @@ import text from "./fonts/text.woff2?url";
 /** The files' names, from the build. `call` is what a call needs, `page` all of the first screen, its own part last. */
 declare const FILES: { call: string[]; page: string[]; rules: string[] };
 const { call, page, rules } = import.meta.env.DEV ? { call: ["/src/early.ts"], page: ["/src/main.tsx"], rules: [] } : FILES;
-
-if (performance.now() > 600) document.documentElement.classList.add("late"); // No entrance then: the words have been waited for long enough.
 
 const AGAIN_MS = [500, 1000, 2000, 4000];
 const pause = (ms: number) => new Promise((done) => window.setTimeout(done, ms));

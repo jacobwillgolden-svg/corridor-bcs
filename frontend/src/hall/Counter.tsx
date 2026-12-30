@@ -11,7 +11,9 @@ import { Folded } from "./Folded";
 import { beside, dollarName, fan, OTHERS, PAPER } from "./notes";
 import { Piece } from "./Piece";
 import { DARK, LIT, LIT_TOP, SUN } from "./pictures";
-import { Tube } from "./Tube";
+import { GateNames, Tube } from "./Tube";
+import "../scene/scene.css";
+import { useLinger, useShots } from "../scene/useShots";
 
 const PHONES = "(max-width: 899px)";
 /** What the price is about. The rate goes, and the notes stay in the shade, once it has run out. */
@@ -45,7 +47,7 @@ const WAVES = Array.from({ length: 9 }, (_, j) =>
 /** Our own paper, for a country without a note: the sum itself. No portrait, no arms, nothing that looks like that country's money. */
 function Paper({ sum, money }: { sum: string; money: string }) {
   return (
-    <svg className="own-paper" width="660" height="270" viewBox="0 0 660 270" style={{ transform: matrixTo(660, 270, PAPER) }}>
+    <svg className="own-paper" data-n="6" width="660" height="270" viewBox="0 0 660 270" style={{ transform: matrixTo(660, 270, PAPER) }}>
       <rect width="660" height="270" fill="#efe6d0" />
       <g fill="none" stroke="#1d4a3c">
         <path d={WAVES} strokeWidth="1.4" opacity=".34" />
@@ -80,7 +82,7 @@ function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
   return (
     <>
       {fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}${lit}`} at={at} />)}
-      {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} /> : null}
+      {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} className="theirs" /> : null}
       {!other && on.country ? <Paper sum={Math.floor(on.receives).toLocaleString("en-US")} money={CURRENCIES[on.country]} /> : null}
     </>
   );
@@ -120,21 +122,42 @@ function Rate({ on, light }: { on: OnCounter; light: Light }) {
 }
 
 /** What a call sees of the hall: the counter in the shade and in the sun, what lies on it, and the tube. A file of its own, fetched for a call. */
-export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates: Gates; on: OnCounter | null; onHere: () => void }) {
+export function Counter({ onCall, here, gates, on, speaks, still, onHere }: {
+  onCall: boolean; here: boolean; gates: Gates; on: OnCounter | null; speaks: boolean; still: boolean; onHere: () => void;
+}) {
+  const inside = useRef<HTMLDivElement>(null);
+  useShots({ inside, onCall, here, gates, speaks, still });
+  const { shown, leaves } = useLinger(on, 240);
   const light = lightOf(gates);
   const notes = on && !on.kind ? on : null;
   const single = on ? besideCoin(on) : undefined;
   return (
     <>
-      <Layer files={DARK} onHere={onHere} />
-      <div className="hall-clocks"><Clocks where="call" /></div>
+      <div data-depth="hall" ref={inside}>
+        <Layer files={DARK} onHere={onHere} />
+        <div className="behind" />
+        <div className="hall-clocks"><Clocks where="call" /></div>
+        <div className="hush" />
+      </div>
+      <div data-depth="counter">
+        <div className="marble" />
+        {onCall ? (
+          <>
+            {shown ? <div className={`dealt${leaves ? " leaves" : ""}`}><Money on={shown} /></div> : null}
+            <Sun light={light} on={on} />
+            {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
+          </>
+        ) : null}
+      </div>
+      <div data-depth="phone" />
+      <div data-depth="tube">
+        <div className="glass" />
+        {onCall ? <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} /> : null}
+      </div>
       {onCall ? (
         <>
-          {on ? <Money on={on} /> : null}
-          <Sun light={light} on={on} />
           <Folded on={on} />
-          <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} />
-          {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
+          <GateNames gates={gates} />
           {single ? <p className="note-names"><span /><span>{dollarName([single])}</span></p> : null}
           {notes ? (
             <p className="note-names">

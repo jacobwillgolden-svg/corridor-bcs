@@ -6,6 +6,7 @@ import type { Counter, OnCounter } from "./Counter";
 import { crop, PHONE, PICTURE, type Room } from "./crop";
 import type { Gates } from "./gates";
 import { FIRST } from "./first";
+import { useLight } from "../scene/light";
 
 const PHONES = "(max-width: 899px)";
 
@@ -23,7 +24,7 @@ function free(hall: DOMRect): Room {
 /** The marble hall behind the first screen and the call. The words and the button never wait for it: at first there is only a shadow of it,
  *  which the page brings along, then a picture. The call has its own, with the receiver off the hook, and they come only when the
  *  connection has room for them. Without them the first picture stays, and the call works just the same. */
-export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean; gates: Gates; on: OnCounter | null; swings: boolean; onClocks: () => void }) {
+export function Hall({ onCall, gates, on, speaks, swings, onClocks }: { onCall: boolean; gates: Gates; on: OnCounter | null; speaks: boolean; swings: boolean; onClocks: () => void }) {
   const hall = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(false);
@@ -40,6 +41,7 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
   }, [draw, Inside]);
 
   useEffect(() => setUp(true), []);
+  const light = useLight(first);
 
   // The first screen's picture has clocks on a computer only. Their hands come right after it, and not while a call needs the line.
   useEffect(() => {
@@ -65,6 +67,7 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
       const { scale, x, y } = crop(seen, free(seen), phone, document.querySelector(".folded") ? 0 : undefined); // The whole tube, while the capsule goes.
       if (picture.current) picture.current.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
       box.style.setProperty("--scale", `${scale}`);
+      box.style.setProperty("--x", `${x}px`);
       box.style.setProperty("--ends", `${y + PICTURE.height * scale}px`);
       box.style.setProperty("--from", `${phone ? PHONE.from : 0}px`);
       box.style.setProperty("--wide", `${phone ? PHONE.to - PHONE.from : PICTURE.width}px`);
@@ -78,14 +81,22 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
   }, [onCall, draw]);
 
   return (
-    <div className={`hall${answered ? " answered" : ""}${swings ? "" : " at-rest"}`} ref={hall}>
+    <div className={`hall${answered ? " answered" : ""}${swings ? "" : " at-rest"}${light}`} ref={hall}>
+      <div className="view first-view">
+      <div className="far">
       <div className="hero-soft" />
       {up ? <Still files={FIRST} className="first" alt={onCall ? "" : "A red telephone on the marble counter of a banking hall"} away={answered} onDone={() => setFirst(true)} /> : null}
       {Hands ? <div className={`hall-clocks first-clocks${answered ? "" : " here"}`} aria-hidden="true"><Hands where="first" /></div> : null}
+      </div>
+      <div className="near" aria-hidden="true" />
+      <div className="lights"><i /><i /><i /><i /></div>
+      </div>
       {draw ? (
         <div className="hall-call" aria-hidden="true">
+          <div className="call-view">
           <div className="hall-picture" ref={picture}>
-            {Inside ? <Inside onCall={onCall} gates={gates} on={on} onHere={() => setHere(true)} /> : null}
+            {Inside ? <Inside onCall={onCall} here={here} gates={gates} on={on} speaks={speaks} still={!swings} onHere={() => setHere(true)} /> : null}
+          </div>
           </div>
         </div>
       ) : null}
