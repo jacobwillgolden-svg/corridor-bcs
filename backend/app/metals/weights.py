@@ -27,9 +27,20 @@ def number(value: object) -> Decimal | None:
     return found if found.is_finite() else None
 
 
+TOP = Decimal(10) ** 12  # No figure is taken for more than this. Four hundred digits are a joke, or a try to break him.
+
+
+def capped(amount: Decimal) -> Decimal:
+    return max(-TOP, min(TOP, amount))
+
+
+def to_a_thousandth(amount: Decimal) -> Decimal:
+    return capped(amount).quantize(Decimal("0.001"), ROUND_HALF_UP)
+
+
 def weigh(amount: Decimal, unit: str) -> int | None:
     """So many of a unit. None: nothing, less than nothing, finer than he weighs, or more than any scale takes."""
-    if unit not in UNITS or not 0 < amount < Decimal(10) ** 12:
+    if unit not in UNITS or not 0 < amount < TOP:
         return None
     exact = amount * UNITS[unit]
     weight = int(exact)

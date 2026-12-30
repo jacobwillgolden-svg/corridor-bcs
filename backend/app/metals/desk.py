@@ -45,6 +45,7 @@ _ELSEWHERE = re.compile(  # What the script, or the model, has an answer to.
 _SENDS = re.compile(r"\b(?:send|transfer|wire|pay)\b(?! (?:it|that|this)\b)(?:[^.?!]|\.(?=\d))*(?:\d|\b(?:dollars?|money|hundred|thousand)\b|\bto (?:my\b|(?-i:[A-Z])))", _I)
 _TO_SOMEBODY = re.compile(r"\b(?:to|for) (?:my (?!account\b|balance\b|self\b)\w+|(?-i:[A-Z][a-z]+)\b)", _I)
 _IS_IT_DONE = re.compile(r"\b(?:is|was|has) (?:it|that|this)(?: been)?(?: all)? (?:done|bought|sold|through|gone through|settled)\b|\b(?:did|have) you (?:already |just )?(?:buy|bought|sell|sold|do|done) (?:it|that)\b", _I)
+_WHAT_WAS_IT = re.compile(r"\b(?:how much|what) (?:did|have) i (?:just )?(?:pay|paid|spend|spent|get|got|buy|bought|sell|sold)\b|\b(?:how much|what) (?:did|was) (?:it|that)(?: all)?(?: cost)?\b(?=\W*(?:$|in|all|altogether|with))", _I)
 _HOW_LONG = re.compile(r"\bhow (?:long|soon|fast|quick\w*)\b|\bwhen (?:will|is|does|do|can)\b", _I)
 _YES_WORD = re.compile(r"\b(?:yes|yeah|yep|yup|sure|okay|ok|go ahead|do it|buy it|sell it|confirm|correct)\b", _I)
 
@@ -158,6 +159,8 @@ class Desk:
             self.number, self.unit, self.cents = asked.number, asked.unit, asked.cents
             return
         self._how_much(heard, text)
+        self.number = None if self.number is None else weights.capped(self.number)
+        self.cents = None if self.cents is None else min(self.cents, 10**14)
 
     def _how_much(self, heard: ears.Heard, text: str) -> None:
         if heard.times and (self.number is not None or self.cents is not None):
@@ -253,7 +256,7 @@ class Desk:
         """None: there's no weight, or more than there is on any scale."""
         if self.number is None or not self.unit or self.number <= 0:
             return None
-        return weights.weigh(self.number.quantize(Decimal("0.001")), self.unit)
+        return weights.weigh(weights.to_a_thousandth(self.number), self.unit)
 
     @property
     def huge(self) -> bool:
@@ -297,7 +300,7 @@ class Desk:
             return {**args, "amount": str(self.share), "unit": "share"}
         if self.cents is not None:
             return {**args, "amount": f"{Decimal(self.cents) / 100:f}", "unit": "dollars"}
-        return {**args, "amount": f"{(self.number or Decimal(0)).quantize(Decimal('0.001')):f}", "unit": UNIT_WORDS[self.unit]}
+        return {**args, "amount": f"{weights.to_a_thousandth(self.number or Decimal(0)):f}", "unit": UNIT_WORDS[self.unit]}
 
 
 def about_something_else(text: str) -> str:
@@ -346,6 +349,8 @@ def reply(state: CallState, text: str) -> str | None:
             policy.discard_quotes() if waiting or is_metal(policy.current_quote or {}) else None
         return None
     if not (ours or waiting or desk.at_hand):
+        if desk.last_done[0] and is_metal(policy.confirmed_transfer or {}) and _WHAT_WAS_IT.search(text):
+            return words.paid_line(policy.confirmed_transfer or {})
         if policy.line.endswith(ANYTHING_ELSE) and desk.spoke_last:  # The script hasn't heard his question, because it was asked in here.
             if signs_off(text, policy.line):
                 return GOODBYE
@@ -638,9 +643,16 @@ def and_the_metal(session: CallSession, line: str) -> str:
     from app.config import GOODBYE, HANDED_OVER
     from app.guard import sentences
     from app.metals.policy import MetalPolicy
+    from app.metals.words import THIS_TOO
+    from app.script import CAN_DO
 
     policy = session.policy
-    if session.turn or not isinstance(policy, MetalPolicy) or policy.metal.answered or not policy.verified:
+    if session.turn or not isinstance(policy, MetalPolicy) or policy.metal.answered:
+        return line
+    if CAN_DO in line and THIS_TOO not in line:
+        line = line.replace(CAN_DO, f"{CAN_DO} {THIS_TOO}")
+        session.guard.claims.our_words.add(THIS_TOO)
+    if not policy.verified:
         return line
     desk, added = policy.metal, ""
     desk.spoke_last = False

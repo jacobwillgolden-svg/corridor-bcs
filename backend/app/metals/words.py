@@ -19,12 +19,13 @@ NO_STORAGE = "Keeping them here costs nothing."
 OTHER_METAL = "I only have gold and silver."
 OVER_ONE = "That's more gold or silver than I can trade in one go. Would you like to do less?"
 OVER_DAY = "That's more than I can still trade for you today. Would you like to do less?"
+THIS_TOO = "And I buy and sell gold and silver for dollars."
 IS_DONE = "That one is done already. I can trade it back at today's price, if you like."
 DONE = {
     BUY: "Done, it's on your account. Anything else?",
     SELL: "Done, the dollars are in your balance. Anything else?",
 }
-LINES = (ASK_WAY, ASK_METAL, ASK_MUCH, ASK_UNIT, TROY, NOT_THAT, NO_STORAGE, OTHER_METAL, OVER_ONE, OVER_DAY, IS_DONE, *DONE.values())
+LINES = (ASK_WAY, ASK_METAL, ASK_MUCH, ASK_UNIT, TROY, NOT_THAT, NO_STORAGE, OTHER_METAL, OVER_ONE, OVER_DAY, THIS_TOO, IS_DONE, *DONE.values())
 
 
 def dollars(cents: int) -> str:
@@ -90,6 +91,13 @@ def quote_line(quote: dict[str, Any]) -> str:
     worth, fee, total = (dollars(in_cents(quote[key])) for key in ("amount_usd", "fee_usd", "total_usd"))
     ends = f"plus a {fee} fee, so {total} in all" if quote["kind"] == BUY else f"less a {fee} fee, so you'd get {total}"
     return f"{upper(quote['weight_said'])} of {NAMES[quote['metal']]} at {quote['price_said']} comes to {worth}, {ends}."
+
+
+def paid_line(done: dict[str, Any]) -> str:
+    """"How much did I pay for it?\""""
+    fee = dollars(in_cents(done["fee_usd"]))
+    how = f"with the {fee} fee in it" if done["kind"] == BUY else f"after the {fee} fee"
+    return f"{upper(done['weight_said'])} of {done['metal_name']} for {dollars(in_cents(done['total_usd']))}, {how}."
 
 
 def done_note(result: dict[str, Any]) -> str:

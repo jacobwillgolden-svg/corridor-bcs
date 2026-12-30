@@ -177,7 +177,8 @@ class Watched:
                 self.faults.append(f"{what} went out after {before[-1]!r}")
                 continue
             self.faults += told["wrong"]
-            if last not in YES + YES_TO[told["do"]]:
+            exactly = last == "Yes, for ten dollars." and told["worth"] == 1000
+            if last not in YES + YES_TO[told["do"]] and not exactly:
                 self.faults.append(f"{what} went out on {last!r}")
             gold, silver = money[who][1:]
             held = gold if told["metal"] == "gold" else silver

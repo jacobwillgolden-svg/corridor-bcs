@@ -1522,7 +1522,7 @@ class CallSession:
             passed = [*passed, *more]
         if not wrong and any(echoes_prompt(sentence) for sentence in passed):
             wrong = ("read out its own workings", FIXED_LINE)
-        return passed, wrong
+        return passed, wrong or metals.wrong_claim(self.state, passed)
 
     async def _speak_checked(self, text: str) -> None:
         passed, wrong = self._checked(text)

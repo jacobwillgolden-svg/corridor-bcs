@@ -29,7 +29,7 @@ _ADVISES = re.compile(
     r"\b(?:will|going to|likely to|expected to|bound to|set to|about to|tends? to|always|probably) (?:\w+ )?(?:go(?:es)? (?:up|down)|ris\w+|rises?|falls?|climbs?|drops?|recovers?|doubles?|keeps? (?:rising|falling|going))\b|\byou (?:should|ought to|might want to|could do worse than to|had better|want to) (?:\w+ )?(?:buy|sell|hold|wait|keep|diversif\w+)\b|"
     r"\bi(?:'d| would) (?:\w+ )?(?:buy|sell|hold|wait|keep|get)\b|\b(?:last chance|don't miss|before it's too late|act now|while (?:it|the price) (?:lasts|is low))\b|\b(?:never|can't|won't) (?:lose|go wrong)\b", _I
 )
-_MOVES_IT = re.compile(rf"\b(?:send|deliver|ship|mail|post|courier|bring|hand|transfer|swap|trade)\w*\b(?:[^.?!]|\.(?=\d))*\b(?:gold|silver|metal|bars?|ounces?|grams?)\b|\b(?:gold|silver|metal|bars?)\b(?:[^.?!]|\.(?=\d))*\b(?:delivered|shipped|mailed|sent|picked up|collected)\b", _I)
+_MOVES_IT = re.compile(rf"\b(?:sent|gave|given|brought|(?:send|deliver|ship|mail|post|courier|bring|hand|transfer|swap|trade|wire)\w*)\b(?:[^.?!]|\.(?=\d))*\b(?:gold|silver|metal|bars?|ounces?|grams?)\b|\b(?:gold|silver|metal|bars?)\b(?:[^.?!]|\.(?=\d))*\b(?:delivered|shipped|mailed|sent|picked up|collected)\b", _I)
 _KEEPS_IT = re.compile(r"\b(?:vaults?|insured|allocated|segregated|audited|fort knox|zurich|london|refiner\w*|assay\w*|certificate|serial number|physical(?:ly)?|bars? (?:with|in|at)|9{3,4}|carats?|karats?)\b", _I)
 _HOLDS = re.compile(r"\byou(?:'ve| have| own| hold| still have| also have|'ve got| have got)\b|\byour (?:gold|silver|metal)\b|\bleft\b|\b(?:on|in) (?:your|the) account\b", _I)
 _THEIR_WISH = re.compile(r"\byou(?:'d| would)? (?:want|like|said|asked|mean|meant|need)\b", _I)
@@ -162,7 +162,7 @@ def _around(policy: Any, held: dict[str, int], whose: str) -> list[int]:
 def _known(policy: Any, held: dict[str, int], whose: str) -> list[int]:
     desk = policy.metal
     found = [weights.OUNCE, weights.KILO, *desk.told_weights]
-    found += [weight for number, unit in desk.said_weights if number > 0 and (weight := weights.weigh(number.quantize(Decimal("0.001")), unit))]
+    found += [weight for number, unit in desk.said_weights if number > 0 and (weight := weights.weigh(weights.to_a_thousandth(number), unit))]
     trades = [policy.prepared if policy.prepared and is_metal(policy.prepared) else None, policy.current_quote if is_metal(policy.current_quote or {}) else None, policy.confirmed_transfer if is_metal(policy.confirmed_transfer or {}) else None]
     for trade in filter(None, trades):
         weight, metal = (trade["weight"], trade["metal"]) if isinstance(trade, dict) else (trade.weight, trade.metal)
@@ -177,7 +177,7 @@ def _alike(one: ears.Weighed, weight: int, about: bool) -> bool:
     if one.number <= 0:
         return False
     real = Decimal(weight) / weights.UNITS[one.unit]
-    places = max(0, -int(one.number.as_tuple().exponent))
+    places = min(9, max(0, -int(one.number.as_tuple().exponent)))
     if real.quantize(Decimal(1).scaleb(-places)) == one.number.quantize(Decimal(1).scaleb(-places)) and (places or about or real == one.number or real >= 10):
         return True
     return about and abs(real - one.number) <= real * Decimal("0.05")

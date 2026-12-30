@@ -6,6 +6,7 @@ waits for a yes like any transfer (`policy.py`).
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING, Any
@@ -98,17 +99,18 @@ def _amount(args: dict[str, Any]) -> dict[str, Any] | None:
     """What the tool was given, exactly. None: that's no amount."""
     unit = str(args.get("unit") or "").strip().lower()
     if unit == "share":
-        try:
-            share = Fraction(str(args.get("amount")))
-        except (ValueError, ZeroDivisionError):
+        said = str(args.get("amount")).strip()
+        if not re.fullmatch(r"\d{1,4}(?:\.\d{1,12}|/[1-9]\d{0,3})?", said):
             return None
+        share = Fraction(said)
         return {"share": share} if 0 < share <= 1 else None
     number = weights.number(args.get("amount"))
     if number is None or number <= 0:
         return None
+    number = weights.capped(number)  # That much is over every limit, and the caller hears so.
     if unit == "dollars":
         exact = number * 100
-        return {"cents": int(exact)} if exact == int(exact) and exact < 10**14 else None
+        return {"cents": int(exact)} if exact == int(exact) else None
     if unit not in _UNITS:
         return None
     weight = weights.weigh(number, _UNITS[unit])
@@ -150,7 +152,7 @@ def _unsaid(state: CallState, kind: str, metal: str, wish: dict[str, Any], args:
 
 
 def _weight(number: Decimal, unit: str) -> int | None:
-    return weights.weigh(number.quantize(Decimal("0.001")), unit) if number > 0 else None
+    return weights.weigh(weights.to_a_thousandth(number), unit) if number > 0 else None
 
 
 def _is_all(policy: Any, metal: str, weight: int) -> bool:

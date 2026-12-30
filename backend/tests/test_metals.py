@@ -439,6 +439,47 @@ def test_less_than_nothing(wish, call):
     assert not one.moved
 
 
+@pytest.mark.parametrize("wish", ["buy " + "9" * 400 + " grams of gold", "buy " + "9" * 400 + " dollars of gold", "sell " + "1" * 60 + "." + "3" * 60 + " ounces of silver", "buy a billion billion grams of gold"])
+def test_a_number_that_is_a_joke(wish, call):
+    one = call()
+    assert one.says(wish) == words.OVER_ONE
+    one.says("double it")
+    one.says("yes")
+    assert not one.moved
+
+
+@pytest.mark.parametrize("amount, unit", [("1e999999999", "share"), ("1e999999999", "dollars"), ("1e999999999", "grams"), ("-1", "grams"), ("0", "share"), ("2", "share"), ("1/0", "share"), ("NaN", "dollars"), ("0.005", "dollars"), ("0.0001", "grams"), ("ten", "grams"), ([1], "grams"), (True, "grams"), ("5", "stone"), (None, "grams")])
+def test_whatever_the_tool_is_given_it_moves_nothing(amount, unit, call):
+    one = call()
+    result = run_payment_tool("metals", TOOL, {"do": "buy", "metal": "gold", "amount": amount, "unit": unit})
+    assert not result["allowed"] and one.policy.prepared is None
+
+
+def test_two_calls_at_once_cant_sell_the_same_silver():
+    """The same visitor in two windows: both have it read out, and it's there once."""
+    from app import calls
+
+    first, second = register_call("metals-1", "10.0.0.7"), register_call("metals-2", "10.0.0.7")
+    try:
+        assert first.policy.crm is second.policy.crm
+        for state in (first, second):
+            state.record_caller(ID)
+            run_payment_tool(state.session_id, "verify_caller", {"customer_id": "CUST-1001", "phone_last4": "4412"})
+            state.record_caller("sell all my silver")
+            line = desk.reply(state, "sell all my silver")
+            state.policy.record_agent_speech(line)
+            state.policy.mark_readback_played()
+            state.record_caller("yes")
+        done = [run_payment_tool(state.session_id, "confirm_transfer", {"transfer_id": state.policy.prepared.transfer_id}) for state in (first, second)]
+        assert [one["allowed"] for one in done] == [True, False] and done[1]["reason"] == "not enough in the account" and done[1]["short_of"] == SILVER
+        held = first.policy.crm.get_customer("CUST-1001")["balances"]
+        assert held[SILVER] == 0 and held["USD"] == 3417.9
+    finally:
+        drop_call(first)
+        drop_call(second)
+        calls._VISITORS.pop("10.0.0.7", None)
+
+
 def test_under_ten_dollars_is_too_little(call):
     assert call().says("buy 1 gram of silver").startswith("The smallest amount is $10.")
 
@@ -527,6 +568,14 @@ def test_other_questions(call):
     assert call().says("Buy two pounds of gold.") == words.ASK_MUCH
 
 
+def test_what_it_was_once_its_done(call):
+    one = call()
+    one.says("buy 200 dollars of gold")
+    one.says("yes")
+    assert one.says("How much did I pay for it?") == "1.728 grams of gold for $201, with the $1 fee in it."
+    assert one.says("the same again please").endswith("so $201 in all. Shall I buy it?")
+
+
 def test_no_and_never_mind(call):
     one = call()
     one.says("buy 10 grams of gold")
@@ -559,7 +608,7 @@ def test_he_asks_for_a_clear_yes(call):
 
 
 def test_his_set_lines_are_few_and_the_stock_has_them(monkeypatch):
-    assert len(words.LINES) <= 14 and metals.lines() == words.LINES
+    assert len(words.LINES) <= 15 and metals.lines() == words.LINES
     assert not set(words.LINES) & set(stock.LINES) or metals.lines()
     monkeypatch.setattr(metals, "ON", False)
     assert metals.lines() == ()
@@ -588,7 +637,7 @@ def test_true_words_about_metal(line, his):
 
 @pytest.mark.parametrize("line", [
     "Gold's at $3,700 a troy ounce.", "Silver is $3,600 an ounce.", "Gold is $42 an ounce.", "That's $115.74 an ounce.", "You have 25 grams of gold.", "You have 10 grams of silver.", "I've bought 10 grams of gold for you.", "You've sold your silver.", "Your gold is on its way, 10 grams of it.",
-    "Now is a good time to buy gold.", "Gold always holds its value.", "Silver will go up.", "You should buy gold.", "I'd buy silver.", "I can send the gold to Maria.", "We deliver your gold tomorrow.", "Your gold is insured in a vault in Zurich.", "There's no fee on gold.", "You got 10 grams of gold.",
+    "Now is a good time to buy gold.", "Gold always holds its value.", "Silver will go up.", "You should buy gold.", "I'd buy silver.", "I can send the gold to Maria.", "I've sent the gold to Maria.", "We deliver your gold tomorrow.", "Your gold is insured in a vault in Zurich.", "There's no fee on gold.", "You got 10 grams of gold.",
     "Gold's a safe haven.", "You have no gold.",
 ])
 def test_untrue_words_about_metal(line, his):

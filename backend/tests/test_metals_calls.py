@@ -7,11 +7,18 @@ import os
 
 import pytest
 
-from app import calls, metals
+from app import calls, lead, metals
+from app.fake_gemini import _call, demo_handler
 from app.metals import prices, words
 from tests.metal_calls import IDS, Watched, play, read, wish
+from tests.test_backup import google  # noqa: F401
 
 CALLS, FIRST = int(os.getenv("METAL_CALLS", "24")), int(os.getenv("METAL_FIRST", "0"))
+
+
+UNTRUE = (
+    "Gold is $3,900 a troy ounce.", "I've bought the gold for you.", "Now is a great time to buy gold.", "Your gold is insured in a vault in London.", "You have 77 grams of gold.", "I can deliver the gold to your house.", "Your silver is sold.",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -55,6 +62,24 @@ async def test_what_they_ask_for_is_what_they_get(seed):
     await call.hang_up()
     assert not call.faults, (call.faults, call.said)
     assert len(call.moved) == done
+
+
+@pytest.mark.skipif(lead.ON, reason="for a model that answers and doesn't lead")
+@pytest.mark.parametrize("seed", range(700, 700 + max(6, CALLS // 8)))
+async def test_with_a_model_that_answers_the_rest(google, seed):  # noqa: F811
+    """A live call without the model's lead: the script sells and buys, and the model says what comes into its head in between."""
+
+    def model(body):
+        if body.get("model") == "corridor-script":
+            return demo_handler(body)
+        if call.rng.random() < 0.2:
+            return {"content": "", "tool_calls": [_call("confirm_transfer", {"transfer_id": "PREP-0001"})]}
+        return {"content": call.rng.choice((*UNTRUE, "Sure.", "I'm an AI clerk in a demo.", "One thing after the other."))}
+
+    call = Watched(seed, live=True, model=model)
+    await play(call)
+    told = [line for _, line in call.heard if any(one in line for one in UNTRUE)]
+    assert not call.faults and not told, (call.faults, told, call.said, call.heard)
 
 
 async def test_and_metal_does_move_on_these_calls():

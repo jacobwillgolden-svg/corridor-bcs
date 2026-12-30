@@ -79,9 +79,10 @@ _PART = {"1/2": "0.5", "1/4": "0.25", "3/4": "0.75", "1/10": "0.1", "half": "0.5
 def _figure(said: str) -> Decimal | None:
     said = said.strip()
     if re.fullmatch(r"\d[\d,]*(?:\.\d+)?", said):
-        return weights.number(said)
+        number = weights.number(said)
+        return None if number is None else weights.capped(number)
     found = extract_numbers(said.replace("-", " "))
-    return Decimal(f"{found[-1]:.6f}".rstrip("0").rstrip(".")) if found else None
+    return weights.capped(Decimal(f"{min(found[-1], 1e12):.6f}".rstrip("0").rstrip("."))) if found else None
 
 
 def _plus(whole: str, part: str) -> str:
@@ -222,7 +223,7 @@ class Heard:
         """In our whole numbers, to a thousandth of the unit. None: no weight, or more than any scale takes."""
         if self.number is None or not self.unit or self.number <= 0:
             return None
-        return weights.weigh(self.number.quantize(Decimal("0.001")), self.unit)
+        return weights.weigh(weights.to_a_thousandth(self.number), self.unit)
 
 
 def metals_in(text: str) -> list[str]:
@@ -318,14 +319,14 @@ def _how_much(heard: Heard, said: str, rest: str, found: list[Weighed], overhear
         if (after := _CORRECTS.search(tail)) and (numbers := _numbers(tail[after.end() :], theirs)) and not extract_money(tail):
             heard.number = numbers[-1]  # "10 grams, no, 20."
         elif after and (dollars := extract_money(tail)):
-            heard.number, heard.unit, heard.cents = None, "", round(dollars[-1] * 100)
+            heard.number, heard.unit, heard.cents = None, "", _in_cents(dollars[-1])
         by = hearing.by_how_much(re.sub(_UNIT, " ", said, flags=_I)) if at_work else 0.0
         if by and abs(by) == float(abs(last.number)):  # "Add 5 grams." "5 grams less."
             heard.more, heard.number = True, Decimal(str(by))
         heard.bad = heard.number is not None and heard.number <= 0 and not heard.more
         return
     if money and about:
-        heard.cents = round(money[-1] * 100)
+        heard.cents = _in_cents(money[-1])
         heard.bad = heard.cents <= 0 or bool(re.search(r"(?<![\w-])-\s?\$?\d|\b(?:minus|negative) ", rest, _I))
         return
     if about and _ROUGH.search(said):
@@ -348,6 +349,10 @@ def _how_much(heard: Heard, said: str, rest: str, found: list[Weighed], overhear
     if heard.number is None and (alone := [unit_of(one[0]) for one in _UNIT_ALONE.finditer(rest)]) and (at_work or heard.metal):
         heard.unit = alone[-1]  # "Ounces, I meant."
         heard.of_metal = True
+
+
+def _in_cents(dollars: float) -> int:
+    return round(min(dollars, 1e12) * 100)
 
 
 def _numbers(text: str, theirs: frozenset[str]) -> list[Decimal]:
