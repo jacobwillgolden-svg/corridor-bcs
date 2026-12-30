@@ -16,7 +16,7 @@ type Lines = [what: string, how: ReactNode][];
 const REAL: Lines = [
   ["The conversation", "A language model finds the words, as long as there are live minutes left for the day. After that a script does."],
   ["The rules", "The checks, the tools and the guard run as they stand in the code."],
-  ["The market rates", "Most quotes go by a real rate, one a day. USDT and USDC have a made-up price."],
+  ["The market rates", "Quotes go by a real rate where there is one, a new one each day. USDT and USDC have a made-up price."],
   ["The regulators", "Each fact on the cards has its source beside it."],
   ["The old banknotes", (
     <>

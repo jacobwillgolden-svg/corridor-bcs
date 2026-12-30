@@ -382,7 +382,8 @@
   }
 
   .slip-paper .slip-sum.wrong dd {
-    font-size: min(4.4rem, 17.5vw);
+    margin-left: 0.8rem; /* Room for the pencil. */
+    font-size: min(4.2rem, 16.6vw);
     white-space: nowrap;
   }
 

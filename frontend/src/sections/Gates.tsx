@@ -120,7 +120,7 @@ export function Gates({ still }: { still: boolean }) {
           ))}
         </p>
         <p className="works-key">
-          Every sentence takes this way. The bright parts are our own code. The model, the ears and the voice are Gemini’s, run by Hermes Agent.
+          Every sentence takes this way. The bright parts are our own code. The model, the ears and the voice are Gemini’s, and Hermes Agent runs the model.
         </p>
         <dl>
           <div>
@@ -130,8 +130,8 @@ export function Gates({ still }: { still: boolean }) {
           <div>
             <dt>The tools <File path="backend/app/tools.py" /></dt>
             <dd>
-              The model can ask for nothing else: check the caller, quote, prepare, send or swap, look up a payment, hand over to a person. Each
-              can say no.
+              The model can only ask for one of them: check the caller, quote, prepare, send or swap, look something up, hand over to a person.
+              Each can say no.
             </dd>
           </div>
           <div>
