@@ -10,7 +10,6 @@ from app.calls import drop_call, last_word, register_call, run_payment_tool
 from app.config import MISHEARD, SENT_BEFORE
 from app.db import EventLog
 from app.session import CallSession
-from app.teller import heard
 from tests.test_backup import google  # noqa: F401
 from tests.test_noise import hears  # noqa: F401
 from tests.test_over_him import _at_the_read_back
@@ -155,8 +154,8 @@ async def test_and_so_do_words_that_nobody_wrote_down(google, hears, monkeypatch
     flushed = len(caller.seen("flush"))
     _speech_to_text_fails(monkeypatch)
     await _over_his_last_words(caller, hears, "", 0.8)
-    await _until(lambda: caller.seen("agent")[-1]["text"] == heard(MISHEARD))
-    assert len(caller.seen("flush")) > flushed and caller.seen("agent")[-1]["text"] == heard(MISHEARD)
+    await _until(lambda: caller.seen("agent")[-1]["text"] == MISHEARD)
+    assert len(caller.seen("flush")) > flushed and caller.seen("agent")[-1]["text"] == MISHEARD
     await caller.hang_up()
 
 
@@ -166,8 +165,8 @@ async def test_after_a_tap_he_asks_for_what_nobody_wrote_down(google, hears, mon
     _speech_to_text_fails(monkeypatch)
     for message in (SCRAP, {"type": "speech_end", "left": 2.0, "kept": True, "noisy": noisy}):
         await caller.transport.inbox.put(message)
-    await _until(lambda: caller.seen("agent")[-1]["text"] == heard(MISHEARD))
-    assert caller.seen("flush") and caller.seen("agent")[-1]["text"] == heard(MISHEARD)
+    await _until(lambda: caller.seen("agent")[-1]["text"] == MISHEARD)
+    assert caller.seen("flush") and caller.seen("agent")[-1]["text"] == MISHEARD
     await caller.hang_up()
 
 
@@ -243,7 +242,7 @@ async def test_a_yes_to_say_it_once_more_sends_nothing(google, hears, monkeypatc
         turns = len(caller.seen("turn"))
         for message in (SCRAP, {"type": "speech_end"}):
             await caller.transport.inbox.put(message)
-        await _until(lambda: caller.seen("agent")[-1]["text"] == heard(MISHEARD) and len(caller.seen("turn")) > turns)
+        await _until(lambda: caller.seen("agent")[-1]["text"] == MISHEARD and len(caller.seen("turn")) > turns)
     caller.turns = len(caller.seen("turn"))
     await caller.says(answer)
     assert not caller.session.state.transfers() and caller.seen("agent")[-1]["text"].endswith("Shall I send it?"), "he reads it out again"
