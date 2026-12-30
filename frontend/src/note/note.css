@@ -1,0 +1,73 @@
+/* The slip once it is printed as a banknote (note.ts). Its words lie over the lines. */
+.paper.banknote {
+  position: relative;
+  isolation: isolate;
+  padding: 21px 26px 20px;
+}
+
+.note-lines,
+.note-figures {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.banknote .quote-sum > :is(.quote-done, .quote-change),
+.banknote .quote:not(.quote-sent) .quote-amount {
+  display: block;
+  width: fit-content;
+}
+
+.banknote .quote-done,
+.banknote .quote:not(.quote-sent) .quote-amount {
+  font-size: var(--sum, 3.6rem);
+  line-height: 1.12;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: transparent; /* The figures are drawn over it. A screen reader and a search still find it. */
+}
+
+.banknote .quote-done::selection,
+.banknote .quote-amount::selection {
+  color: transparent;
+}
+
+.banknote .quote-sum {
+  font-size: 1.02rem;
+}
+
+/* The lines go on under the fold. */
+.banknote.folded .fold-line {
+  background: none;
+}
+
+@media (max-width: 899px) {
+  .paper.banknote {
+    padding: 15px 18px 14px;
+  }
+
+  .banknote .quote-sum {
+    font-size: 0.95rem;
+    line-height: 1.2rem;
+  }
+
+  .banknote .quote-note {
+    font-size: min(0.72rem, 2.85vw);
+  }
+}
+
+@media (forced-colors: active) {
+  .note-lines,
+  .note-figures {
+    display: none;
+  }
+
+  .banknote .quote-done,
+  .banknote .quote .quote-amount {
+    color: CanvasText;
+  }
+}
