@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app import coins, countries, hearing
+from app.config import TELLER_WORDS
 from app.funding import BY_BANK, in_minutes
 from app.numbers import close_enough, extract_money, extract_numbers, one_way, scan_money, where_said
 from app.seed import DESTINATIONS, LEAST_COIN_USD, SPOKEN_CURRENCY
@@ -331,6 +332,7 @@ _LIMIT_TOPIC = re.compile(r"\b(?:limits?|maximum|most|up to|ceiling|left (?:for 
 _NO_LIMIT = re.compile(r"\b(?:unlimited|no (?:\w+ )?limits?|limits? (?:doesn't|does not|don't|do not|won't) apply|over the limit is fine)\b", re.IGNORECASE)
 _A_PERSON = re.compile(  # Not "that takes a real person".
     r"\bI(?:'m| am) (?:just |a |actually |really )*(?:human|real person|person|real|regular (?:clerk|guy|person))\b|\bjust me on the phone\b|"
+    + (r"\bI(?:'m| am) (?:just |a |actually |really )*(?:human|real|regular) teller\b|" if TELLER_WORDS else "") +
     r"^\W*(?:an? )?(?:real|actual|live|human)\b[^.?]*\b(?:here|speaking|on the (?:line|phone|other end)|not)\b|"
     r"\b(?:talking|speaking) (?:to|with) (?:an? )?(?:real|actual|live|human)\b|"
     r"\b(?:not|isn't)(?: an?| your)?(?: \w+)? (?:AI|bot|robot|automated|machine|recording)\b|\bflesh and blood\b",

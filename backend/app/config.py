@@ -112,6 +112,8 @@ EARS_SECONDS = 1.5
 FAKE_MODEL_HOST = os.getenv("FAKE_MODEL_HOST", "127.0.0.1")
 FAKE_MODEL_PORT = _int("FAKE_MODEL_PORT", 18766)
 
+TELLER_WORDS = _flag("TELLER_WORDS")  # He speaks as a teller in a London bank: `app/teller.py`. Needs a restart.
+
 HELLO = "Payments desk. I've read the fine print, so you don't have to. Who's calling?"
 RUSHED = "I can't skip the read-back. It's one sentence. Ready?"
 LIMITS = "I don't read limits out, but tell me an amount and I'll say if it's over."

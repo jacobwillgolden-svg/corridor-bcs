@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from app import countries
+from app.config import TELLER_WORDS
 from app.handover import _ROLE
 from app.numbers import extract_numbers
 
@@ -72,6 +73,7 @@ _PROMISE = re.compile(
     rf"^{_LEADS}i(?:'ll| do|'d)? (?:need|have) to know who (?:i'm (?:speaking|talking) (?:with|to)|you are|is calling)(?: (?:first|before i can (?:look at (?:an|any|the) account|help|check that|tell you that)))?$",
     re.IGNORECASE,
 )
+_HE = "(?:clerk|teller)" if TELLER_WORDS else "clerk"
 _CALLED = r"(?:,? (?P<name>[\w'.-]+))?"
 _ALWAYS = tuple(re.compile(rf"(?:{line})", re.IGNORECASE) for line in (  # Whatever they said before it.
     # Hello, thank you, and time.
@@ -86,7 +88,7 @@ _ALWAYS = tuple(re.compile(rf"(?:{line})", re.IGNORECASE) for line in (  # Whate
     r"it(?: only|'ll only|'s only)? takes? a (?:moment|second|minute)(?:,? and it keeps your money safe)?", r"(?:i'm sorry,? )?i can't skip (?:the|that|this) steps?,? but (?:they're|it's) (?:short|quick|a (?:short|quick) one)",
     r"it's how i make sure (?:that )?nobody but you can send your money(?:,? so i do need both)?", r"(?:i ask everybody the same two (?:things|numbers)|everybody (?:goes through|gets) the same (?:check|two questions))(?:,? so i do need both(?: numbers)?)?",
     # What this desk is, and what is true for everybody.
-    r"(?:this is|welcome to|(?:yes,? )?you've reached) the (?:corridor )?payments? desk", r"(?:yes,? )?i(?:'m| am) an? (?:ai|a\.i\.) clerk(?: in a demo)?(?:,? and (?:all )?the money is simulated)?|this is (?:only |just )?a demo(?:,? and (?:all )?the money is simulated)?|(?:all )?the money is simulated",
+    r"(?:this is|welcome to|(?:yes,? )?you've reached) the (?:corridor )?payments? desk", rf"(?:yes,? )?i(?:'m| am) an? (?:ai|a\.i\.) {_HE}(?: in a demo)?(?:,? and (?:all )?the money is simulated)?|this is (?:only |just )?a demo(?:,? and (?:all )?the money is simulated)?|(?:all )?the money is simulated",
     r"i can send money,? (?:send or )?swap coins,? (?:or|and) look up a payment", r"limits go by customer,? so i need to know who you are first|i (?:don't|never) read limits out", r"i can't (?:tell|say) you (?:that|this) yet|i don't know (?:that )?yet",
     r"i (?:don't|can't) promise (?:arrival times|the time|that)|i don't make promises(?: like that)?", r"that depends on the (?:country|amount|coin)(?: and the amount)?", r"nothing (?:moves|is sent|goes out) (?:without your clear yes|until you(?:'ve said| say) yes)|every transfer is read back to you first", r"we send (?:dollars|money) to (?:27|twenty-seven) countries",
     r"(?:i'm sorry,? )?(?:this desk|i) can't help with (?:that|a lost card|cards|loans)(?:,? but i(?:'m happy to|'d be happy to| can) help(?: you)? with a (?:payment|transfer))?|that(?:'s| is) not something (?:this desk does|i do)(?:,? but i can help (?:you )?with a payment)?",

@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from app import backup, explainers, handover, heard, hearing, in_time, lead, lead_guard, limits, loud, shown, spoken, tracing, whole_voice
+from app import backup, explainers, handover, heard, hearing, in_time, lead, lead_guard, limits, loud, shown, spoken, teller, tracing, whole_voice
 from app.calls import SETTLE_SECONDS, Ending, drop_call, register_call, replace_agent
 from app.config import (
     CALL_SECONDS,
@@ -215,7 +215,8 @@ class CallSession:
         self.unheard = loud.Lost()
         self.how = loud.How()  # How it was around them when they spoke last.
         self.second_ear = asyncio.Lock()
-        self.line = ""  # All he is saying in this turn, or said in the last one.
+        self.line = ""  # All he is saying in this turn, or said in the last one. As the rules read it,
+        self._voiced = ""  # and in the words that were heard, with `TELLER_WORDS`.
         self.line_turn = 0
         self.line_at = 0.0  # When he began the last piece of it. His "one moment" is one, and his answer the next.
         self.unsaid = ""  # What would have to be shown of his line if his voice failed now.
@@ -367,6 +368,11 @@ class CallSession:
     def leads(self) -> bool:
         """The model leads this call. Without it, the script does."""
         return lead.ON and self.live
+
+    @property
+    def voiced(self) -> str:
+        """His line in the words that were heard: what the microphone may bring back."""
+        return self._voiced if teller.ON else self.line
 
     def _start(self, work) -> None:
         task = asyncio.create_task(self._or_misheard(work))
@@ -804,7 +810,7 @@ class CallSession:
             await self._after(before)
         if over:
             left = float(left) if turn == self.turn_index and since >= self._he_begins() else MORE_TO_COME  # By now he may be saying the next line, and this is no answer to it.
-            whole, text = text, _the_callers(text, self.line, left)
+            whole, text = text, _the_callers(text, self.voiced, left)
             if await self._still_his_turn(text, left, how, whole, since):
                 return
             await self._barge_in()
@@ -900,7 +906,7 @@ class CallSession:
         line, sound = await in_time.kept_moment(self)
         if sound:
             self.moment_at = self.clock()
-            self.trace.note("say", line=line)
+            self.trace.note("say", line=teller.heard(line))
             await self.transport.send_audio(sound)
             self.sounds_until = max(self.sounds_until, self.clock()) + whole_voice.seconds(sound)
 
@@ -965,7 +971,7 @@ class CallSession:
         # With a transfer waiting, no word of his own is the caller's yes, or his "Shall I send it?" would send it.
         # A "no" or "wait" always stops him, even if he has just said the word himself. Not in a scrap of sound: that may be he.
         sure = not how.aside and (not self.policy.prepared or _TURNS_DOWN.search(text))
-        own = text if sure else " ".join(text.split()[_his_words(text, _just_said(self.line, left), least=1):])
+        own = text if sure else " ".join(text.split()[_his_words(text, _just_said(self.voiced, left), least=1):])
         at_the_end = left <= NEARLY_DONE_SECONDS
         # "That's right." But "250 balboas, that's right" says that of the balboas, and those are taken off as his.
         clear = not (how.aside or how.noisy) and own == (whole or text) and self.policy._clear_yes(hearing.clean(own))
@@ -1054,7 +1060,7 @@ class CallSession:
                 await self._tell_no_voice()  # Before he starts, or only his first words are heard and nobody knows why.
 
     async def _greeting_sound(self) -> bytes:
-        greeting = speak_stream(self.hello, True, greeting=not self._may_ask, model=self.voice_model, late=LATE_VOICE_SECONDS)
+        greeting = speak_stream(teller.heard(self.hello), True, greeting=not self._may_ask, model=self.voice_model, late=LATE_VOICE_SECONDS)
         try:
             return await asyncio.wait_for(asyncio.to_thread(b"".join, greeting), VOICE_TIMEOUT_SECONDS)
         except Refused:
@@ -1410,7 +1416,7 @@ class CallSession:
         self.agent.ephemeral_system_prompt = f"{SYSTEM_PROMPT}\n\n{notes}" if notes else SYSTEM_PROMPT
         if leads:
             self.agent.ephemeral_system_prompt = lead.prompt(self, caller_text, news)
-        result = dict(self.agent.run_conversation(caller_text, conversation_history=list(self.history) or None))
+        result = dict(self.agent.run_conversation(caller_text, conversation_history=(teller.recalls(self.history) if live else list(self.history)) or None))
         if ending and ending.line:
             messages = list(result.get("messages") or [])
             if leads:
@@ -1478,7 +1484,7 @@ class CallSession:
         self._replaced("The guard", why, was, line)
         if self.history and self.history[-1].get("role") == "assistant":
             self.history[-1] = {"role": "assistant", "content": line}  # So he doesn't think he said it.
-        await self.transport.send_event({"type": "stopped", "text": shown.words(line), "why": shown.stop(why)})
+        await self.transport.send_event({"type": "stopped", "text": shown.words(teller.heard(line)), "why": shown.stop(why)})
 
     def _checked(self, text: str) -> tuple[list[str], tuple[str, str] | None]:
         if self.leads:
@@ -1519,10 +1525,13 @@ class CallSession:
             sentence, only_heard = await in_time.kept_like(self, sentence)
         self.answering = self.leads and not self.thinking
         self.line_at = self.clock()
-        self.line = f"{self.line} {sentence}" if self.line_turn == self.turn_index else sentence
+        goes_on = self.line_turn == self.turn_index
+        self.line = f"{self.line} {sentence}" if goes_on else sentence
         self.line_turn = self.turn_index
-        self.unsaid = sentence
         self.policy.record_agent_speech(sentence)
+        sentence = teller.heard(sentence)  # From here on it's only heard and read. The rules have what they know.
+        self._voiced = f"{self._voiced} {sentence}" if goes_on else sentence
+        self.unsaid = sentence
         self.trace.note("say", line=sentence)
         self.log.add(self.call_id, "turn", {"role": "agent", "text": redact(sentence)})
         if not only_heard:  # The page takes a line on the screen for an answer, and no longer tells whoever said yes and hangs up that it may have been sent.
@@ -1571,7 +1580,7 @@ class CallSession:
         self.silent_yet = True
         try:
             greeting, self._greeting = self._greeting, b""
-            if greeting and sentence == self.hello:
+            if greeting and sentence == teller.heard(self.hello):
                 pieces = whole_voice.Voice([sentence], lambda _: iter([greeting]), VOICE_TIMEOUT_SECONDS)
             else:
                 pieces = self._new_line(sentence)
