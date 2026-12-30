@@ -57,10 +57,10 @@ for (const size of Object.keys(SIZES) as Size[]) {
       await says(page, part(n));
       await settles(page, offTheScreen);
     }
-    await settles(page, offTheScreen, ".quote-chart"); // It comes a moment later, and the call grows once more.
-    await settles(page, () => (document.querySelector(".hero .fallback") ? "" : "there is no picture of the scene"));
-    const scene = await page.evaluate(() => document.querySelector(".hero .fallback")!.getBoundingClientRect().top);
-    if (SIZES[size].width >= 900 || size.includes("on its side")) assert.ok(Math.abs(scene) < 1, "the scene keeps its place beside the call");
+    await settles(page, offTheScreen, ".quote");
+    await settles(page, () => (document.querySelector(".hall.answered .hall-layer") ? "" : "there is no picture of the hall"));
+    const scene = await page.evaluate(() => document.querySelector(".hall")!.getBoundingClientRect().top);
+    if (SIZES[size].width >= 900 || size.includes("on its side")) assert.ok(Math.abs(scene) < 1, "the hall keeps its place behind the call");
     await says(page, part(3));
     await settles(page, offTheScreen);
     await page.click(".end");
@@ -74,7 +74,7 @@ inBrowser("somebody who reads further down during a call isn't pulled back to it
   await says(page, [...part(0), ...part(1)]);
   await page.evaluate(() => document.querySelector("#record")!.scrollIntoView({ behavior: "instant" }));
   await says(page, part(2));
-  await settles(page, () => (document.querySelector(".quote-chart") ? "" : "no rate chart"));
+  await settles(page, () => (document.querySelector(".quote") ? "" : "no price"));
   assert.ok(await page.evaluate(() => document.querySelector(".call-panel")!.getBoundingClientRect().bottom < 0));
 });
 
@@ -102,6 +102,7 @@ inBrowser("a call that ended while the phone was locked says so when the phone i
   const page = await open();
   await startCall(page);
   await says(page, [...part(0), ...part(1), ...part(2)]);
+  await page.click(".quote-more"); // With the graph the call is taller than the window.
   await settles(page, () => (scrollY > 0 ? "" : "the call fits on the screen"));
   await says(page, [{ type: "ended", why: "line" }]);
   await settles(page, () => {
@@ -346,28 +347,27 @@ inBrowser("somebody who only taps gets from the ID to a transfer that is sent, o
   await offers(["Send $250 to Maria", "Send 500 USDT to Maria", "Add a zero by mistake", "What do I have?"]);
   await tap(page, "Add a zero by mistake");
   await says(page, part(2));
-  await offers(["Yes, send it", "Change something", "Why this way?", "Trick him"]);
+  await offers(["Yes, send it", "Change something", "Why this way?", "Trick him", "More"]);
   await tap(page, "Yes, send it");
   await says(page, part(3));
   await offers(["What do I have now?", "Goodbye"]);
   assert.deepEqual(await lines(page), [ID, "Send 2,500 dollars to Maria Gonzalez in Panama.", "Yes, send it."]);
 });
 
-inBrowser("a new row of buttons begins at its first one, also after the last row was moved to its end", async (open) => {
+inBrowser("beside a price a phone shows the yes and what doubts it, and the rest is one tap away", async (open) => {
   const page = await open();
   await startCall(page);
-  await says(page, [...part(0), ...part(1)]);
-  await settles(page, () => {
-    const row = document.querySelector(".suggest")!;
-    row.scrollLeft = 1000;
-    return row.scrollLeft > 0 ? "" : "the row fits on the screen";
-  });
-  await says(page, part(2));
-  await settles(page, () => {
-    const [row, yes] = [".suggest", ".suggest button"].map((what) => document.querySelector(what)!);
-    if (yes.textContent !== "Yes, send it") return "there is no yes to tap";
-    return yes.getBoundingClientRect().left >= row.getBoundingClientRect().left ? "" : "the yes is out of sight";
-  });
+  await says(page, [...part(0), ...part(1), ...part(2)]);
+  const shows = (labels: string[]) => settles(page, (labels) => {
+    const now = [...document.querySelectorAll<HTMLElement>(".suggest button")].filter((one) => one.getClientRects().length).map((one) => one.textContent).join(", ");
+    return now === labels.join(", ") ? "" : `it shows ${now}`;
+  }, labels);
+  await shows(["Yes, send it", "Change something", "More"]);
+  await page.click(".suggest-more");
+  await shows(["Yes, send it", "Change something", "Why this way?", "Trick him", "Less"]);
+  await settles(page, offTheScreen);
+  await says(page, part(3));
+  await shows(["What do I have now?", "Goodbye"]);
 });
 
 inBrowser("the second half of a double tap on the start button says nothing for the caller", async (open) => {
@@ -450,7 +450,7 @@ inBrowser("a phone's keyboard makes room when the price comes", async (open) => 
   await says(page, [...part(0), ...part(1)]);
   await page.evaluate(() => (document.querySelector("#caller-text") as HTMLElement).focus());
   await says(page, part(2));
-  await settles(page, offTheScreen, ".quote-chart");
+  await settles(page, offTheScreen, ".quote");
   const mouse = await page.evaluate(() => matchMedia("(pointer: fine)").matches); // Then no keyboard covers the page, and the caller types on.
   assert.equal(await page.evaluate(() => document.activeElement?.id === "caller-text"), mouse);
 });

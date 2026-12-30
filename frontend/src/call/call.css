@@ -417,7 +417,7 @@
 /* A stamp, that comes down once. */
 .quote-lock {
   display: inline-block;
-  margin-left: 8px;
+  margin: 0 2px 0 8px;
   padding: 0 6px;
   border: 1.5px solid currentColor;
   border-radius: 2px;
@@ -759,6 +759,19 @@
   .on-paper-narrow {
     display: none;
   }
+
+  /* Its button stands beside the words: every line it doesn't take keeps the slip in the window. */
+  .call-panel .notice:has(button) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 12px;
+  }
+
+  .call-panel .notice button {
+    grid-area: 1 / 2 / span 2;
+    margin: 0;
+  }
 }
 
 /* A laptop. */
@@ -770,7 +783,7 @@
   }
 
   .call-dock {
-    --words: 7.1rem;
+    --words: 7.5rem; /* Five lines. */
   }
 
   .caption-text {
@@ -1036,6 +1049,16 @@
   .call-dock button {
     padding: 0 8px;
     font-size: 0.88rem;
+  }
+
+  /* One line, or his last sentence goes out of sight over the keyboard. */
+  .call-dock .suggest {
+    gap: 6px;
+  }
+
+  .call-dock .suggest button {
+    padding: 0 5px;
+    font-size: 0.84rem;
   }
 
   .paper {

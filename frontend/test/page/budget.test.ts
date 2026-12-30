@@ -17,7 +17,7 @@ const MOST = {
   "the page below the call": 25_000,
 };
 
-const SCENES = /three|\.glb|block-|cells-|lines-|states-|hero-[\w-]+\.js|scene-|Globe|countries/;
+const SCENES = /Counter|dark-|lit-|three|\.glb|block-|cells-|scene-|deepPicture|bridge-(back|depth|mask)/;
 const EXTRAS = /\.(avif|webp|woff2|glb)$/;
 
 test("the page stays light", async () => {
@@ -92,7 +92,7 @@ inBrowser("with the data saver on no scene is ever fetched, and its still pictur
   await page.click(".to-record"); // This fetches the page below, which nothing else has done.
   await settles(page, () => (document.querySelector("#record") ? "" : "the example call doesn't come"));
   await everySection(page);
-  for (const what of [".rule-canvas", ".regulators-globe"]) {
+  for (const what of [".rule-canvas"]) {
     await page.evaluate((what) => document.querySelector(what)!.scrollIntoView({ behavior: "instant" }), what);
     await settles(page, (what) => (document.querySelector<HTMLImageElement>(`${what} .still.here`)?.naturalWidth ? "" : `no picture in ${what}`), what);
   }
@@ -112,5 +112,5 @@ inBrowser("on a weak line the scenes wait until nobody is on the phone", async (
   await page.click(".end");
   const end = Date.now() + 8000;
   while (!asked.some((path) => SCENES.test(path)) && Date.now() < end) await pause(100);
-  assert.ok(asked.some((path) => SCENES.test(path)), "the scene comes after the call");
+  assert.ok(asked.some((path) => SCENES.test(path)), "the hall's counter comes after the call");
 });

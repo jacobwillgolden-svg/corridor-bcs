@@ -128,7 +128,7 @@ inBrowser("a transfer that was sent before, and is named again, doesn't put \"Se
   const page = await open();
   await startCall(page);
   for (const n of [0, 1, 2, 3, 2]) await says(page, part(n));
-  const word = () => (/Say yes/.test(document.querySelector(".quote")?.textContent ?? "") ? "" : `the card says "${document.querySelector(".quote")?.textContent}"`);
+  const word = () => (/Next: the read-back/.test(document.querySelector(".paper")?.textContent ?? "") ? "" : `the slip says "${document.querySelector(".paper")?.textContent}"`);
   await settles(page, word);
   const again = part(3).find(({ type }) => type === "tool")! as { result: object };
   await says(page, [{ ...again, result: { ...again.result, idempotent: true } }]);

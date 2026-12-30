@@ -38,11 +38,18 @@ async function standsStill(page: Page) {
   }
 }
 
-/** A call at the read-back. */
+/** The graph is one tap away from the price in writing. */
+async function details(page: Page) {
+  await settles(page, () => (document.querySelector(".quote-more") ? "" : "no slip with a price"));
+  await page.click(".quote-more[aria-expanded=false]");
+}
+
+/** A call at the read-back, with the graph open. */
 async function atTheReadBack(open: Open, visit: Visit = {}, there = graphThere): Promise<Page> {
   const page = await open(visit);
   await startCall(page);
   await says(page, [...part(0), ...part(1), ...part(2)]);
+  await details(page);
   await settles(page, there);
   await standsStill(page);
   return page;
@@ -74,8 +81,8 @@ const AT_REST = { pill: "", told: "Today, 1.0000 PAB", at: 100, coloured: 100, g
 
 inBrowser("a finger that goes along the graph shows each day's value above it, and today's when it's lifted", async (open) => {
   const page = await atTheReadBack(open);
-  const [plot, card] = await page.evaluate(() => [".rate-plot", ".quote"].map((what) => document.querySelector(what)!.getBoundingClientRect().height));
-  assert.ok(plot >= card * 0.24, `a graph of ${plot} pixels in a card of ${card}, and there is a slip on it as well`);
+  const plot = await page.evaluate(() => document.querySelector(".rate-plot")!.getBoundingClientRect().height);
+  assert.ok(plot >= 80, `a graph of ${plot} pixels`);
   await page.evaluate(() => void Object.defineProperty(navigator, "vibrate", { value: () => ((window as any).ticks = ((window as any).ticks ?? 0) + 1), configurable: true }));
   assert.deepEqual(await page.evaluate(shown), AT_REST);
   await page.evaluate(finger, [["pointerdown", 0.6, 0.9], ["pointermove", 0.5, 0.9], ["pointermove", 0.41, 1.3], ["pointermove", 0.415, 1.3]]);
@@ -166,21 +173,21 @@ inBrowser("a stablecoin that hardly moves looks as if it hardly moves, and says 
   });
   assert.ok(tall < 12, `its month is ${tall} pixels tall`);
   assert.deepEqual(ticks, ["1.05", "1.00", "0.95"]);
-  assert.deepEqual(words.match(/simulated \w+/gi), ["Simulated history", "Simulated rate"]);
+  assert.deepEqual(words.match(/simulated \w+/gi), ["Simulated rate", "Simulated history"]);
   assert.equal(links, 0, "a source is named that these numbers don't come from");
 });
 
 /** How far under the top of the card its parts stand, and his words under it. */
 const heights = () => {
   const top = (what: string) => document.querySelector(what)!.getBoundingClientRect().top;
-  return [".quote-rate", ".quote-note", ".quote-stack", ".quote-facts", ".captions"].map((what) => Math.round(top(what) - top(".quote")));
+  return [".quote-rate", ".quote-note", ".quote-facts", ".quote-way", ".captions"].map((what) => Math.round(top(what) - top(".quote")));
 };
 
 inBrowser("rates that come late, or not at all, move nothing on the card", async (open) => {
   let come = () => {};
   const page = await atTheReadBack(open, { hold: /^\/api\/rates/, until: new Promise<void>((done) => (come = done)) }, () => (document.querySelector(".quote-chart") ? "" : "no place for the graph"));
   const [before, window] = [await page.evaluate(heights), await page.evaluate(() => scrollY)];
-  assert.equal(await page.evaluate(() => document.querySelector(".quote-rate")!.textContent), "1 USD = 0.9974 PABLocked");
+  assert.equal(await page.evaluate(() => document.querySelector(".quote-rate")!.textContent), "Rate1 USD = 0.9974 PABLocked");
   come();
   await settles(page, graphThere);
   await standsStill(page);
@@ -197,7 +204,7 @@ inBrowser("rates that come late, or not at all, move nothing on the card", async
 
 inBrowser("a yes that is quicker than the rates, and a price that a person has to look at, have their graph as well", async (open) => {
   let come = () => {};
-  const quick = await atTheReadBack(open, { hold: /^\/api\/rates/, until: new Promise<void>((done) => (come = done)) }, () => (document.querySelector(".quote") ? "" : "no card"));
+  const quick = await atTheReadBack(open, { hold: /^\/api\/rates/, until: new Promise<void>((done) => (come = done)) }, () => (document.querySelector(".quote-chart") ? "" : "no place for the graph"));
   await says(quick, part(3));
   await settles(quick, () => (document.querySelector(".quote-sent") ? "" : "it wasn't sent"));
   come();
@@ -212,8 +219,9 @@ inBrowser("a yes that is quicker than the rates, and a price that a person has t
   await startCall(held);
   await says(held, [...part(0), ...part(1), { type: "tool", name: "hand_off_to_human", reason: "", result: { allowed: true, needs_person: true } }, QUOTED]);
   await settles(held, () => (document.querySelector(".quote-held") ? "" : "it isn't held"));
+  await details(held);
   await settles(held, graphThere);
-  assert.deepEqual(await held.evaluate(() => [...document.querySelectorAll(".quote-facts dt")].map((fact) => fact.textContent)), ["Fee"], "it says when it arrives, and it isn't going yet");
+  assert.deepEqual(await held.evaluate(() => [...document.querySelectorAll(".quote-facts dt")].map((fact) => fact.textContent)), ["They get", "Fee, on top", "Rate"], "it says when it arrives, and it isn't going yet");
   await says(held, part(2)); // He goes on with it, and our code lets it be read back.
   await settles(held, () => (document.querySelector(".quote-ready") ? "" : "he waits for a yes, and the card for a person"));
 });
@@ -235,6 +243,7 @@ inBrowser("an update that is missed leaves the graph as it was, and what didn't 
   const asksOn = () => settles(page, () => ((window as any).asked > 2 ? "" : "it doesn't ask again"));
   await startCall(page);
   await says(page, [...part(0), ...part(1), ...part(2)]);
+  await details(page);
   await settles(page, () => (document.querySelector(".rate-none") ? "" : "nothing says that the graph didn't come"));
   await turns("coming");
   await asksOn();
@@ -324,7 +333,7 @@ inBrowser("on a small phone his last sentence stays in sight while the card is s
   assert.equal(await page.evaluate(() => document.querySelector(".captions")!.scrollTop), 0, "somebody was reading its start");
 });
 
-/** Texts of the card that lie over each other, over the lock, the arrow or a coin, or outside the card, and how much of the card is out of sight. */
+/** Texts of the slip that lie over each other or over the stamp, or outside the slip, and how much of the card is out of sight. */
 const collisions = () => {
   const card = document.querySelector(".quote")!;
   const edge = card.getBoundingClientRect();
@@ -337,15 +346,14 @@ const collisions = () => {
     range.selectNodeContents(texts.currentNode);
     for (const { left, right, top, bottom, height } of range.getClientRects()) parts.push({ name: textContent!, of: of!, left, right, top: top + height / 5, bottom: bottom - height / 5 });
   }
-  for (const [selector, name] of [[".quote-lock", "the lock"], [".quote-swap-icon", "the arrow"], [".coin", "a coin"]]) {
-    for (const of of card.querySelectorAll(selector)) if (of.getClientRects().length) parts.push({ name, of, ...of.getBoundingClientRect().toJSON() });
-  }
+  for (const of of card.querySelectorAll(".quote-lock")) parts.push({ name: "the stamp", of, ...of.getBoundingClientRect().toJSON() });
   const found = parts.filter(({ left, right }) => left < edge.left || right > edge.right).map(({ name }) => `${name} sticks out of the card`);
   parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => {
     if (a.of.contains(b.of) || b.of.contains(a.of)) return;
     if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) found.push(`${a.name} lies over ${b.name}`);
   }));
-  return { found, above: Math.max(0, Math.round(-edge.top)), under: Math.max(0, Math.round(edge.bottom - document.querySelector(".call-dock")!.getBoundingClientRect().top)) };
+  const dock = document.querySelector(".call-dock")!.getBoundingClientRect(), end = dock.top > edge.top ? dock.top : innerHeight; // On a computer the slip lies under his words.
+  return { found, above: Math.max(0, Math.round(-edge.top)), under: Math.max(0, Math.round(edge.bottom - end)) };
 };
 
 inBrowser("the longest figures collide with nothing, and the whole card is on the screen", async (open) => {
@@ -355,16 +363,12 @@ inBrowser("the longest figures collide with nothing, and the whole card is on th
     const page = await open({ size, api: { "/api/rates/VND": dong } });
     await startCall(page);
     await says(page, [...part(0), ...part(1), { ...QUOTED, result: quote }, { type: "tool", name: "prepare_transfer", reason: "", result: { allowed: true, to: "Nguyen Thi Minh Khai" } }, { type: "stage", stage: "readback" }]);
-    await settles(page, graphThere);
+    await settles(page, () => (document.querySelector(".quote-ready") ? "" : "no price that waits for a yes"));
     await standsStill(page);
     const lines = await page.evaluate(() => document.querySelector(".captions")!.clientHeight / parseFloat(getComputedStyle(document.querySelector(".caption-text")!).lineHeight));
     assert.ok(Math.abs(lines - Math.round(lines)) < 0.07, `${size}: his words have room for ${lines} lines`);
     const { found, above, under } = await page.evaluate(collisions);
     assert.deepEqual([found, under], [[], 0], size);
-    const lineUp = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".quote-box-label")].map((line) => line.clientHeight / parseFloat(getComputedStyle(line).fontSize)));
-    assert.ok(lineUp.every((height) => height < 2), `${size}: a line above an amount takes two lines: ${lineUp}`);
-    const coins = await page.evaluate(() => [...document.querySelectorAll(".quote .coin")].filter((coin) => coin.getClientRects().length).length);
-    assert.equal(coins, size === "phone on its side" ? 0 : 1, `${size}: coins on the card`); // On its side there is no room.
     assert.ok(above <= (size === "phone on its side" ? 12 : 0), `${size}: ${above} pixels of the card are above the window`);
   }
 });
@@ -374,7 +378,7 @@ inBrowser("one sees that the rate is locked, and that it no longer is", async (o
   const stranger = await open();
   await startCall(stranger);
   await says(stranger, [...part(0), QUOTED]);
-  await settles(stranger, graphThere);
+  await settles(stranger, () => (document.querySelector(".quote-rate") ? "" : "no rate"));
   assert.equal(await stranger.evaluate(lock), undefined, "after the ID, that price is looked up again");
   const page = await atTheReadBack(open);
   assert.equal(await page.evaluate(lock), "Locked");
@@ -393,7 +397,7 @@ inBrowser("the ID he points to is on the screen, also beside a price", async (op
     const page = await open({ size });
     await startCall(page);
     await says(page, [...part(0), QUOTED]);
-    await settles(page, graphThere);
+    await settles(page, () => (document.querySelector(".quote") ? "" : "no price"));
     await standsStill(page);
     const top = await page.evaluate(() => Math.min(...[...document.querySelectorAll(".caller-card dd")].map((figure) => figure.getBoundingClientRect().top)));
     assert.ok(top >= 0, `${size}: "Both are on your screen," and they are ${-top} pixels above it`);
@@ -402,7 +406,7 @@ inBrowser("the ID he points to is on the screen, also beside a price", async (op
 
 inBrowser("a tap on the amount asks him for another one, and the card shows only what the server quotes", async (open) => {
   const page = await atTheReadBack(open);
-  const amount = () => document.querySelector(".quote-box-amount .sr-only")?.textContent;
+  const amount = () => document.querySelector(".quote-amount .sr-only")?.textContent;
   await page.click(".quote-change");
   const box = await page.evaluate(() => {
     const input = document.activeElement as HTMLInputElement;
@@ -410,21 +414,18 @@ inBrowser("a tap on the amount asks him for another one, and the card shows only
   });
   assert.deepEqual(box, { id: "caller-text", line: "Make it 2,500 dollars.", figure: "2,500", keys: "decimal" });
   for (const key of "1250,50") await page.keyboard.press(key); // The key for the cents, on many a phone.
-  assert.equal(await page.evaluate(amount), "2,500.00", "nothing is quoted yet");
+  assert.equal(await page.evaluate(amount), "$2,500", "nothing is quoted yet");
   await page.click(".text-form button"); // Not Enter: number keys have none.
   await settles(page, () => {
     const { type, text } = (window as any).desk.sent.at(-1);
     return type === "text" && text === "Make it 1250.50 dollars." ? "" : `he was told "${text}"`;
   });
-  assert.equal(await page.evaluate(amount), "2,500.00", "still the server's");
-  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-  await page.click(".quote-box .coin"); // The coin lies on the box, to be turned by hand.
-  assert.equal(await page.evaluate(() => (document.activeElement as HTMLInputElement).value), "Make it 2,500 dollars.", "a tap on the coin is one on the box");
+  assert.equal(await page.evaluate(amount), "$2,500", "still the server's");
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   assert.equal(await page.evaluate(() => document.querySelector<HTMLInputElement>("#caller-text")!.inputMode), "text", "letters again for the next line");
 
   await says(page, [{ ...QUOTED, result: { ...(QUOTED.result as object), amount_usd: 300, fee_usd: 2.8, receive_amount: 299.22 } }]);
-  await settles(page, () => (document.querySelector(".quote-box-amount .sr-only")?.textContent === "300.00" ? "" : "the new quote isn't on the card"));
+  await settles(page, () => (document.querySelector(".quote-amount .sr-only")?.textContent === "$300" ? "" : "the new quote isn't on the card"));
 
   await says(page, part(3));
   await settles(page, () => (document.querySelector(".quote-change") ? "the amount can still be changed after it was sent" : ""));
@@ -433,14 +434,14 @@ inBrowser("a tap on the amount asks him for another one, and the card shows only
   assert.equal(await page.evaluate(() => document.querySelector(".quote-change")), null, "he isn't asked for coins in dollars");
 });
 
-/** The server's own answers, and what the card makes of them: above the amounts, on the first box, on the second, and under them. */
+/** The server's own answers, and what the slip makes of them: the sum and where it goes, and then each line. */
 const CARDS: [what: string, quote: object, ready: object | null, words: string[]][] = [
-  ["dollars abroad", QUOTED.result as object, { to: "Maria Gonzalez" }, ["1 USD = 0.9974 PAB", "You send 2,520.40 with the fee 2,500.00 USD", "MG Maria gets in Panama 2,493.50 PAB", "Fee 20.40 USD Arrives in about 12 min"]],
-  ["from the bank", { ...(QUOTED.result as object), destination_name: "Philippines", receive_currency: "PHP", rate: 58, receive_amount: 145000, pay_from: "bank", eta_minutes: 4320 }, { to: "Ana Cruz" }, ["1 USD = 58.0000 PHP", "You send 2,520.40 with the fee 2,500.00 USD", "AC Ana gets in the Philippines 145,000 PHP", "Fee 20.40 USD Arrives in about 3 business days"]],
-  ["a coin", { ...COIN_QUOTE, routes: 2 }, { to: "Maria Gonzalez", kind: "send_coin", address_end: "Rk8v", network: "Tron", routes: 1 }, ["1 USDT = $0.9998", "You send 100 USDT", "MG Maria gets 100 USDT", "Worth $99.98, saved wallet ending Rk8v", "Fee 1.00 USD extra Arrives in about 2 min"]],
-  ["buying", { kind: "buy_coin", coin: "BTC", coin_amount: 0.002164, amount_usd: 200, fee_usd: 1, rate: 92416.27, desk_rate: 92878.35 }, null, ["1 BTC = $92,416.27", "You pay 201.00 with the fee 200.00 USD", "You get 0.002164 BTC", "Fee 1.00 USD Arrives right away"]],
-  ["selling", { kind: "sell_coin", coin: "BTC", coin_amount: 0.01, amount_usd: 924.16, fee_usd: 4.62, rate: 92416.27, desk_rate: 91954.19 }, null, ["1 BTC = $92,416.27", "You sell worth $924.16 0.01 BTC", "You get after the fee 919.54 USD", "Fee 4.62 USD Arrives right away"]],
-  ["one coin for another", { kind: "swap_coin", coin: "BTC", coin_amount: 0.016921, from_coin: "ETH", from_amount: 0.5, amount_usd: 1563.74, fee_usd: 7.82, rate: 92416.27, desk_rate: 92878.35 }, null, ["1 BTC = $92,416.27", "You swap worth $1,563.74 0.5 ETH", "You get 0.016921 BTC", "Fee 7.82 USD extra Arrives right away"]],
+  ["dollars abroad", QUOTED.result as object, { to: "Maria Gonzalez" }, ["$2,500 to Maria Gonzalez in Panama", "Maria gets 2,493.50 PAB Fee, on top 20.40 USD, 2,520.40 with the fee Arrives in about 12 min Rate 1 USD = 0.9974 PAB"]],
+  ["from the bank", { ...(QUOTED.result as object), destination_name: "Philippines", receive_currency: "PHP", rate: 58, receive_amount: 145000, pay_from: "bank", eta_minutes: 4320 }, { to: "Ana Cruz" }, ["$2,500 to Ana Cruz in the Philippines", "Ana gets 145,000 PHP Fee, on top 20.40 USD, 2,520.40 with the fee Arrives in about 3 business days Rate 1 USD = 58.0000 PHP"]],
+  ["a coin", { ...COIN_QUOTE, routes: 2 }, { to: "Maria Gonzalez", kind: "send_coin", address_end: "Rk8v", network: "Tron", route: "Tron network", routes: 1 }, ["100 USDT to Maria Gonzalez", "Maria gets 100 USDT, worth $99.98 Goes to saved wallet ending Rk8v Fee, on top 1.00 USD, Tron network Arrives in about 2 min Rate 1 USDT = $0.9998"]],
+  ["buying", { kind: "buy_coin", coin: "BTC", coin_amount: 0.002164, amount_usd: 200, fee_usd: 1, rate: 92416.27, desk_rate: 92878.35 }, null, ["$200 for 0.002164 BTC", "You get 0.002164 BTC Fee, on top 1.00 USD, 201.00 with the fee Arrives right away Rate 1 BTC = $92,416.27"]],
+  ["selling", { kind: "sell_coin", coin: "BTC", coin_amount: 0.01, amount_usd: 924.16, fee_usd: 4.62, rate: 92416.27, desk_rate: 91954.19 }, null, ["0.01 BTC for $919.54", "You get $919.54 after the fee Fee 4.62 USD Arrives right away Rate 1 BTC = $92,416.27"]],
+  ["one coin for another", { kind: "swap_coin", coin: "BTC", coin_amount: 0.016921, from_coin: "ETH", from_amount: 0.5, amount_usd: 1563.74, fee_usd: 7.82, rate: 92416.27, desk_rate: 92878.35 }, null, ["0.5 ETH for 0.016921 BTC", "You get 0.016921 BTC, worth $1,563.74 Fee, on top 7.82 USD Arrives right away Rate 1 BTC = $92,416.27"]],
 ];
 
 inBrowser("the card says what the server quoted, for each way to move money", async (open) => {
@@ -451,9 +452,9 @@ inBrowser("the card says what the server quoted, for each way to move money", as
     const result = { allowed: true, send_currency: "USD", receive_currency: "USD", receive_amount: 0, eta_minutes: 0, routes: 3, keeps: 99, rate_source: "live", rate_as_of: "2026-11-30T11:55:00Z", ...quote };
     await says(page, [{ type: "tool", name: "get_quote", reason: "", result }, ...(ready ? [{ type: "tool", name: "prepare_transfer", reason: "", result: { allowed: true, ...ready } }] : [])]);
     await settles(page, (words) => {
-      const said = [".quote-rate-line", ".quote-box:first-child", ".quote-box:last-child", ".quote-gets", ".quote-facts"].flatMap((part) => {
+      const said = [".quote-sum", ".quote-facts"].flatMap((part) => {
         const copy = document.querySelector(part)?.cloneNode(true) as HTMLElement | undefined;
-        for (const counting of copy?.querySelectorAll("[aria-hidden]:not(.quote-who)") ?? []) counting.remove(); // A figure that still counts up. The final one stands beside it.
+        for (const counting of copy?.querySelectorAll("[aria-hidden]") ?? []) counting.remove(); // A figure that still counts up. The final one stands beside it.
         const texts = copy ? document.createTreeWalker(copy, NodeFilter.SHOW_TEXT) : null;
         const found: string[] = [];
         while (texts?.nextNode()) found.push(texts.currentNode.textContent!.trim());

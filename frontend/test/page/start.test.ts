@@ -11,9 +11,9 @@ test("an iPhone neither enlarges single lines nor zooms in on two quick taps", a
   assert.match(page, /button\{[^}]*touch-action:manipulation/);
 });
 
-inBrowser("on a slow line the words and the button don't wait for the 3D library", async (open) => {
+inBrowser("on a slow line the words and the button don't wait for the hall", async (open) => {
   let arrives = () => {};
-  const page = await open({ hold: /three/, until: new Promise((done) => (arrives = done)) });
+  const page = await open({ hold: /Counter|dark-|lit-|first-/, until: new Promise((done) => (arrives = done)) });
   try {
     await startCall(page);
     await says(page, part(0));
@@ -21,7 +21,7 @@ inBrowser("on a slow line the words and the button don't wait for the 3D library
   } finally {
     arrives();
   }
-  await settles(page, () => (document.querySelector(".hero .fallback") ? "" : "the scene doesn't come once its library is there"));
+  await settles(page, () => (document.querySelector(".hall.answered") ? "" : "the hall doesn't come once its files are there"));
 });
 
 for (const size of Object.keys(SIZES) as Size[]) {
