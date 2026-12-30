@@ -6,7 +6,7 @@ buttons contradict each other just when something goes wrong, that the slip and 
 below the hall comes from three other worlds.
 
 Judged on 30 December 2026, commit 89df38a, with the built page and the real server on its script (no key, no voice). Three jurors looked at the same pictures without
-knowing each other's marks. 21 walks through the page: Chromium 153, WebKitGTK 2.52 (Safari's engine, but not Safari) and Firefox 136, each at 1440 x 900, 1920 x 1080,
+knowing each other's marks. 21 walks through the page: Chromium 159, WebKitGTK 2.52 (Safari's engine, but not Safari) and Firefox 136, each at 1440 x 900, 1920 x 1080,
 1280 x 720, 768 x 1024, 390 x 844, 375 x 667 and 844 x 390, from the first paint through two calls to the footer. The voice, the microphone and a real iPhone weren't there to judge.
 
 ## Marks before
@@ -69,7 +69,7 @@ Who: **PC** = the shells on Jacob's PC (hall and call), **1** = the moving scene
 | 30 | Text at twice the size ([picture](award-jury/pictures/16-text-at-200-percent.webp)) | The text box shrinks to "Type t". | Its own line from there on. | 3 |
 | 31 | The lamps behind his words | At 1440 and 1920 a row of pale globes shows through "Maria Gonzalez". | A shade that is even up to the end of the lines. | PC |
 | 32 | After "Make it $300" | "Make it $300" is still offered. | Another sum, or nothing. | PC |
-| 33 | The list of regulators, and the end | 27 countries, opened at Israel although the demo starts in the United States. The note on storage a second time. Seven paragraphs of small print. | Three countries the demo sends to, the rest on demand. The note once. | 2 |
+| 33 | The list of regulators, and the end | 36 countries, opened at Israel although the demo starts in the United States. The note on storage a second time. Seven paragraphs of small print. | Three countries the demo sends to, the rest on demand. The note once. | 2 |
 | 34 | The icon | A paper block with a face, from an earlier page. Nothing says telephone or bank. | A proposal with a picture comes in part 2. | 3 proposes |
 | 35 | Work in the best second | While a sum counts, the figures are engraved again in every frame, on four sheets the size of the slip. | Engrave the last sum only. | Patch from 3 |
 

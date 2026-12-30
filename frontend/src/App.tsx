@@ -499,6 +499,13 @@ export default function App() {
     void firstHours.then(knowHours);
   }, []);
 
+  useEffect(() => {
+    const hero = heroSection.current!;
+    const watch = new IntersectionObserver(([entry]) => hero.toggleAttribute("data-unseen", !entry.isIntersecting));
+    watch.observe(hero);
+    return () => watch.disconnect();
+  }, []);
+
   function endCall() {
     if (!tappedTwice()) callRef.current?.end();
   }
@@ -570,6 +577,11 @@ export default function App() {
     rate: quote.rate, coin: quote.coin, fromCoin: quote.fromCoin, state: quoteState,
     to: ready?.to ?? "", eta: quote.etaMinutes, fromBank: quote.fromBank,
   }, [quote, quoteState, ready]);
+  // For whoever doesn't see the lamps: a gate that is passed or shut, and a refusal that is about none of them. The gates before the first stand
+  // on the slip already.
+  const newest = decisions.filter((step) => step.at > closedAt).at(-1);
+  const refusal = newest?.decided === "refused" && !gates.stopped ? `Refused. ${newest.why}` : "";
+  const gateNews = !onCall || gates === SHUT ? "" : refusal && !gates.ranOut ? refusal : `${gateWords(gates)} ${refusal}`.trim();
   const wallet = known && balances ? <Wallet balances={balances} bank={bank} /> : null;
 
   return (
@@ -580,6 +592,9 @@ export default function App() {
       {/* Always here: a screen reader may not read out a status that comes with its words. */}
       <p className="sr-only" role="status">
         {shown ? `${shown.text} ${shown.next}` : ""}
+      </p>
+      <p className="sr-only" role="status">
+        {gateNews}
       </p>
       <header className="top">
         <p className="brand">{NAME}</p>
@@ -594,7 +609,8 @@ export default function App() {
         )}
       </header>
 
-      <section
+      {/* The call is what this page is for, so it's the main part. */}
+      <main
         className={`hero${onCall ? " in-call" : ""}`}
         id="call"
         aria-labelledby="hero-heading"
@@ -624,6 +640,11 @@ export default function App() {
                 {lines.length ? "See what code decided" : "Read an example call"}
               </a>
             </div>
+            <noscript>
+              <p>
+                A call needs JavaScript, and it's switched off here. <a href="https://github.com/jacobwillgolden-svg/corridor-bcs">What he can do, and the code</a>
+              </p>
+            </noscript>
             {noticeBox}
             {hisVoice ? <HisVoice record={hisVoice} /> : null}
             <p className="sim-note">{SIMULATED}</p>
@@ -705,7 +726,7 @@ export default function App() {
             <svg viewBox="0 0 14 14" aria-hidden="true"><path d={swings ? "M2 1h3.4v12H2zM8.6 1H12v12H8.6z" : "M3 1l9.5 6L3 13z"} /></svg>
           </button>
         ) : null}
-      </section>
+      </main>
 
       <Below lines={lines} decisions={decisions} maybeMoved={maybeMoved} onCall={onCall} callState={callState} onTry={trySlip} />
     </div>

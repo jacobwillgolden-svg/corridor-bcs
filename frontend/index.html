@@ -19,6 +19,8 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A red telephone on the marble counter of a banking hall at sunset, beside the words Send money by talking." />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- Without script: the hall itself, and no button that does nothing (the words stand in App.tsx). The build knows the pictures' names. -->
+    <noscript><style>.hall>.hero-soft{background-image:url(FIRST-WIDE);filter:none}@media(max-width:899px){.hall>.hero-soft{background-image:url(FIRST-PHONE)}}.start-row,.below{display:none!important}noscript p{margin:0;max-width:26rem}noscript a{color:#f3c777}</style></noscript>
   </head>
   <body>
     <!-- For a call that is started before the page is up. It and the script (src/first.ts) come before the button, which may be here a

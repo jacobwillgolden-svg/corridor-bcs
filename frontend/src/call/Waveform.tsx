@@ -27,6 +27,7 @@ export const Waveform = forwardRef<WaveHandle>(function Waveform(_, ref) {
     const still = isStill();
     const past = new Float32Array(160); // How loud it was, newest first. Each step runs outward from the middle.
     let frame = 0;
+    let drawn = 0;
     let stepped = 0;
     let loud = 0;
     let share = 1; // 1 is his colour, 0 the caller's.
@@ -47,6 +48,8 @@ export const Waveform = forwardRef<WaveHandle>(function Waveform(_, ref) {
 
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
+      if (now - drawn < 12) return; // Sixty times a second. On a screen with 120 it would take twice the battery and answer twice as fast.
+      drawn = now;
       const { mic, voice, cutAt } = levels.current;
       const his = voice > 0.03;
       const want = his ? voice : mic;
@@ -81,9 +84,14 @@ export const Waveform = forwardRef<WaveHandle>(function Waveform(_, ref) {
         ctx.stroke();
       }
     };
-    frame = requestAnimationFrame(draw);
+    const watch = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(frame);
+      if (entry.isIntersecting) frame = requestAnimationFrame(draw); // Somebody who reads below doesn't see it.
+    });
+    watch.observe(canvas);
     return () => {
       cancelAnimationFrame(frame);
+      watch.disconnect();
       observer.disconnect();
     };
   }, []);

@@ -23,6 +23,15 @@ ACCENTS = "U+00A1-00B6,U+00B8-00D6,U+00D8-00FF,U+0100-017F,U+20A6,U+20AA,U+20AC,
 HEADLINE = "Send money by talking"
 
 
+def hyphen_as_it_is(font: TTFont) -> None:
+    """Inter's figures of one width bring a hyphen as wide as a figure along, and every "read-back" looked like "read - back"."""
+    for lookup in font["GSUB"].table.LookupList.Lookup if "GSUB" in font else []:
+        for table in lookup.SubTable:
+            table = getattr(table, "ExtSubTable", table)
+            if "zero" in getattr(table, "mapping", {}) and "hyphen" in table.mapping:
+                del table.mapping["hyphen"]
+
+
 def cut(font: TTFont, to: str, letters: str = "", text: str = "", features: tuple[str, ...] = ("kern", "calt", "ccmp", "tnum")) -> None:
     options = Options()
     options.flavor = "woff2"
@@ -31,6 +40,7 @@ def cut(font: TTFont, to: str, letters: str = "", text: str = "", features: tupl
     options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]  # With the copyright and the license.
     small = Subsetter(options)
     small.populate(unicodes=parse_unicodes(letters) if letters else [], text=text)
+    hyphen_as_it_is(font)
     small.subset(font)
     for record in font["name"].names:
         # A changed font may not go by the name IBM keeps for its own.
