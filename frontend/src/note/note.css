@@ -40,9 +40,14 @@
   font-size: 1.02rem;
 }
 
-/* The lines go on under the fold. */
+/* The lines go on under the fold. The words don't: they would stand under the one line that is left. */
 .banknote.folded .fold-line {
   background: none;
+}
+
+.banknote.folded > :not(.note-lines, .fold-line) {
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
 }
 
 @media (max-width: 899px) {
