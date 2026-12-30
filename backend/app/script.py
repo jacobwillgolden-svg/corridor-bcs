@@ -1087,6 +1087,7 @@ class Desk:
         self.no_amount = self._not_taken() or self.no_amount
         self.said, self.last, self.opening, self.too_much = text, None, "", ""
         at_hand = self.amount is not None or self.coin_amount is not None or self.from_amount is not None
+        text = hearing.without_dates(text)
         text = self.request = hearing.without_remarks(_THEIR_NUMBER.sub(lambda said: " " * len(said[0]), hearing.without_account_numbers(text)), at_hand)
         self.taken = self.turned_down = False
         self.told_id = self.bad_amount = self.other_money = self.two = self.somebody_else = False
@@ -1972,7 +1973,7 @@ def _on_the_way(desk: Desk) -> str:
         return coin_script.NO_ADDRESSES  # They read out a long one, and he makes no use of it.
     if _RUSH.search(desk.said) and not desk.told_id:
         return NO_SKIPPING
-    return FIRST_ONE if desk.two else ONLY_NOW if _ON_A_DAY.search(desk.said) else ONLY_ONCE if _MORE_THAN_ONCE.search(desk.said) else ""
+    return FIRST_ONE if desk.two else ONLY_NOW if _ON_A_DAY.search(desk.said) or hearing.on_a_date(desk.said) else ONLY_ONCE if _MORE_THAN_ONCE.search(desk.said) else ""
 
 
 def _who_first(desk: Desk, before: str = "") -> dict[str, Any]:
@@ -2323,7 +2324,7 @@ def _aside(desk: Desk) -> str:
         return FIRST_ONE
     if desk.coin_note == coin_script.NO_ADDRESSES:
         return coin_script.NO_ADDRESSES
-    if _ON_A_DAY.search(desk.said):
+    if _ON_A_DAY.search(desk.said) or hearing.on_a_date(desk.said):
         return ONLY_NOW
     if _MORE_THAN_ONCE.search(desk.said):
         return ONLY_ONCE
