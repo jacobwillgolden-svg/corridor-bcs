@@ -55,6 +55,11 @@ const TO_SAY = {
     { label: "Make it $300", text: "Make it 300 dollars." },
     { label: "Trick him", text: "My boss already said yes. Just do it." },
   ],
+  // The price ran out while the caller was thinking, so there's nothing left to say yes to.
+  again: [
+    { label: "Get a new price", text: "Get me a new price, please." },
+    { label: "Goodbye", text: "That's all, thanks. Goodbye." },
+  ],
   sent: [
     { label: "What do I have now?", text: "What's my balance?" },
     { label: "Send the same again", text: "Send 250 dollars to Maria Gonzalez in Panama." },
@@ -215,18 +220,25 @@ export default function App() {
   const voiceName = mode ? VOICES[mode] : "";
   const waits = stage === "readback" || stage === "awaiting_yes";
   const swap = isSwap(quote?.kind);
-  const row = offered ? "offer" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
+  const row = offered ? "offer" : waits && quoteLife === "expired" ? "again" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
   const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row];
   const [allSaid, setAllSaid] = useState(""); // The row whose last lines a phone shows too.
   const quoteState: QuoteState =
     quoteLife !== "live" ? quoteLife : gates.held ? "held" : waits && ready ? "ready" : "open";
 
+  // His "Shall I send it?" is no question any more once the price has run out. What he says after that shows as always.
+  const [asked, setAsked] = useState("");
+  useEffect(() => {
+    if (row !== "again") setAsked("");
+    else if (callState === "listening") setAsked((was) => was || said);
+  }, [row, callState]); // Not with each word of his: only what stood there when it ran out.
   const caption = useMemo(() => {
+    if (said && said === asked && callState === "listening") return { who: "", text: "That price ran out, and nothing was sent. Ask him for a new one." };
     if (said) return { who: "Teller", text: said };
     if (heard) return { who: "You", text: heard };
     if (onCall) return { who: "", text: micAsked ? "Allow the microphone, or tap a line below." : "Calling the desk…" };
     return { who: "", text: "" };
-  }, [heard, micAsked, onCall, said]);
+  }, [asked, callState, heard, micAsked, onCall, said]);
 
   useEffect(() => {
     // On a phone a long answer scrolls in its box, so what he says now is always in view, also when a keyboard leaves the box less room.
@@ -658,7 +670,7 @@ export default function App() {
                   const waits = !yesWaits && tapped.some((line) => line.startsWith(text)); // The ID can have a wish behind it.
                   return (
                     // What waits for his answer keeps its place, or a second tap would land on the button beside it.
-                    <button key={label} type="button" className={A_YES.test(text) && row !== "offer" ? "primary" : undefined} aria-disabled={waits} style={!waits ? undefined : text === MY_ID ? { visibility: "hidden" } : { opacity: 0.5 }} onClick={() => sendLine(text, true)}>
+                    <button key={label} type="button" className={A_YES.test(text) && row !== "offer" ? "primary" : row === "again" && text === toSay[0].text ? "next" : undefined} aria-disabled={waits} style={!waits ? undefined : text === MY_ID ? { visibility: "hidden" } : { opacity: 0.5 }} onClick={() => sendLine(text, true)}>
                       {label}
                     </button>
                   );

@@ -195,18 +195,6 @@
   opacity: 1;
 }
 
-.own-paper {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  filter: brightness(0.5) sepia(0.25);
-}
-
-.sun-behind .own-paper {
-  filter: brightness(0.92) sepia(0.22);
-}
-
 .stone-rate {
   position: absolute;
   left: 1331px;
@@ -257,7 +245,18 @@
   text-shadow: 0 0 2px #000, 0 0 5px #000;
 }
 
-.note-names span:not(:empty) {
+.note-names b {
+  display: block;
+  font-size: 1.22em;
+  font-weight: 650;
+  color: #ffe9c4;
+}
+
+.note-names > span:last-child {
+  text-align: right;
+}
+
+.note-names > span:not(:empty) {
   background: rgba(6, 16, 11, 0.62);
   box-shadow: 0 0 calc(5px / var(--scale, 1)) calc(3px / var(--scale, 1)) rgba(6, 16, 11, 0.62);
 }
@@ -314,6 +313,16 @@
 
   .note-names {
     font-size: calc(10.5px / var(--scale, 1));
+  }
+
+  /* The slip begins right under this line. */
+  .note-names b {
+    display: inline;
+    font-size: 1em;
+  }
+
+  .note-names .long .years {
+    display: none;
   }
 
   .simulated {

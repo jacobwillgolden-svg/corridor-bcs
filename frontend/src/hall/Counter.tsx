@@ -1,15 +1,17 @@
 import { useRef } from "react";
 import { CURRENCIES, type Country } from "../countries";
+import { PIECES } from "../pieces";
 import { formatRateNumber } from "../rates";
 import type { StillFiles } from "../ui/Scene";
 import { Balance } from "./Balance";
 import { Clocks } from "./Clocks";
 import { PICTURE } from "./crop";
-import { matrixTo } from "./flat";
 import { light as lightOf, type Gates, type Light } from "./gates";
+import { Draft } from "./Draft";
 import { Folded } from "./Folded";
-import { beside, dollarName, fan, OTHERS, PAPER } from "./notes";
+import { counted, dollarName, fan, OTHERS, type Note } from "./notes";
 import { Piece } from "./Piece";
+import places from "./places.json";
 import { DARK, LIT, LIT_TOP, SUN } from "./pictures";
 import { Tube } from "./Tube";
 
@@ -35,43 +37,18 @@ function Layer({ files, top = 0, height = PICTURE.height, onHere }: { files: Sti
   );
 }
 
-const WAVES = Array.from({ length: 9 }, (_, j) =>
-  Array.from({ length: 78 }, (_, i) => {
-    const x = 20 + i * 8;
-    return `${i ? "L" : "M"}${x} ${(135 + (44 + 6 * Math.sin(j)) * Math.sin(x / 58 + (j * Math.PI) / 9) * Math.sin((x / 640) * Math.PI) ** 0.6).toFixed(1)}`;
-  }).join(""),
-).join("");
-
-/** Our own paper, for a country without a note: the sum itself. No portrait, no arms, nothing that looks like that country's money. */
-function Paper({ sum, money }: { sum: string; money: string }) {
-  return (
-    <svg className="own-paper" width="660" height="270" viewBox="0 0 660 270" style={{ transform: matrixTo(660, 270, PAPER) }}>
-      <rect width="660" height="270" fill="#efe6d0" />
-      <g fill="none" stroke="#1d4a3c">
-        <path d={WAVES} strokeWidth="1.4" opacity=".34" />
-        <rect x="14" y="14" width="632" height="242" rx="5" strokeWidth="4" />
-        <rect x="24" y="24" width="612" height="222" rx="5" strokeWidth="1.5" />
-      </g>
-      <g fontFamily="Gloock" fill="#0c2a22" textAnchor="middle">
-        <text x="330" y="150" fontSize={Math.min(112, 1000 / sum.length)}>{sum}</text>
-        <text x="330" y="212" fontSize="50">{money}</text>
-      </g>
-    </svg>
-  );
-}
-
-/** The dollar note beside the balance. In a swap no dollars change hands. */
-const besideCoin = (on: OnCounter) => (on.kind && on.kind !== "swap_coin" ? beside(on.dollars) : undefined);
+/** The dollars beside the balance lie at the right of the counter, closer together. In a swap no dollars change hands. */
+const RIGHT = Object.fromEntries(Object.entries(places.at).filter(([name]) => name.endsWith("-right")).map(([name, at]) => [name.replace(/-right$/, ""), at as unknown as Note["at"]]));
+const besideCoin = (on: OnCounter) => (on.kind && on.kind !== "swap_coin" ? fan(on.dollars, 30, RIGHT) : []);
 
 /** Notes for dollars that go abroad, the banker's balance and one note for a coin. */
 function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
   if (on.kind) {
     const away = on.kind === "sell_coin" || on.kind === "swap_coin" ? on.fromCoin || on.coin : on.coin;
-    const note = besideCoin(on);
     return (
       <>
         <Balance of={{ coin: away, against: on.kind === "swap_coin" ? on.coin : "" }} state={on.state === "sent" ? "gone" : on.state === "ready" ? "level" : "open"} sun={sun} />
-        {note ? <Piece key={note.file} name={`notes/${note.file}-right${sun ? "-sun" : ""}`} /> : null}
+        {besideCoin(on).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}-right${sun ? "-sun" : ""}`} at={at} />)}
       </>
     );
   }
@@ -81,7 +58,7 @@ function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
     <>
       {fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}${lit}`} at={at} />)}
       {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} /> : null}
-      {!other && on.country ? <Paper sum={Math.floor(on.receives).toLocaleString("en-US")} money={CURRENCIES[on.country]} /> : null}
+      {!other && on.country && PIECES.draft ? <Draft key={on.country} country={on.country} sum={on.receives.toLocaleString("en-US", { minimumFractionDigits: on.receives % 1 ? 2 : 0, maximumFractionDigits: 2 })} money={CURRENCIES[on.country]} sun={sun} /> : null}
     </>
   );
 }
@@ -119,11 +96,17 @@ function Rate({ on, light }: { on: OnCounter; light: Light }) {
   );
 }
 
+/** What lies there in words: how many of which, and how old they are. Where a phone has no room for both, the count stays. */
+function Counted({ sum, notes }: { sum: number; notes: { file: string }[] }) {
+  const words = counted(sum);
+  return <span className={words.length > 14 ? "long" : undefined}><b>{words}</b> <span className="years">{dollarName(notes)}</span></span>;
+}
+
 /** What a call sees of the hall: the counter in the shade and in the sun, what lies on it, and the tube. A file of its own, fetched for a call. */
 export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates: Gates; on: OnCounter | null; onHere: () => void }) {
   const light = lightOf(gates);
   const notes = on && !on.kind ? on : null;
-  const single = on ? besideCoin(on) : undefined;
+  const single = on ? besideCoin(on) : [];
   return (
     <>
       <Layer files={DARK} onHere={onHere} />
@@ -135,11 +118,11 @@ export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates:
           <Folded on={on} />
           <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} />
           {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
-          {single ? <p className="note-names"><span /><span>{dollarName([single])}</span></p> : null}
+          {on && single.length ? <p className="note-names"><span /><Counted sum={on.dollars} notes={single} /></p> : null}
           {notes ? (
             <p className="note-names">
-              <span>{dollarName(fan(notes.dollars))}</span>
-              <span>{(notes.country && OTHERS[notes.country]?.name) || "Our paper, not a note"}</span>
+              <Counted sum={notes.dollars} notes={fan(notes.dollars)} />
+              <span>{(notes.country && OTHERS[notes.country]?.name) || (PIECES.draft ? "Banker's draft, made up" : "")}</span>
             </p>
           ) : null}
         </>

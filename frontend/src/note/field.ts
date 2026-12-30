@@ -53,7 +53,7 @@ const CALM = `uniform sampler2D calm; float pale(vec2 p) { return 1. - texture(c
 const LINE_FRAGMENT = `${SKIN}
 ${CALM}
 in float off, wide; in vec2 place; in vec4 color; out vec4 o;
-void main() { float c = clamp(wide * .5 - abs(off) + .5, 0., 1.) * color.a * pale(place); o = vec4(color.rgb * c, c); }`;
+void main() { float light = pale(place), c = clamp(wide * .5 - abs(off) + .5, 0., 1.) * color.a * light * light; o = vec4(color.rgb * c, c); }`;
 const WAVE_VERTEX = `${SKIN}
 out vec2 place;
 void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); place = c * size; gl_Position = vec4(c * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }`;
@@ -67,9 +67,8 @@ float smoothUp(vec2 p) { // Between the cells it is round, or the lines would ha
   return g0.y * (g0.x * up(s) + g1.x * up(vec2(t.x, s.y))) + g1.y * (g0.x * up(vec2(s.x, t.y)) + g1.x * up(t));
 }
 void main() {
-  float high = smoothUp(place), light;
+  float high = smoothUp(place), light = pale(place);
   vec2 lean = vec2(dFdx(high), dFdy(high)) * dots; float steep = min(length(lean), 1.6);
-  light = mix(pale(place), 1., .22 * min(steep, 1.));
   o = vec4(0.);
   for (int i = 0; i < 2; i++) {
     float h = place.y + place.x * shape[i].z + high;
@@ -82,6 +81,7 @@ void main() {
     float a = min(inks[i].a * (1. + .3 * steep), 1.) * line * light;
     o = vec4(inks[i].rgb * a, a) + o * (1. - a);
   }
+  o *= min(1., mix(1., .4, min(1., (1. - light) * 1.7)) / max(o.a, .001)); // Under small print a crest that is all ink stays readable.
 }`;
 
 /** Two corners for each point, and two triangles from one point to the next. */

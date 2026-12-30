@@ -5,10 +5,8 @@ import type { Country } from "../countries.ts";
 type At = [left: number, top: number, width: number, height: number];
 export type Note = { file: string; name: string; at: At };
 
-/** Backs of United States notes, from the largest down. */
+/** Backs of United States notes, from the largest down. Nothing above a hundred: nobody knows those today. */
 export const DOLLARS: { worth: number; year: number; file: string; at: At }[] = [
-  { worth: 1000, year: 1890, file: "usd-1000-1890-back", at: [841, 769, 336, 127] },
-  { worth: 500, year: 1869, file: "usd-500-1869-back", at: [841, 770, 336, 124] },
   { worth: 100, year: 1890, file: "usd-100-1890-back", at: [841, 768, 336, 129] },
   { worth: 50, year: 1918, file: "usd-50-1918-back", at: [841, 768, 336, 129] },
   { worth: 20, year: 1890, file: "usd-20-1890-back", at: [841, 768, 336, 129] },
@@ -34,33 +32,41 @@ export const OTHERS: Partial<Record<Country, Note>> = {
   "United Kingdom": { file: "gbp-20pounds-1838-front", name: "20 pounds, 1838", at: [1457, 744, 318, 104] },
 };
 
-/** Where our own paper lies for a country without a note: its corners, clockwise from the top left. */
-export const PAPER: [number, number][] = [[1463, 745], [1705, 759], [1764, 841], [1486, 822]];
+/** How many of each note make the sum. Cents stay over. */
+function change(sum: number): { note: (typeof DOLLARS)[number]; many: number }[] {
+  let left = Math.floor(sum + 1e-6);
+  return DOLLARS.map((note) => {
+    const many = Math.floor(left / note.worth);
+    left -= many * note.worth;
+    return { note, many };
+  }).filter(({ many }) => many > 0);
+}
 
-/** How far each of the notes under the top one lies from its place, from the lowest up. Up to three fan out wide, more of them closer. */
-const WIDE = [[-65, -31], [-32, -17]];
-const CLOSE = [[-65, -31], [-57, -28], [-49, -24], [-41, -20], [-33, -17], [-25, -13], [-17, -9], [-8, -4]];
-const MOST = CLOSE.length + 1;
+const LOOSE = 3; // So many of one kind lie loose, each with its number in sight. More of them are a stack, and the words count it.
+const STACK = 7;
+const HORIZON = 655; // From a note's place up to where the counter would end. What lies further back is smaller by as much.
 
-/** Dollar notes that never add up to more than the sum, the smallest at the bottom of the fan. What notes can't show, 99 cents or a tenth
- *  note, stands on the slip only. */
-export function fan(sum: number): { file: string; worth: number; at: At }[] {
-  const notes: typeof DOLLARS = [];
-  let left = sum;
-  for (const note of DOLLARS) {
-    for (; left >= note.worth && notes.length < MOST; left -= note.worth) notes.push(note);
-  }
-  const under = notes.length > 3 ? CLOSE : WIDE;
-  return notes.reverse().map(({ file, worth, at }, i) => {
-    const [x, y] = under[under.length - (notes.length - 1) + i] ?? [0, 0];
-    return { file, worth, at: [at[0] + x, at[1] + y, at[2], at[3]] };
+/** The dollar notes that make a sum, from the lowest up: the hundreds in front, the small ones behind them. At most `room` px upwards. */
+export function fan(sum: number, room = 92, places?: Record<string, At>): { file: string; worth: number; at: At }[] {
+  const piles = change(sum).reverse().flatMap(({ note, many }) => (many > LOOSE ? [{ note, many: Math.min(many, STACK) }] : Array.from({ length: many }, () => ({ note, many: 1 }))));
+  const step = Math.min(room / 2, room / Math.max(1, piles.length - 1));
+  return piles.flatMap(({ note: { file, worth, at }, many }, pile) => {
+    const back = (piles.length - 1 - pile) * step, size = 1 - back / HORIZON;
+    const [left, top, width, height] = places?.[file] ?? at;
+    return Array.from({ length: many }, (_, i) => ({
+      file, worth,
+      at: [left - back * 0.55 + (many > 1 ? ((i * 5) % 7) - 3 : 0), top + height * (1 - size) - back - i * 2.4, width * size, height * size].map((x) => Math.round(x * 10) / 10) as unknown as At,
+    }));
   });
 }
 
-/** Beside the balance, at the right of the counter: the largest single note that isn't worth more than the coin. For less than a dollar none. */
-export const beside = (sum: number): (typeof DOLLARS)[number] | undefined => DOLLARS.find((note) => note.worth <= sum);
+/** "12 × $100, 2 × $20, 50¢": the same notes counted, so that a stack can be added up. */
+export function counted(sum: number): string {
+  const cents = Math.round((sum - Math.floor(sum + 1e-6)) * 100);
+  return [...change(sum).map(({ note, many }) => `${many > 1 ? `${many.toLocaleString("en-US")} × ` : ""}$${note.worth}`), ...(cents > 0 ? [`${cents}¢`] : [])].join(", ");
+}
 
-/** "Dollars, 1890 and 1869": the years of the notes in the fan. */
+/** "Dollars, 1918 and 1890": the years of the notes. */
 export function dollarName(notes: { file: string }[]): string {
   const years = [...new Set(notes.map(({ file }) => DOLLARS.find((note) => note.file === file)!.year))].sort((a, b) => b - a);
   return years.length ? `Dollars, ${years.length > 1 ? `${years.slice(0, -1).join(", ")} and ${years.at(-1)}` : years[0]}` : "";

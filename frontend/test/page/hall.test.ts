@@ -66,7 +66,7 @@ inBrowser("when the line drops after a yes, the light doesn't reach the other mo
 inBrowser("only the money that is needed is fetched, none before a price, and what comes late or never moves nothing", async (open) => {
   let come = () => {};
   const money = () => asked.filter((path) => /-\d.*-(front|back)|(coin|pan|beam|stand)-/.test(path)).map((path) => path.split("/").pop()!);
-  const page = await open({ hold: /cop-100/, until: new Promise<void>((done) => (come = done)), lose: /usd-500-/, never: true });
+  const page = await open({ hold: /cop-100/, until: new Promise<void>((done) => (come = done)), lose: /usd-100-1890-back-sun/, never: true });
   await startCall(page);
   await says(page, [...part(0), ...part(1)]);
   await settles(page, () => (document.querySelector(".hall.answered .gate-names") ? "" : "the hall doesn't come"), undefined, 8);
@@ -80,7 +80,7 @@ inBrowser("only the money that is needed is fetched, none before a price, and wh
   come();
   await settles(page, () => ([...document.querySelectorAll<HTMLImageElement>(".piece.here")].some((one) => /cop-100/.test(one.currentSrc ?? one.querySelector("img")?.currentSrc ?? "")) ? "" : "the note that was late isn't there"));
   assert.equal(await page.evaluate(places), before);
-  assert.ok(money().every((file) => /^(usd-1000|usd-500|cop-100)/.test(file)), `it fetched ${money()}`);
+  assert.ok(money().every((file) => /^(usd-100-|cop-100)/.test(file)), `it fetched ${money()}`);
   assert.ok(!(await page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".hall-picture img")].some((img) => img.complete && !img.naturalWidth && getComputedStyle(img.closest(".piece") ?? img).opacity !== "0"))), "a broken picture lies on the counter");
 });
 
@@ -92,7 +92,7 @@ inBrowser("a coin goes on the balance, which sways while the price is open and i
   await settles(page, () => (document.querySelector(".balance.level") ? "" : "it isn't level"));
   await says(page, [{ type: "tool", name: "confirm_transfer", reason: "", result: { allowed: true } }]);
   await settles(page, () => (document.querySelector(".balance.gone") ? "" : "the coin is still there"));
-  assert.equal(await page.evaluate(() => document.querySelector(".note-names")!.textContent), "Dollars, 1890");
+  assert.equal(await page.evaluate(() => document.querySelector(".note-names b")!.textContent), "4 × $100, $50, $20, $10, 2 × $1");
   const lies = await page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".hall-picture .piece")].map((one) => one.currentSrc).filter((file) => /weights|-right/.test(file)).map((file) => file.split("/").pop()!));
   assert.ok(lies.some((file) => file.startsWith("weights-")), `no weights: ${lies}`);
   assert.ok(lies.some((file) => file.startsWith("usd-100-1890-back-right")) && !lies.some((file) => /usd-(500|1000)/.test(file)), `a coin worth $482 lies beside ${lies}`);
@@ -101,7 +101,7 @@ inBrowser("a coin goes on the balance, which sways while the price is open and i
 /** How far each pair of hands has turned, by city, and how many pendulums there are and move. */
 const clocks = (page: Page, box: string) =>
   page.evaluate((box) => ({
-    hands: Object.fromEntries([...document.querySelectorAll(`${box} [data-city]`)].map((one) => [(one as SVGElement).dataset.city, [...one.querySelectorAll("path")].map((hand) => Number(/rotate\(([\d.]+)/.exec(hand.getAttribute("transform")!)![1]))])),
+    hands: Object.fromEntries([...document.querySelectorAll(`${box} [data-city]`)].map((one) => [(one as SVGElement).dataset.city, [...one.querySelectorAll(":scope > path")].map((hand) => Number(/rotate\(([\d.]+)/.exec(hand.getAttribute("transform")!)![1]))])),
     pendulums: document.querySelectorAll(`${box} .pendulum`).length,
     moving: [...document.querySelectorAll(`${box} .pendulum`)].filter((one) => one.getAnimations().some((motion) => motion.playState === "running")).length,
   }), box);

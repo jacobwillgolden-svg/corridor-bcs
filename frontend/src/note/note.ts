@@ -122,7 +122,7 @@ function engrave(to: CanvasRenderingContext2D, text: string, x: number, base: nu
 }
 
 /** Where small print stands on the slip, and how pale the lines are there. */
-const QUIET: [string, number][] = [[".gate-line", 0.56], [".quote-to", 0.56], [".quote-slip", 0.8], [".quote-word", 0.66], [".quote-facts", 0.56], [".quote-foot", 0.64], [".quote-all", 0.7], [":scope > .wallet", 0.56], [".caller-card", 0.56]];
+const QUIET: [string, number][] = [[".gate-line", 0.66], [".quote-to", 0.56], [".quote-slip", 0.8], [".quote-word", 0.66], [".quote-facts", 0.6], [".quote-foot", 0.64], [".quote-all", 0.7], [":scope > .wallet", 0.6], [".caller-card", 0.6]];
 
 export type Note = Pick<Field, "wave"> & { set: (what: { voice?: number; still?: boolean }) => void; dispose: () => void };
 
