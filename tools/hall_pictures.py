@@ -29,10 +29,17 @@ def sized(picture: Image.Image, width: int) -> Image.Image:
 
 
 OUT.mkdir(exist_ok=True)
-for name, width, quality in (("first-wide", 1600, 45), ("first-phone", 720, 39)):
+for name, width, quality in (("first-wide", 1760, 45), ("first-phone", 720, 39)):
     first = Image.open(FROM / f"{name}.jpg").convert("RGB")
     save(sized(first, width), name, quality, 62 if "wide" in name else 50)
     sized(first, 32).save(SOFT / f"soft-{name.split('-')[1]}.webp", quality=60, method=6)
+
+# In layers/ too: the clocks' pendulums. Their cases are part of the pictures, and src/hall/Clocks.tsx draws the hands.
+clocks = json.loads((LAYERS / "layers.json").read_text())["points"]["clocks"]
+(OUT / "clocks").mkdir(exist_ok=True)
+for path in sorted(LAYERS.glob("pendulum-*-*.png")):
+    Image.open(path).save(OUT / "clocks" / f"{path.stem}.webp", quality=70, alpha_quality=70, method=6)
+(FRONTEND / "hall/clocks.json").write_text(json.dumps(clocks) + "\n", encoding="utf-8", newline="\n")
 
 for name in ("dark", "lit"):
     layer = Image.open(LAYERS / f"layer-{name}.png").convert("RGB")
@@ -66,12 +73,12 @@ def cut_outs(folder: str, wanted) -> None:
 
 
 TUBE = ("gate", "capsule", "tube")
-BALANCE = ("stand", "beam", "pan", "coin", "balance-usd-100")
+BALANCE = ("stand", "beam", "pan-left", "pan-right", "coin", "weights")
 cut_outs("tube", lambda name: name.startswith(TUBE))
 cut_outs("balance", lambda name: name.startswith(BALANCE))
 # Where they go, for src/hall/Tube.tsx and Balance.tsx: other renders need no other code.
 (FRONTEND / "hall/places.json").write_text(json.dumps({
-    "at": {NAMES.get(name, name): one["at"] for name, one in sorted(places.items()) if name.startswith(TUBE + BALANCE) and not name.endswith("-sun")},
+    "at": {NAMES.get(name, name): one["at"] for name, one in sorted(places.items()) if (name.startswith(TUBE + BALANCE) or name.endswith("-right")) and not name.endswith("-sun")},
     "gates": [y for _, y in points["gates"]],
     "way": points["capsule_up"],  # x, y, turn, size and how much of the way is done, from the foot of the tube to its end.
     "drawn": points["capsule_waits_at"],  # Where on it the capsule was when its picture was made.

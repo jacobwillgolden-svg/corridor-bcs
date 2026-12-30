@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { drawn, Piece } from "./Piece";
 import places from "./places.json";
 
-/** What is weighed: the coin on the left, and on the right a dollar note, or the coin it's swapped for. */
+/** What is weighed: the coin on the left, and on the right brass weights, or the coin it's swapped for. */
 export type Weighed = { coin: string; against: string };
 
 const [[LEFT], [RIGHT]] = places.hooks;
@@ -29,8 +29,8 @@ export function Balance({ of, state, sun = false }: { of: Weighed; state: "open"
         {coin(of.coin)}
       </div>
       <div className="pan right">
-        <Piece name={`balance/pan-right${lit}`} />
-        {of.against ? coin(of.against, FROM_LEFT_TO_RIGHT) : <Piece name={`balance/balance-usd-100-1890-back${lit}`} />}
+        <Piece name={`balance/${of.against ? "pan-right" : "weights"}${lit}`} />
+        {of.against ? coin(of.against, FROM_LEFT_TO_RIGHT) : null}
       </div>
     </div>
   );

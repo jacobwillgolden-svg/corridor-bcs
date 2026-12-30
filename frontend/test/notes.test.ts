@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CURRENCIES } from "../src/countries.ts";
 import { matrixTo } from "../src/hall/flat.ts";
-import { dollarName, DOLLARS, fan, OTHERS } from "../src/hall/notes.ts";
+import { beside, dollarName, DOLLARS, fan, OTHERS } from "../src/hall/notes.ts";
 
 const worth = (sum: number) => fan(sum).reduce((all, note) => all + note.worth, 0);
 const root = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
@@ -22,6 +22,12 @@ test("the largest note lies on top, in its own place", () => {
   assert.equal(new Set(notes.map((note) => note.at.join())).size, 3, "two lie on the same spot");
   assert.equal(dollarName(notes), "Dollars, 1890 and 1869");
   assert.equal(dollarName(fan(20)), "Dollars, 1890");
+});
+
+test("the one note beside a coin never shows more than the coin is worth", () => {
+  for (const [sum, worth] of [[20, 20], [99.97, 50], [100, 100], [482.11, 100], [500.15, 500], [12_000, 1000], [1, 1]]) assert.equal(beside(sum)?.worth, worth, `${sum} dollars`);
+  assert.equal(beside(0.6), undefined);
+  for (const { file } of DOLLARS) for (const end of [".avif", ".webp", "-sun.avif", "-sun.webp"]) assert.ok(existsSync(root(`frontend/src/hall/pictures/notes/${file}-right${end}`)), file + end);
 });
 
 test("each note is there in the shade and in the sun, for every browser, and says where it comes from", () => {

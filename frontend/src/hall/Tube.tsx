@@ -52,9 +52,10 @@ export function Tube({ gates, coin }: { gates: Gates; coin: string }) {
         </div>
       ))}
       {seals.map((seal, i) => (seal === "no" ? <Piece key={i} name={`tube/gate-${i + 1}-red`} /> : null))}
+      {/* The fifth stands a little lower, or it would cover the name of Sydney on its clock. */}
       <ol className="gate-names">
         {RULES.map((rule, i) => (
-          <li key={rule} className={seals[i]} style={{ top: GATES[i], right: BESIDE }}>
+          <li key={rule} className={seals[i]} style={{ top: GATES[i] + (i === 4 ? 24 : 0), right: BESIDE }}>
             {seals[i] === "no" ? (gates.ranOut ? "price ran out" : gates.stopped?.why) : rule}
           </li>
         ))}

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fetched } from "../ui/room";
 import { Still, useScene } from "../ui/Scene";
+import type { Clocks } from "./Clocks";
 import type { Counter, OnCounter } from "./Counter";
 import { crop, PHONE, PICTURE, type Room } from "./crop";
 import type { Gates } from "./gates";
@@ -22,7 +23,7 @@ function free(hall: DOMRect): Room {
 /** The marble hall behind the first screen and the call. The words and the button never wait for it: at first there is only a shadow of it,
  *  which the page brings along, then a picture. The call has its own, with the receiver off the hook, and they come only when the
  *  connection has room for them. Without them the first picture stays, and the call works just the same. */
-export function Hall({ onCall, gates, on }: { onCall: boolean; gates: Gates; on: OnCounter | null }) {
+export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean; gates: Gates; on: OnCounter | null; swings: boolean; onClocks: () => void }) {
   const hall = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(false);
@@ -31,13 +32,30 @@ export function Hall({ onCall, gates, on }: { onCall: boolean; gates: Gates; on:
   const { draw } = useScene(up && (first || onCall), here);
   const answered = onCall && here;
   const [Inside, setInside] = useState<typeof Counter | null>(null);
-  const notes = answered && !!on && !on.kind;
+  const notes = answered && !!on && on.kind !== "swap_coin" && on.dollars >= 1;
+  const [Hands, setHands] = useState<typeof Clocks | null>(null);
 
   useEffect(() => {
     if (draw && !Inside) fetched(() => import("./Counter")).then((found) => setInside(() => found.Counter), (cause) => console.warn("The hall stays as it was.", cause));
   }, [draw, Inside]);
 
   useEffect(() => setUp(true), []);
+
+  // The first screen's picture has clocks on a computer only. Their hands come right after it, and not while a call needs the line.
+  useEffect(() => {
+    if (!first || onCall || Hands) return;
+    const phones = window.matchMedia(PHONES);
+    const get = () => {
+      if (!phones.matches) fetched(() => import("./Clocks")).then((found) => setHands(() => found.Clocks), (cause) => console.warn("The clocks have no hands.", cause));
+    };
+    get();
+    phones.addEventListener("change", get); // A window that somebody makes wider.
+    return () => phones.removeEventListener("change", get);
+  }, [first, onCall, Hands]);
+
+  useEffect(() => {
+    if (Hands || here) onClocks();
+  }, [Hands, here, onClocks]);
 
   useLayoutEffect(() => {
     const box = hall.current;
@@ -60,9 +78,10 @@ export function Hall({ onCall, gates, on }: { onCall: boolean; gates: Gates; on:
   }, [onCall, draw]);
 
   return (
-    <div className={`hall${answered ? " answered" : ""}`} ref={hall}>
+    <div className={`hall${answered ? " answered" : ""}${swings ? "" : " at-rest"}`} ref={hall}>
       <div className="hero-soft" />
       {up ? <Still files={FIRST} className="first" alt={onCall ? "" : "A red telephone on the marble counter of a banking hall"} away={answered} onDone={() => setFirst(true)} /> : null}
+      {Hands ? <div className={`hall-clocks first-clocks${answered ? "" : " here"}`} aria-hidden="true"><Hands where="first" /></div> : null}
       {draw ? (
         <div className="hall-call" aria-hidden="true">
           <div className="hall-picture" ref={picture}>

@@ -3,11 +3,12 @@ import { CURRENCIES, type Country } from "../countries";
 import { formatRateNumber } from "../rates";
 import type { StillFiles } from "../ui/Scene";
 import { Balance } from "./Balance";
+import { Clocks } from "./Clocks";
 import { PICTURE } from "./crop";
 import { matrixTo } from "./flat";
 import { light as lightOf, type Gates, type Light } from "./gates";
 import { Folded } from "./Folded";
-import { dollarName, fan, OTHERS, PAPER } from "./notes";
+import { beside, dollarName, fan, OTHERS, PAPER } from "./notes";
 import { Piece } from "./Piece";
 import { DARK, LIT, LIT_TOP, SUN } from "./pictures";
 import { Tube } from "./Tube";
@@ -59,11 +60,20 @@ function Paper({ sum, money }: { sum: string; money: string }) {
   );
 }
 
-/** Notes for dollars that go abroad, the banker's balance for a coin. */
+/** The dollar note beside the balance. In a swap no dollars change hands. */
+const besideCoin = (on: OnCounter) => (on.kind && on.kind !== "swap_coin" ? beside(on.dollars) : undefined);
+
+/** Notes for dollars that go abroad, the banker's balance and one note for a coin. */
 function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
   if (on.kind) {
     const away = on.kind === "sell_coin" || on.kind === "swap_coin" ? on.fromCoin || on.coin : on.coin;
-    return <Balance of={{ coin: away, against: on.kind === "swap_coin" ? on.coin : "" }} state={on.state === "sent" ? "gone" : on.state === "ready" ? "level" : "open"} sun={sun} />;
+    const note = besideCoin(on);
+    return (
+      <>
+        <Balance of={{ coin: away, against: on.kind === "swap_coin" ? on.coin : "" }} state={on.state === "sent" ? "gone" : on.state === "ready" ? "level" : "open"} sun={sun} />
+        {note ? <Piece key={note.file} name={`notes/${note.file}-right${sun ? "-sun" : ""}`} /> : null}
+      </>
+    );
   }
   const other = on.country ? OTHERS[on.country] : undefined;
   const lit = sun ? "-sun" : "";
@@ -113,9 +123,11 @@ function Rate({ on, light }: { on: OnCounter; light: Light }) {
 export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates: Gates; on: OnCounter | null; onHere: () => void }) {
   const light = lightOf(gates);
   const notes = on && !on.kind ? on : null;
+  const single = on ? besideCoin(on) : undefined;
   return (
     <>
       <Layer files={DARK} onHere={onHere} />
+      <div className="hall-clocks"><Clocks where="call" /></div>
       {onCall ? (
         <>
           {on ? <Money on={on} /> : null}
@@ -123,6 +135,7 @@ export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates:
           <Folded on={on} />
           <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} />
           {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
+          {single ? <p className="note-names"><span /><span>{dollarName([single])}</span></p> : null}
           {notes ? (
             <p className="note-names">
               <span>{dollarName(fan(notes.dollars))}</span>
