@@ -241,6 +241,12 @@ def test_one_command_lists_what_to_record():
     assert not [line for line in lines if OLD_NAME.search(line) or line in teller.WORDS and teller.WORDS[line] != line]
 
 
+def test_each_of_them_is_kept():
+    """One that seems to name somebody isn't, and would be made again on each call."""
+    finds = "import sys; sys.path.insert(0, 'tools'); import teller_lines as t; t._ready(); from app.said_before import _names_somebody as n; print([x for x in (*t.to_record(), *t.not_kept()) if n(x)], n('Hello, Dana.'))"
+    assert _run("-c", finds).stdout.strip() == "[] True"
+
+
 def test_the_table_is_the_one_that_the_code_would_write():
     fresh = _run("-c", "import sys; sys.path.insert(0, 'tools'); import teller_lines as t; t._ready(); sys.stdout.buffer.write(t.table().encode())")
     assert fresh.stdout == (ROOT / "handover" / "teller-lines.md").read_text(encoding="utf-8"), "python tools/teller_lines.py --table"
