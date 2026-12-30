@@ -11,7 +11,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
-from app.metals import BUY, GOLD, NAMES, SELL, SILVER, TOOL, is_metal, prices, vault, weights, words
+from app.metals import BUY, GOLD, NAMES, SELL, SILVER, TOOL, ears, is_metal, prices, vault, weights, words
 
 if TYPE_CHECKING:
     from app.calls import CallState
@@ -181,6 +181,17 @@ def _price(state: CallState, metal: str, args: dict[str, Any]) -> dict[str, Any]
     return found
 
 
+def _afterwards(said: str) -> str:
+    """What was heard of a second wish. Never their own words: these notes are instructions to him, and nobody on the phone writes in them."""
+    if not said:
+        return ""
+    heard = ears.hear(said)
+    weight = heard.weight()
+    much = weights.said(weight, heard.unit) if weight else words.dollars(heard.cents) if heard.cents else ""
+    what = f"{much} of {NAMES[heard.metal]}" if much and heard.metal else much or NAMES.get(heard.metal, "")
+    return " ".join(part for part in ({BUY: "buy", SELL: "sell"}.get(heard.kind, ""), what) if part)
+
+
 def brief(policy: PolicyEngine) -> str:
     """What he has to know, the prices of this moment, and how far they have got."""
     from app.metals.policy import MetalPolicy
@@ -192,8 +203,8 @@ def brief(policy: PolicyEngine) -> str:
     desk = policy.metal
     if desk.at_hand and desk.wish() and not (policy.prepared and is_metal(policy.prepared)):
         lines.append(f"What code has heard of it so far: {desk.wish()}.")
-    if desk.later:
-        lines.append(f"They also said, for after that: \"{desk.later.replace('[', '(')}\"")
+    if later := _afterwards(desk.later):
+        lines.append(f"They also want something after that: {later}.")
     if policy.verified and policy.customer and not policy.operator_note() and policy.left_of_metal() < vault.MOST_A_TRADE:
         lines.append("They have traded a good part of what can be traded in a day, so a tool may say that it's too much for today.")
     return "\n".join(lines)

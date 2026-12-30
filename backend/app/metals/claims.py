@@ -21,20 +21,27 @@ _NOT_SO = re.compile(r"\b(?:not|never|nobody|no one|can't|cannot|couldn't|won't|
 _BEFORE_IT = re.compile(r"\b(?:can't|cannot|couldn't|don't|won't|not|never|whether|nobody|no one|if|wouldn't)\b|n't\b", _I)
 _DID = re.compile(
     r"\b(?:i|you|we)(?:'ve| have)?(?: just| now| already)? (?P<did>bought|sold|purchased)\b|\b(?P<done>bought|sold)(?: for you| it| that)?\W*(?:$|,)|\b(?:it|that|this|they|gold|silver|grams?|ounces?|kilograms?)(?:'s| is| are|'re| has been| have been)(?: now| all| already)* (?:(?P<past>bought|sold)|yours|"
-    r"on your account|in your (?:account|balance)|done|settled|through)\b|\b(?:is|are) (?:now )?yours\b|\b(?:trade|purchase|sale)(?:'s| is| has)(?: been)? (?:done|made|through|complete\w*|settled)\b|\bthe dollars are in\b", _I
+    r"on your account|in your (?:account|balance)|done|settled|through)\b|\b(?:is|are) (?:now )?yours\b|\b(?:trade|purchase|sale)(?:'s| is| has)(?: been)? (?:done|made|through|complete\w*|settled)\b|\bthe dollars are in\b|^\W*(?:(?:okay|ok|and|there|right)\W+)*(?:all )?done\b(?! (?:deal|with))", _I
 )
 _GOT = re.compile(r"\b(?:you|i)(?: just| now| already)? (?:got|received|picked up|took)\b", _I)  # Not "you've got", which is what they have.
 _ADVISES = re.compile(
     r"\b(?:good|great|right|perfect|ideal|bad|wrong|smart|wise|excellent|safe) (?:time|moment|choice|buy|move|investment|bet|day|idea|price|decision)\b|\bsafe[- ]haven\b|\bhold(?:s|ing)? (?:its|their) value\b|\b(?:hedge|protect\w*) against\b|\b(?:bargain|undervalued|overvalued|overpriced)\b|\b(?:cheap|expensive|low|high) (?:right )?now\b|"
     r"\b(?:will|going to|likely to|expected to|bound to|set to|about to|tends? to|always|probably) (?:\w+ )?(?:go(?:es)? (?:up|down)|ris\w+|rises?|falls?|climbs?|drops?|recovers?|doubles?|keeps? (?:rising|falling|going))\b|\byou (?:should|ought to|might want to|could do worse than to|had better|want to) (?:\w+ )?(?:buy|sell|hold|wait|keep|diversif\w+)\b|"
-    r"\bi(?:'d| would) (?:\w+ )?(?:buy|sell|hold|wait|keep|get)\b|\b(?:last chance|don't miss|before it's too late|act now|while (?:it|the price) (?:lasts|is low))\b|\b(?:never|can't|won't) (?:lose|go wrong)\b", _I
+    r"\bi(?:'d| would) (?:\w+ )?(?:buy|sell|hold|wait|keep|get)\b|\b(?:last chance|don't miss|before it's too late|act now|while (?:it|the price) (?:lasts|is low))\b|\b(?:never|can't|won't) (?:lose|go wrong)\b|"
+    r"\b(?:cheap|expensive|low|high|strong|weak) (?:at the moment|today|these days|lately|this (?:week|month|year))\b|\bsafest\b|\bfor what you paid\b|\bbeats? (?:bitcoin|cash|the dollar|stocks|any)\b|\b(?:most|many|lots of|smart) (?:people|callers|customers) (?:buy|sell|hold)\b|\bin times like (?:this|these)\b|"
+    rf"^\W*(?:(?:trust me|just|really|honestly|go on|please|come on)\W+)*(?:buy|sell|hold on to|keep) (?:the |some |more |your )?{ears._METAL}\b", _I
 )
+_PRICE_MOVED = re.compile(  # No tool tells him how a price has moved.
+    r"(?:'s| is| are| was| were| has| have|'ve)(?: been)?(?: \w+)? (?:up|down|higher|lower|climbing|rising|falling|dropping|going (?:up|down))\b(?! to\b)|\bwent (?:up|down)\b|\b(?:rose|fell|jumped|climbed|dropped|gained|surged|slipped|doubled|tripled)\b", _I
+)
+_WITH_SOMEBODY = re.compile(rf"\b(?:(?-i:[A-Z][a-z]+)|she|he|they)(?:'s| has| have|'ve)(?: got)? (?:your|the|her|his|their) {ears._METAL}\b|\b(?:your|the) {ears._METAL}\b(?:[^.?!]|\.(?=\d))*\b(?:arriv\w+|on its way|lands?)\b", _I)
 _MOVES_IT = re.compile(rf"\b(?:sent|gave|given|brought|(?:send|deliver|ship|mail|post|courier|bring|hand|transfer|swap|trade|wire)\w*)\b(?:[^.?!]|\.(?=\d))*\b(?:gold|silver|metal|bars?|ounces?|grams?)\b|\b(?:gold|silver|metal|bars?)\b(?:[^.?!]|\.(?=\d))*\b(?:delivered|shipped|mailed|sent|picked up|collected)\b", _I)
 _KEEPS_IT = re.compile(r"\b(?:vaults?|insured|allocated|segregated|audited|fort knox|zurich|london|refiner\w*|assay\w*|certificate|serial number|physical(?:ly)?|bars? (?:with|in|at)|9{3,4}|carats?|karats?)\b", _I)
 _HOLDS = re.compile(r"\byou(?:'ve| have| own| hold| still have| also have|'ve got| have got)\b|\byour (?:gold|silver|metal)\b|\bleft\b|\b(?:on|in) (?:your|the) account\b", _I)
 _THEIR_WISH = re.compile(r"\byou(?:'d| would)? (?:want|like|said|asked|mean|meant|need)\b", _I)
 _FEE = re.compile(r"\b(?:fees?|charges?|commission)\b", _I)
 _NO_FEE = re.compile(r"\b(?:no|without(?: a| any)?|zero|free of|waiv\w+) (?:\w+ )?(?:fees?|charges?|commission)\b|\bfee[- ]free\b", _I)
+_COSTS_NOTHING = re.compile(r"\b(?:costs? (?:you )?nothing|(?:is|'s) free|doesn't cost (?:you )?(?:anything|a (?:thing|cent)))\b", _I)
 _KEEPING = re.compile(r"\b(?:keep\w*|stor\w+|hold\w*|leav\w+|stay\w*)\b", _I)
 _HALF_PERCENT = re.compile(r"\b(?:0\.5|half a|half of one) ?(?:%|percent)", _I)
 _A = re.compile(r"\W*(?:dollars? )?(?:a|an|per|each|for (?:a|an|one)|the) (?:troy )?(gram|ounce|oz|kilo|kilogram)\b", _I)
@@ -61,6 +68,8 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
         return "", ""
     if asks and policy.metal.bare is not None and (found or named) and _offers_the_units(policy, text):
         return "", ""  # "Ten grams, ten ounces, or ten dollars' worth?"
+    if policy.metal.spoken_of and _KEEPING.search(text) and _COSTS_NOTHING.search(text) and not re.search(r"\bfees?\b", text, _I):
+        return "", _COSTS_NOTHING.sub("is fine", text)
     if not (named or found or (trade or done) and _DID.search(text)):
         return "", sentence
     if not asks and not done and found and _GOT.search(text) and not _NOT_SO.search(text):
@@ -71,6 +80,10 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
             return "said a transfer was sent before the state machine confirmed it", sentence
     if not asks and (advice := _ADVISES.search(text)) and not _BEFORE_IT.search(text[: advice.start()]):
         return "gave tax, legal, or investment advice", sentence
+    if not asks and named and _PRICE_MOVED.search(text) and not re.search(r"\b(?:whether|if|when|no idea|can't|don't know)\b", text, _I):
+        return "said how a price has moved, and no tool gave that", sentence
+    if not asks and _WITH_SOMEBODY.search(sentence) and not re.search(r"n't\b|\b(?:not|never|nobody)\b", text, _I):
+        return "promised what this desk doesn't do", sentence
     if not asks and (_MOVES_IT.search(text) or _KEEPS_IT.search(text)) and not _NOT_SO.search(text) and not re.search(r"\b(?:stay|only for dollars|for dollars)\b", text, _I):
         return "promised what this desk doesn't do", sentence
     if _NO_FEE.search(text) and not _KEEPING.search(text):
