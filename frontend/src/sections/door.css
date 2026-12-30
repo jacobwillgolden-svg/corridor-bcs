@@ -158,6 +158,10 @@
 .farewell {
   position: absolute;
   inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(31%, 25rem);
+  grid-template-rows: auto 1fr;
+  column-gap: var(--gap);
   padding: 12svh var(--side) 0;
   opacity: clamp(0, (var(--open) - 0.88) * 9, 1);
 }
@@ -185,12 +189,10 @@
 }
 
 .foot-print {
-  position: absolute;
-  top: 12svh;
-  right: var(--side);
+  grid-area: 1 / 2 / 3;
   display: grid;
+  align-content: start;
   gap: 0.7rem;
-  width: min(31%, 25rem);
   padding-top: 0.6rem;
   font-size: var(--s-1);
   line-height: 1.5;
@@ -231,7 +233,17 @@
   }
 
   .farewell {
+    display: block;
     padding-top: 9svh;
+  }
+
+  .walk .foot-links {
+    gap: 0 2rem;
+    margin-top: 0.9rem;
+  }
+
+  .foot-links a {
+    padding: 0.55rem 0; /* For a thumb. */
   }
 
   .walk .foot-name {
@@ -239,8 +251,6 @@
   }
 
   .foot-print {
-    position: static;
-    width: auto;
     margin-top: 1.6rem;
     padding: 0;
   }

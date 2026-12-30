@@ -294,7 +294,7 @@
 /* ---------- The long page: for a call of one's own, a phone, less motion, or whoever lays the pages out ---------- */
 
 .ledger {
-  --rule: 30px;
+  --rule: 1.875rem;
   position: relative;
   max-width: 74rem;
   margin: 3.2rem max(var(--side), calc(50% - 37rem)) 0;
@@ -389,7 +389,7 @@
 @media (max-width: 899px) {
   .ledger,
   .pocket-page {
-    --rule: 26px;
+    --rule: 1.625rem;
     font-size: 1rem;
     line-height: var(--rule);
     color: var(--ink);

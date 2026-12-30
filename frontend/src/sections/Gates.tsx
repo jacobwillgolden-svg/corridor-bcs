@@ -40,7 +40,11 @@ export function Gates({ still }: { still: boolean }) {
 
   useWay(
     list,
-    ({ top, height }) => ((window.innerHeight * (window.innerWidth < 900 && window.innerHeight > 500 ? 0.8 : 0.57) - top) / height) * gates.length,
+    () => {
+      const line = window.innerHeight * (window.innerWidth < 900 && window.innerHeight > 500 ? 0.8 : 0.57); // Where the eye is, under the window or beside it.
+      const at = [...list.current!.children].map((one) => one.getBoundingClientRect()).map(({ top, height }) => (line - top) / height);
+      return Math.max(0, at.findLastIndex((share) => share >= 0)) + (at.findLast((share) => share >= 0) ?? at[0]);
+    },
     (at) => {
       const { gate, up } = shutter(at, gates.length);
       setNow(gate);

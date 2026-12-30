@@ -21,7 +21,7 @@ inBrowser("each shutter goes up on its own lines of code, and is down in between
     const page = await below(open, { size });
     const line = size === "phone" ? 0.8 : 0.57;
     for (const [gate, words] of ["_money_gates", "_limit_gate", "_quote_expired", "readback_played", "_clear_yes"].entries()) {
-      await scrolls(page, ".gate-list", (gate + 0.7) / 5, line);
+      await scrolls(page, `.gate-list li:nth-child(${gate + 1})`, 0.7, line);
       await settles(page, ({ gate, words }) => {
         const here = document.querySelector(".window figure.here"), roller = document.querySelector(".roller")!.getBoundingClientRect(), inside = document.querySelector(".window-inside")!.getBoundingClientRect();
         if (!here?.textContent?.includes(words)) return `gate ${gate + 1} shows ${here?.textContent}`;
@@ -29,7 +29,7 @@ inBrowser("each shutter goes up on its own lines of code, and is down in between
         return roller.bottom <= inside.top + 1 ? "" : `the shutter of gate ${gate + 1} isn't up`;
       }, { gate, words });
     }
-    await scrolls(page, ".gate-list", 1 / 5, line);
+    await scrolls(page, ".gate-list li:nth-child(2)", 0, line);
     await settles(page, () => {
       const roller = document.querySelector(".roller")!.getBoundingClientRect(), inside = document.querySelector(".window-inside")!.getBoundingClientRect();
       return roller.bottom >= inside.bottom - 2 ? "" : "the shutter isn't down between two gates";

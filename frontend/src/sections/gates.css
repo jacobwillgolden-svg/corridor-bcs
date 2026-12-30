@@ -61,6 +61,7 @@
   flex-direction: column;
   margin: 0;
   padding: 1.9rem 2.1rem 1.6rem;
+  overflow-y: auto; /* Only text at twice its size needs it. */
   opacity: 0;
 }
 
@@ -85,8 +86,8 @@
 }
 
 .window pre {
+  flex: none;
   margin: 1.2rem 0 0;
-  overflow: hidden;
   font: 400 1.0625rem / 1.65 var(--mono);
   color: #e6d9bd;
   white-space: pre-wrap;
@@ -218,8 +219,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  height: 47vh;
-  min-height: 19rem;
+  min-height: max(47vh, 19rem);
 }
 
 .gate-number {
@@ -394,8 +394,7 @@
     display: grid;
     grid-template-columns: 3.4rem minmax(0, 1fr);
     align-content: center;
-    height: 41svh;
-    min-height: 16rem;
+    min-height: max(41svh, 16rem);
   }
 
   .gate-number {
@@ -423,8 +422,12 @@
 
   .works dt {
     justify-content: space-between;
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.1rem;
     font-size: var(--s1);
+  }
+
+  .works dt .file {
+    padding: 0.7rem 0;
   }
 }
 
@@ -477,8 +480,7 @@
   }
 
   .gate-list li {
-    height: 80vh;
-    min-height: 15rem;
+    min-height: max(80vh, 15rem);
   }
 }
 

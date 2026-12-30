@@ -111,7 +111,7 @@
 .brass {
   border: 3px solid;
   border-color: #f2d08d #a37532 #6d4a1b #cfa159;
-  border-radius: 2px;
+  border-radius: 3px;
   box-shadow: 0 1px 0 #2a1b08, 0 30px 60px -18px rgba(0, 0, 0, 0.85), 0 10px 18px rgba(0, 0, 0, 0.5);
 }
 
