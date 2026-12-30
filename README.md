@@ -190,6 +190,9 @@ The tests of a call that the model leads run only with the switch on, and by the
 (cd backend && AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_lead.py tests/test_lead_says.py tests/test_lead_attack.py tests/test_no_long_pauses.py tests/test_out_of_order.py)
 ```
 
+With `TELLER_WORDS=1` he has the words of a teller in a London bank. [`test_teller_words.py`](backend/tests/test_teller_words.py) checks them, both ways, and the
+rest of the tests go by today's words. [handover/teller-lines.md](handover/teller-lines.md) has every fixed line, and `python tools/teller_lines.py` prints the ones to record, with their number.
+
 `npm run test:page` opens the built page in a real browser. It needs Playwright, which the page itself doesn't:
 
 ```sh
