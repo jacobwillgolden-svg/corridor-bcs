@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Callable
 
-from app import config, in_time, lead, limits, loud, said_before, script
+from app import config, in_time, lead, limits, loud, metals, said_before, script
 from app.gemini import speak_stream
 from app.guard import FIXED_LINE
 from app.seed import CORRIDORS
@@ -65,6 +65,7 @@ LINES = (
     loud.TYPE_IT,
     config.ENGLISH,
     FIXED_LINE,
+    *metals.lines(),
 )
 
 

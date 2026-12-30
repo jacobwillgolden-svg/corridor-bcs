@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.adapters import MemoryCRMAdapter, MemoryPaymentsAdapter
-from app import countries, hearing, lead, lead_facts, lead_guard, tracing
+from app import countries, hearing, lead, lead_facts, lead_guard, metals, tracing
 from app.coins import ACTIONS, SEND, SWAPS
 from app.funding import how_long
 from app.config import CLEAR_YES, HANDED_OVER, LOCKED_SECONDS, OVER_LIMIT, OVER_LIMIT_SWAP, OVER_TODAY, OVER_TODAY_SWAP, PICKED, PICKED_TWO, SCAM, SCAM_STOP, SENT_BEFORE, SWAPPED, WHICH_COUNTRY
@@ -126,6 +126,7 @@ class CallState:
 
     def record_caller(self, text: str) -> bool:
         """True when what they said takes back the quote he had, so the page can put it away too."""
+        metals.overhear(self.policy, text)
         text = hearing.clean(text)
         self.caller_turns.append(text)
         quoted = bool(self.policy.current_quote or self.policy.open_quotes)  # One from before the ID is still on the page.
@@ -146,7 +147,7 @@ def register_call(session_id: str, address: str = "") -> CallState:
     visitor = _visitor(address)
     state = CallState(
         session_id=session_id,
-        policy=PolicyEngine(visitor.crm, payments, tries=visitor),
+        policy=metals.engine(visitor.crm, payments, tries=visitor),
         payments=payments,
         agent_id=session_id,
         lock=visitor.lock,  # Two calls at once can't both spend what's left.
@@ -305,6 +306,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
             result = {"allowed": False, "policy": "refused", "reason": lead.TRIED, "stage": state.policy.stage}
         elif cant:
             result = cant
+        elif metals.ON and name == metals.TOOL:
+            name, result = metals.run(state, payload)
         elif name in lead.NEW_TOOLS:
             result = getattr(lead, name)(state, payload)
         elif state.leading and name == "get_quote" and (ready := lead.at_once(state, payload)):
