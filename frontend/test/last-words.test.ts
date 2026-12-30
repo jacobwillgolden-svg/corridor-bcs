@@ -2,9 +2,10 @@
 // Who speaks into his last word, or right after it, or a second time: the page's own call code, in the made-up browser of evals/loud-room.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { World } from "../../evals/loud-room/browser.ts";
 
-const PAGE = process.env.PAGE ?? new URL("..", import.meta.url).pathname; // Another folder tries another version of it.
+const PAGE = process.env.PAGE ?? fileURLToPath(new URL("..", import.meta.url)); // Another folder tries another version of it.
 const RATE = 48000;
 
 /** Something with a pitch that comes and goes, as a voice does. */

@@ -55,3 +55,6 @@ cut(inter(wght=(400, 700)), "text.woff2", letters=PLAIN)
 cut(inter(wght=(400, 700)), "accents.woff2", letters=ACCENTS)
 for weight in ("Regular", "Medium"):
     cut(TTFont(WHOLE / f"IBMPlexMono-{weight}.woff2"), f"mono-{weight.lower()}.woff2", letters=PLAIN, features=("ccmp",))
+
+# The sum on the slip and the rate in the stone: figures, small letters, and the capitals of the coins' names.
+cut(TTFont(WHOLE / "Gloock.ttf"), "figures.woff2", text="0123456789.,$%=- abcdefghijklmnopqrstuvwxyzłBCDEHPRSTUW", features=("kern",))

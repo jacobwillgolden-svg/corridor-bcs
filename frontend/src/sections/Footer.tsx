@@ -36,8 +36,8 @@ export function Footer() {
       <p className="foot-name">{NAME}</p>
       <p>The company, customers, routes, balances and transfers are simulated. Demo quotes may use market rates. No real money or crypto moves.</p>
       <p>
-        What it says about regulators is information, not legal advice. The regulators' globe was built for an earlier
-        project. Country outlines: Natural Earth, public domain.
+        What it says about regulators is information, not legal advice. The old banknotes are in the public domain. Most of the scans are
+        from the Smithsonian's National Museum of American History, by way of Wikimedia Commons.
       </p>
       <p>
         With thanks to{" "}

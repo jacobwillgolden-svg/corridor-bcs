@@ -49,21 +49,21 @@
 }
 
 :root {
-  --ground: #050b16;
-  --ground-raised: #081426;
-  --panel: #0a1a30;
-  --panel-raised: #0d2138;
-  --text: #dceeff;
-  --muted: #9dbbd8;
-  --button: #4d9fff;
-  --button-hover: #7aa7ff;
-  --live: #00c4ff;
-  --confirmed: #4ade80;
-  --hold: #ff6b63;
+  --ground: #0a0d0c;
+  --ground-raised: #0f1613;
+  --panel: #13211c;
+  --panel-raised: #1a2c25;
+  --text: #fbf1df;
+  --muted: #d3c8b5;
+  --button: #d21e2b; /* The telephone's red: only for the one button that matters most. */
+  --button-hover: #b51824;
+  --brass: #f3c777;
+  --confirmed: #b4d39a;
+  --hold: #f2a27c;
   --stopped: #e0a15a;
-  --line: rgba(0, 196, 255, 0.16);
-  --line-strong: rgba(0, 196, 255, 0.3);
-  --glass: #0a1a30;
+  --line: rgba(243, 199, 119, 0.2);
+  --line-strong: rgba(243, 199, 119, 0.38);
+  --glass: #101815;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -105,10 +105,10 @@ html {
   text-size-adjust: 100%;
 }
 
-/* A thin signal-rail scrollbar: a hairline down the middle and a pill in the call's blue. */
+/* A thin signal-rail scrollbar: a hairline down the middle and a pill of brass. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--button) transparent;
+  scrollbar-color: #a98442 transparent;
 }
 
 @supports selector(::-webkit-scrollbar) {
@@ -134,12 +134,12 @@ html {
   ::-webkit-scrollbar-thumb {
     border: 3px solid transparent;
     border-radius: 999px;
-    background: linear-gradient(180deg, var(--live), var(--button)) padding-box;
+    background: #a98442 padding-box;
   }
 
   ::-webkit-scrollbar-thumb:hover,
   ::-webkit-scrollbar-thumb:active {
-    background: var(--live) padding-box;
+    background: var(--brass) padding-box;
   }
 
   ::-webkit-scrollbar-corner {
@@ -163,8 +163,7 @@ button {
   cursor: pointer;
   touch-action: manipulation; /* Two quick taps are two taps. Without it an iPhone zooms the page. */
   min-height: 44px;
-  /* The edge is what shows a button on a panel of the same colour: 0.55 gives 3.4:1, the 0.3 line only 1.9:1. */
-  border: 1px solid rgba(0, 196, 255, 0.55);
+  border: 1px solid rgba(251, 241, 223, 0.55); /* The edge is what shows a button on a panel of the same colour. */
   background: var(--panel-raised);
   color: var(--text);
   border-radius: 8px;
@@ -173,12 +172,12 @@ button {
 }
 
 button:focus-visible {
-  border-color: var(--live);
+  border-color: var(--brass);
 }
 
 @media (hover: hover) { /* On a phone the last button that was tapped would stay lit. */
   button:hover {
-    border-color: var(--live);
+    border-color: var(--brass);
   }
 
   .primary:hover {
@@ -191,13 +190,13 @@ button:focus-visible,
 input:focus-visible,
 .captions:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--live);
+  outline: 2px solid var(--brass);
   outline-offset: 2px;
 }
 
 .primary {
   background: var(--button);
-  color: var(--ground);
+  color: #fff;
   border-color: var(--button);
   font-weight: 600;
 }
@@ -278,21 +277,14 @@ a:focus-visible {
   color: var(--muted);
 }
 
-.made-by a {
+.made-by,
+.hero .sim-note {
   color: var(--text);
-  pointer-events: auto;
 }
 
-/* The first screen and the call have the hall's colours: ivory, brass, and the red of the telephone. */
-.top,
-.hero,
-.calling {
-  --text: #fbf1df;
-  --muted: #d9cfbd;
-  --button: #d21e2b;
-  --button-hover: #b51824;
-  --brass: #f3c777;
-  color: var(--text);
+.made-by a {
+  color: inherit;
+  pointer-events: auto;
 }
 
 .hero {
@@ -340,7 +332,8 @@ a:focus-visible {
 .hero-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(5, 11, 22, 0.94) 0, rgba(5, 11, 22, 0.84) 32%, transparent 58%);
+  /* One soft shade for all the words. It goes out in steps so small that no edge of it is seen. */
+  background: linear-gradient(90deg, rgba(9, 11, 11, 0.93) 0, rgba(9, 11, 11, 0.9) 26%, rgba(9, 11, 11, 0.78) 36%, rgba(9, 11, 11, 0.45) 47%, rgba(9, 11, 11, 0.14) 56%, transparent 64%);
   pointer-events: none;
 }
 
@@ -427,8 +420,9 @@ a:focus-visible {
 .made-by,
 .hero-line,
 .recorded-line,
+.start-row .to-record,
 .sim-note {
-  text-shadow: 0 2px 16px var(--ground), 0 0 10px var(--ground);
+  text-shadow: 0 0 3px var(--ground), 0 0 7px var(--ground), 0 0 14px var(--ground), 0 0 22px var(--ground);
 }
 
 .hero-line {
@@ -449,10 +443,6 @@ a:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
-}
-
-.hero .primary {
-  color: #fff;
 }
 
 .start-row .primary {
@@ -488,42 +478,19 @@ a:focus-visible {
   color: var(--brass);
 }
 
-/* These lines can reach the lit paper, where the shade is thin: they need a backing to be read. */
 .recorded-line,
 .sim-note {
   width: fit-content;
   max-width: 26rem;
-  position: relative;
-  isolation: isolate;
-}
-
-.recorded-line::before,
-.sim-note::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -32px;
-  background: rgba(5, 11, 22, 0.86);
-  filter: blur(24px);
-}
-
-/* The backing fades out so slowly that it reaches their neighbours, and stays behind them. */
-.hero-copy > :not(.recorded-line, .sim-note) {
-  position: relative;
-  z-index: 1;
-}
-
-/* On a computer the words about him reach the paper as well, so it goes up behind them. */
-@media (min-width: 900px) {
-  .recorded-line::before {
-    inset: -9rem -32px -32px;
-  }
 }
 
 .recorded-line {
-  max-width: 30rem;
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.start-row {
+  margin-block: var(--space-3) var(--space-1);
 }
 
 /* A call that is started before the page is up. It has the place and the look of the call to come. */
@@ -537,9 +504,9 @@ a:focus-visible {
   gap: var(--space-4);
   width: min(33rem, 40vw);
   padding: 22px 28px;
-  background: #071426;
-  border: 1px solid rgba(77, 159, 255, 0.24);
-  border-radius: 22px;
+  background: var(--ground-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
   font-size: 1.1rem;
 }
 
@@ -554,7 +521,7 @@ a:focus-visible {
     width: 100%;
     padding: 20px var(--phone-pad) max(16px, env(safe-area-inset-bottom));
     border-width: 1px 0 0;
-    border-radius: 22px 22px 0 0;
+    border-radius: 0;
   }
 
   .top {
@@ -571,7 +538,7 @@ a:focus-visible {
   }
 
   .hero-shade {
-    background: linear-gradient(rgba(5, 11, 22, 0.8), rgba(5, 11, 22, 0.86) 46%, transparent 66%);
+    background: linear-gradient(rgba(9, 11, 11, 0.42), rgba(9, 11, 11, 0.56) 14%, rgba(9, 11, 11, 0.68) 40%, rgba(9, 11, 11, 0.64) 62%, transparent 78%);
   }
 
   .hero-copy {

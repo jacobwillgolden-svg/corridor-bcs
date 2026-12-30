@@ -12,16 +12,15 @@ const WINDOWS: [string, [number, number], [left: number, bottom: number]][] = [
 for (const [name, [width, height], [left, bottom]] of WINDOWS) {
   test(`the receiver, the money and the rate are in sight, ${name}`, () => {
     const phone = width < 900, side = phone && width > height;
-    const free = { left, right: side ? width * 0.36 : width, top: 0, bottom };
+    const free = { left, right: side ? width * 0.4 : width, top: 0, bottom };
     const { scale, x, y } = crop({ width, height }, free, phone);
     const has = phone ? PHONE : { from: 0, to: PICTURE.width };
-    assert.ok(has.from * scale + x <= (left ? width * 0.08 : 0) + 0.5 && has.to * scale + x >= width - 0.5, "it leaves a strip at the side");
+    assert.ok(has.from * scale + x <= (left ? width * 0.08 : 0) + 0.5 && has.to * scale + x >= free.right - 0.5, "it leaves a strip at the side");
     assert.ok(y <= 0, "it leaves a strip above");
-    assert.ok(336 * scale <= width * (phone ? LONGEST.phone : LONGEST.wide) + 0.5 && 336 * scale <= 560, `a note is ${Math.round(336 * scale)} px long`);
-    if (side) return; // There is only a strip of the hall beside the call.
+    assert.ok(336 * scale <= free.right * (phone ? LONGEST.phone : LONGEST.wide) + 0.5 && 336 * scale <= 560, `a note is ${Math.round(336 * scale)} px long`);
     assert.ok(SEEN.bottom * scale + y <= free.bottom + 1, "the rate is behind the words");
-    assert.ok(SEEN.top * scale + y >= 0, "the receiver is above the window");
-    assert.ok(SEEN.right * scale + x <= width + 1, "the other note is outside");
+    assert.ok(SEEN.top * scale + y >= -0.5, "the receiver is above the window");
+    assert.ok(SEEN.right * scale + x <= free.right + 1, "the other note is outside");
     if (left) assert.ok(SEEN.left * scale + x >= left - 1, "the dollars are behind the words");
   });
 }

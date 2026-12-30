@@ -15,9 +15,9 @@ export function createDust(scene: T.Scene, camera: T.Camera, phone: boolean) {
       ctx.setTransform(1, 0, 0, 1, x, y);
       ctx.rotate(-.38 + (random() - .5) * .3);
       const line = ctx.createLinearGradient(-long / 2, 0, long / 2, 0);
-      line.addColorStop(0, 'rgba(205,222,246,0)');
-      line.addColorStop(.4, `rgba(205,222,246,${.03 + random() * .05})`);
-      line.addColorStop(1, 'rgba(205,222,246,0)');
+      line.addColorStop(0, 'rgba(246,226,190,0)');
+      line.addColorStop(.4, `rgba(246,226,190,${.03 + random() * .05})`);
+      line.addColorStop(1, 'rgba(246,226,190,0)');
       ctx.fillStyle = line;
       ctx.beginPath();
       ctx.ellipse(0, 0, long / 2, 3 + random() * 11, 0, 0, Math.PI * 2);
@@ -49,12 +49,12 @@ export function createDust(scene: T.Scene, camera: T.Camera, phone: boolean) {
     ctx.fillStyle = round;
     ctx.fillRect(0, 0, 32, 32);
   });
-  const material = new T.PointsMaterial({ map: grain, color: 0xc4d4ea, size: .035, transparent: true, opacity: .6, depthWrite: false });
+  const material = new T.PointsMaterial({ map: grain, color: 0xe8d3ac, size: .035, transparent: true, opacity: .6, depthWrite: false });
   const dust = new T.Points(geometry, material);
   dust.frustumCulled = false;
   scene.add(dust);
   const scrapGeometry = new T.PlaneGeometry(.03, .13);
-  const scrapMaterial = new T.MeshStandardMaterial({ color: 0xdfe6f0, side: T.DoubleSide, roughness: 1 });
+  const scrapMaterial = new T.MeshStandardMaterial({ color: 0xf0e6d2, side: T.DoubleSide, roughness: 1 });
   const scraps = new T.InstancedMesh(scrapGeometry, scrapMaterial, phone ? 24 : 60);
   scraps.frustumCulled = false;
   scene.add(scraps);

@@ -3,6 +3,7 @@ import { Page } from "./Page";
 import { starts } from "./ui/room";
 import "./App.css";
 import "./hall/hall.css";
+import "./call/call.css";
 import "./call/his-voice.css";
 import "./coins/coins.css";
 

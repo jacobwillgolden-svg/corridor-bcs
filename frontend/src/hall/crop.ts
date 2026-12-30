@@ -3,8 +3,8 @@
 
 export const PICTURE = { width: 1920, height: 1080 };
 
-/** Where those things lie in the picture. */
-export const SEEN = { left: 790, right: 1776, top: 222, bottom: 930 };
+/** Where those things lie in the picture, with the names of the notes under them. */
+export const SEEN = { left: 790, right: 1776, top: 222, bottom: 966 };
 
 /** What a phone's own, smaller file holds of it, from left to right. As in tools/hall_pictures.py. */
 export const PHONE = { from: 660, to: 1880 };
@@ -21,12 +21,13 @@ export type Placed = { scale: number; x: number; y: number };
  *  on the left, where it's dark, it may begin a little further in. */
 export function crop(window: { width: number; height: number }, free: Room, phone: boolean): Placed {
   const has = phone ? PHONE : ALL;
-  const least = window.width / (has.to - has.from);
+  const width = phone ? free.right : window.width; // Beside the words on a phone on its side nothing is seen of it.
+  const least = width / (has.to - has.from);
   const fits = Math.min((free.right - free.left) / (SEEN.right - SEEN.left), (free.bottom - free.top) / (SEEN.bottom - SEEN.top));
-  const most = (window.width * (phone ? LONGEST.phone : LONGEST.wide)) / NOTE;
+  const most = (width * (phone ? LONGEST.phone : LONGEST.wide)) / NOTE;
   const scale = Math.max(least, Math.min(fits, most));
   const middle = (free.left + free.right) / 2 - ((SEEN.left + SEEN.right) / 2) * scale;
-  const x = Math.max(window.width - has.to * scale, Math.min(free.left ? window.width * 0.08 : -has.from * scale, middle));
+  const x = Math.max(width - has.to * scale, Math.min(free.left ? window.width * 0.08 : -has.from * scale, middle));
   // The rate stands just above the words. Where the picture ends above the lower edge of the window, dark marble goes on.
   const y = Math.min(0, Math.max(free.bottom - SEEN.bottom * scale, PICTURE.height * scale > window.height ? window.height - PICTURE.height * scale : -Infinity));
   return { scale, x, y };

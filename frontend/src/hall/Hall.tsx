@@ -1,45 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Still, useScene, type StillFiles } from "../ui/Scene";
+import { fetched } from "../ui/room";
+import { Still, useScene } from "../ui/Scene";
+import type { Counter, OnCounter } from "./Counter";
 import { crop, PHONE, PICTURE, type Room } from "./crop";
 import type { Light } from "./gates";
-import { DARK, FIRST, LIT, LIT_TOP, SUN } from "./pictures";
+import { FIRST } from "./first";
 
 const PHONES = "(max-width: 899px)";
-
-/** One layer of the call's picture, on its place. A phone's file holds only the part that a phone can see. */
-function Layer({ files, top = 0, height = PICTURE.height, onHere }: { files: StillFiles; top?: number; height?: number; onHere?: () => void }) {
-  return (
-    <picture>
-      <source media={PHONES} type="image/avif" srcSet={files.phone[0]} />
-      <source media={PHONES} srcSet={files.phone[1]} />
-      <source type="image/avif" srcSet={files.wide![0]} />
-      <source srcSet={files.wide![1]} />
-      <img className="hall-layer" alt="" decoding="async" style={{ top, height }} onLoad={onHere} />
-    </picture>
-  );
-}
-
-/** The light of the great window on the counter. It is a window onto the same counter in the sun: the window moves, and what is behind it
- *  moves back by as much, so the counter stands still. Its shape changes on the way, so one fades into the next. */
-function Sun({ light }: { light: Light }) {
-  const last = useRef<Light>("dollars");
-  if (light !== "off") last.current = light; // It goes out where it was.
-  const middle = SUN.find((one) => one.light === last.current)!.middle;
-  return SUN.map((one) => {
-    const [left, top, width, height] = one.at, away = middle - one.middle;
-    return (
-      <div
-        key={one.light}
-        className={`sun${light === one.light ? " here" : ""}`}
-        style={{ left, top, width, height, maskImage: `url(${one.file})`, WebkitMaskImage: `url(${one.file})`, transform: `translateX(${away}px)` }}
-      >
-        <div className="sun-behind" style={{ left: -left, top: -top, transform: `translateX(${-away}px)` }}>
-          <Layer files={LIT} top={LIT_TOP} height={PICTURE.height - LIT_TOP} />
-        </div>
-      </div>
-    );
-  });
-}
 
 /** The part of the hall that no words of the call cover. */
 function free(hall: DOMRect): Room {
@@ -48,14 +15,14 @@ function free(hall: DOMRect): Room {
   if (!words) return room;
   if (words.width > hall.width * 0.9) room.bottom = Math.max(1, words.top - hall.top);
   else if (words.left - hall.left > hall.width / 4) room.right = words.left - hall.left; // A phone on its side.
-  else room.left = words.right - hall.left;
+  else [room.left, room.bottom] = [words.right - hall.left, hall.height - 40]; // The line under it says that it's simulated.
   return room;
 }
 
 /** The marble hall behind the first screen and the call. The words and the button never wait for it: at first there is only a shadow of it,
  *  which the page brings along, then a picture. The call has its own, with the receiver off the hook, and they come only when the
  *  connection has room for them. Without them the first picture stays, and the call works just the same. */
-export function Hall({ onCall, light }: { onCall: boolean; light: Light }) {
+export function Hall({ onCall, light, on }: { onCall: boolean; light: Light; on: OnCounter | null }) {
   const hall = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(false);
@@ -63,6 +30,12 @@ export function Hall({ onCall, light }: { onCall: boolean; light: Light }) {
   const [here, setHere] = useState(false); // The call's is.
   const { draw } = useScene(up && (first || onCall), here);
   const answered = onCall && here;
+  const [Inside, setInside] = useState<typeof Counter | null>(null);
+  const notes = answered && !!on && !on.kind;
+
+  useEffect(() => {
+    if (draw && !Inside) fetched(() => import("./Counter")).then((found) => setInside(() => found.Counter), (cause) => console.warn("The hall stays as it was.", cause));
+  }, [draw, Inside]);
 
   useEffect(() => setUp(true), []);
 
@@ -73,6 +46,7 @@ export function Hall({ onCall, light }: { onCall: boolean; light: Light }) {
       const seen = box.getBoundingClientRect(), phone = window.matchMedia(PHONES).matches;
       const { scale, x, y } = crop(seen, free(seen), phone);
       if (picture.current) picture.current.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+      box.style.setProperty("--scale", `${scale}`);
       box.style.setProperty("--ends", `${y + PICTURE.height * scale}px`);
       box.style.setProperty("--from", `${phone ? PHONE.from : 0}px`);
       box.style.setProperty("--wide", `${phone ? PHONE.to - PHONE.from : PICTURE.width}px`);
@@ -92,10 +66,15 @@ export function Hall({ onCall, light }: { onCall: boolean; light: Light }) {
       {draw ? (
         <div className="hall-call" aria-hidden="true">
           <div className="hall-picture" ref={picture}>
-            <Layer files={DARK} onHere={() => setHere(true)} />
-            {onCall ? <Sun light={light} /> : null}
+            {Inside ? <Inside onCall={onCall} light={light} on={on} onHere={() => setHere(true)} /> : null}
           </div>
         </div>
+      ) : null}
+      {onCall ? (
+        <p className={`simulated${notes ? " with-notes" : ""}`}>
+          <span className="wide-only">{notes ? "Simulated money. Historic notes, shown for the currency, not their value." : "Simulated money"}</span>
+          <span className="narrow-only">{notes ? "Simulated, old notes for show" : "Simulated"}</span>
+        </p>
       ) : null}
     </div>
   );

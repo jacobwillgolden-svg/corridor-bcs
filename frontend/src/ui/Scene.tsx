@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { isStill } from "./motion";
 import { fetched, line, onceFree } from "./room";
 
-/** A picture for phones and, if it isn't the same, one for wide windows, each as AVIF and as WebP. tools/stills.mjs makes them. */
+/** A picture for phones and, if it isn't the same, one for wide windows, each as AVIF and as WebP. tools/stills.py makes them. */
 export type StillFiles = { phone: [avif: string, webp: string]; wide?: [avif: string, webp: string] };
 
 /** What stands in a scene's place until it is drawn, or instead of it. It fades in once it is there, and out when it goes `away`. */

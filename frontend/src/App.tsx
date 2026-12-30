@@ -6,15 +6,15 @@ import { HisVoice } from "./call/HisVoice";
 import { LastDecision } from "./call/LastDecision";
 import { QuoteCard, type QuoteState } from "./call/QuoteCard";
 import { Wallet } from "./call/Wallet";
-import { Steps, stepOf } from "./call/Steps";
 import { Waveform, type WaveHandle } from "./call/Waveform";
 import type { CallRecord } from "./call-record";
+import { countryFromName } from "./countries";
 import {
   balancesFromTool, decisionFromStop, decisionFromTool, isStranger, isSwap, offerFromTool, quoteFromTool, readyFromTool,
   type Balances, type Decision, type QuoteView, type ReadyView,
 } from "./decisions";
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
-import { afterHisTurn, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, light, SHUT, type Gates } from "./hall/gates";
+import { afterHisTurn, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, light, SHUT, type Gates } from "./hall/gates";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
 import { Below } from "./sections/Below";
@@ -131,7 +131,7 @@ function clock(opens: string): string {
 
 /** Speech to text costs money, so each day has only so much of it. Typing is always open, and a script answers in writing. */
 function closedNotice(why: Closed, opens: string): Notice {
-  if (why === "site") return { text: "The call center is closed for today.", next: `It opens again at ${clock(opens)}. You can still type to him and read his answers.` };
+  if (why === "site") return { text: "The desk is closed for today.", next: `It opens again at ${clock(opens)}. You can still type to him and read his answers.` };
   if (why === "line") return { text: "Your connection is too weak for sound.", next: "The call goes on: type your lines, or tap one, and read his answers here." };
   if (why === "visitor") return { text: "You've used today's free talking time.", next: `You get more at ${clock(opens)}. Until then, type to him and read his answers.` };
   return { text: "He can't listen just now.", next: "Type your lines, or tap one, and read his answers here." };
@@ -170,7 +170,6 @@ export default function App() {
   const [mode, setMode] = useState<Mode | null>(null);
   const [callState, setCallState] = useState<CallState | "idle">("idle");
   const [stage, setStage] = useState("idle");
-  const [step, setStep] = useState(0);
   const [known, setKnown] = useState(false); // He has checked who is calling.
   const [heard, setHeard] = useState("");
   const [said, setSaid] = useState("");
@@ -211,11 +210,12 @@ export default function App() {
   const swap = isSwap(quote?.kind);
   const row = offered ? "offer" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
   const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row];
+  const [allSaid, setAllSaid] = useState(""); // The row whose last lines a phone shows too.
   const quoteState: QuoteState =
     quoteLife !== "live" ? quoteLife : gates.held ? "held" : waits && ready ? "ready" : "open";
 
   const caption = useMemo(() => {
-    if (said) return { who: "Clerk", text: said };
+    if (said) return { who: "Teller", text: said };
     if (heard) return { who: "You", text: heard };
     if (onCall) return { who: "", text: micAsked ? "Allow the microphone, or tap a line below." : "Calling the desk…" };
     return { who: "", text: "" };
@@ -242,8 +242,6 @@ export default function App() {
       room.disconnect();
     };
   }, [caption]);
-
-  useEffect(() => setStep((before) => stepOf(stage, before)), [stage]);
 
   useEffect(() => {
     if (!onCall) return;
@@ -292,7 +290,6 @@ export default function App() {
     setOffered(false);
     setGates(SHUT);
     setStage("idle");
-    setStep(0);
     setKnown(false);
     opened.current = aYesSends.current = unanswered.current = notSaid.current = micStopped.current = false;
     setMaybeMoved(false);
@@ -365,7 +362,7 @@ export default function App() {
             window.setTimeout(called, ALL_SAID_MS, false);
             const goesOn = !freshTurn.current; // One answer, shown a sentence at a time as he says it.
             freshTurn.current = false;
-            setSpoken(`Clerk: ${text}`);
+            setSpoken(`Teller: ${text}`);
             setSaid((before) => (goesOn ? `${before} ${text}` : text));
             const at = ++count.current;
             setLines((prev) => {
@@ -560,6 +557,12 @@ export default function App() {
     </div>
   ) : null;
 
+  const onCounter = useMemo(() => quote && {
+    kind: quote.kind, dollars: quote.amount, country: countryFromName(quote.destination), receives: quote.receiveAmount,
+    rate: quote.rate, coin: quote.coin, ranOut: quoteState === "expired",
+  }, [quote, quoteState]);
+  const wallet = known && balances ? <Wallet balances={balances} bank={bank} /> : null;
+
   return (
     <div className="page">
       <a className="skip" href="#call">
@@ -589,7 +592,7 @@ export default function App() {
         tabIndex={-1}
         ref={heroSection}
       >
-        <Hall onCall={onCall} light={light(gates)} />
+        <Hall onCall={onCall} light={light(gates)} on={onCounter} />
         <div className="hero-shade" />
         {!onCall ? (
           <div className="hero-copy">
@@ -597,7 +600,7 @@ export default function App() {
               <span>Send money</span> <span>by talking</span>
             </h1>
             <p className="hero-line">
-              <strong>Talk or type to an AI payments clerk. The money is made up.</strong>{" "}
+              <strong>Talk or type to an AI teller. The money is made up.</strong>{" "}
               <span className="hero-more">
                 Ask him to send dollars abroad, or crypto to people you know: he picks the most reliable way and catches slips. Code lets
                 nothing move without your clear yes.
@@ -622,15 +625,10 @@ export default function App() {
               Send money by talking
             </h1>
             <div className="call-top">
-              <p className="live">{mode ? LINES[mode] : "Calling"}</p>
+              <Waveform ref={waveRef} />
               <p className={`state state-${callState}`}>{STATE_WORDS[callState]}</p>
+              <p className="live">{mode ? LINES[mode] : "Calling"}</p>
             </div>
-            <Steps at={step} />
-            <Waveform ref={waveRef} />
-            {known ? balances ? <Wallet balances={balances} bank={bank} short={offered} /> : null : <CallerCard small={quote !== null} />}
-            {quote ? <QuoteCard quote={quote} state={quoteState} ready={ready} onAmount={changeAmount} /> : null}
-            <LastDecision step={decisions.filter((step) => step.at > closedAt).at(-1)} number={decisions.length} />
-            {noticeBox}
             <div className="call-dock">
               <div
                 className="captions"
@@ -646,16 +644,22 @@ export default function App() {
               {/* A sentence at a time, or a screen reader starts his answer over with each one. */}
               <p className="sr-only" aria-live="polite">{spoken}</p>
               {/* A new one each time, or it would stay scrolled to where the last one was. */}
-              <div className="suggest" key={row}>
+              <div className={`suggest${allSaid === row ? " suggest-all" : ""}`} key={row}>
                 {toSay.map(({ label, text }) => {
                   const waits = !yesWaits && tapped.some((line) => line.startsWith(text)); // The ID can have a wish behind it.
                   return (
                     // What waits for his answer keeps its place, or a second tap would land on the button beside it.
-                    <button key={label} type="button" aria-disabled={waits} style={!waits ? undefined : text === MY_ID ? { visibility: "hidden" } : { opacity: 0.5 }} onClick={() => sendLine(text, true)}>
+                    <button key={label} type="button" className={A_YES.test(text) && row !== "offer" ? "primary" : undefined} aria-disabled={waits} style={!waits ? undefined : text === MY_ID ? { visibility: "hidden" } : { opacity: 0.5 }} onClick={() => sendLine(text, true)}>
                       {label}
                     </button>
                   );
                 })}
+                {/* A phone has room for two lines beside a price. */}
+                {quote && toSay.length > 3 ? (
+                  <button type="button" className="suggest-more" aria-expanded={allSaid === row} onClick={() => setAllSaid(allSaid === row ? "" : row)}>
+                    {allSaid === row ? "Less" : "More"}
+                  </button>
+                ) : null}
               </div>
               <form className="text-form" onSubmit={onSend}>
                 <input
@@ -675,7 +679,15 @@ export default function App() {
                 End call
               </button>
             </div>
-            <p className="simulated">Simulated</p>
+            {noticeBox}
+            <LastDecision step={decisions.filter((step) => step.at > closedAt).at(-1)} number={decisions.length} />
+            {/* What's in writing lies on the counter as a paper slip. */}
+            <div className="paper">
+              <p className={`gate-line${gates.stopped || gates.ranOut || gates.held ? " gate-stop" : ""}`}>{gateWords(gates)}</p>
+              {known ? null : <CallerCard small={quote !== null} />}
+              {quote ? <QuoteCard quote={quote} state={quoteState} ready={ready} onAmount={changeAmount} account={quoteState === "sent" || offered ? null : wallet} /> : null}
+              {!quote || offered || quoteState === "sent" ? wallet : null}
+            </div>
           </div>
         )}
       </section>

@@ -6,7 +6,7 @@ import { createDust } from './dust';
 export type Cube = { progress(value: number): void; dispose(): void };
 
 export function createCube(canvas: HTMLCanvasElement): Cube {
-  const sky = new T.Color('#050b16');
+  const sky = new T.Color('#0a0d0c');
   const phone = matchMedia('(max-width: 700px)').matches;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = matchMedia('(pointer: fine)');
@@ -19,7 +19,7 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
   scene.fog = new T.FogExp2(sky, .05);
   const camera = new T.PerspectiveCamera(39, 1, .1, 90);
   const target = new T.Vector3();
-  const key = new T.DirectionalLight(0xe6eeff, 3.1);
+  const key = new T.DirectionalLight(0xfff0dc, 3.1);
   key.position.set(-8, 6.4, 3.4);
   key.castShadow = true;
   key.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
@@ -29,8 +29,8 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
   key.shadow.camera.far = 24;
   key.shadow.normalBias = .035;
   key.shadow.bias = -.0003;
-  scene.add(key, new T.HemisphereLight(0x6f93c8, 0x0a1428, .62));
-  const lights = [new T.PointLight(0x1f8cff, 1, 6), new T.PointLight(0x1f8cff, 1, 5), new T.PointLight(0x1f8cff, 1, 4.5)];
+  scene.add(key, new T.HemisphereLight(0xc8b48f, 0x1c140a, .62));
+  const lights = [new T.PointLight(0xffa040, 1, 6), new T.PointLight(0xffa040, 1, 5), new T.PointLight(0xffa040, 1, 4.5)];
   lights[0].position.set(0, 1.3, 0);
   lights[1].position.set(0, 3, 0);
   lights[2].position.set(.9, .1, .9);

@@ -44,7 +44,7 @@ function SaidItem({ line, caller, pending }: SaidProps) {
   return (
     <li className={`said ${clerk ? "said-clerk" : "said-caller"}${pending ? " pending" : ""}`}>
       <span className="said-who">
-        {clerk ? "Clerk" : caller}
+        {clerk ? "Teller" : caller}
         <span className="sr-only"> said:</span>
       </span>
       <p>{line.text}</p>
@@ -152,7 +152,7 @@ export function CallLedger({ lines, decisions, maybeMoved, onCall }: Props) {
         <p className="section-tag">{example ? "Example call" : "Your call"}</p>
         <h2 id="may-heading">What was said, and what code decided</h2>
         <p className="lede">
-          What was said, each step the clerk asked for, and what our code answered.
+          What was said, each step the teller asked for, and what our code answered.
         </p>
       </div>
 

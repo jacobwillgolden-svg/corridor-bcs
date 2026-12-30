@@ -1,5 +1,12 @@
 /* The hall during a call. What the first screen shows of it is in first.css. */
 
+/* Only for figures that count as money: the sum on the slip and the rate in the stone. It comes with the call. */
+@font-face {
+  font-family: Gloock;
+  src: url("../fonts/figures.woff2") format("woff2");
+  font-display: swap;
+}
+
 /* Its sizes are those of the picture, 1920 by 1080. Hall.tsx puts it on its place in the window. */
 .hall-call {
   position: absolute;
@@ -32,6 +39,7 @@
   width: 1920px;
   height: 1080px;
   transform-origin: 0 0;
+  transition: transform 0.6s var(--out);
 }
 
 .hall-layer {
@@ -68,15 +76,149 @@
   transition: transform 1.9s var(--walk);
 }
 
-/* What stands on it has to be read: his words on the left, on a computer. */
+/* What lies on the counter. */
+.piece {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease);
+}
+
+.piece.here {
+  opacity: 1;
+}
+
+.own-paper {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  filter: brightness(0.5) sepia(0.25);
+}
+
+.sun-behind .own-paper {
+  filter: brightness(0.92) sepia(0.22);
+}
+
+.stone-rate {
+  position: absolute;
+  left: 1331px;
+  top: 890px;
+  margin: 0;
+  font-family: Gloock, var(--font);
+  line-height: 1.2;
+  letter-spacing: 0.012em;
+  white-space: nowrap;
+  color: #f0cc90;
+  text-shadow: 0 -1px 1px #000, 0 0 5px rgba(5, 12, 9, 0.95), 0 0 14px rgba(5, 12, 9, 0.9), 0 0 30px rgba(5, 12, 9, 0.85), 0 0 46px rgba(5, 12, 9, 0.8);
+  transform: translate(-50%, -50%) perspective(1900px) rotateX(38deg);
+  transition: color 0.8s var(--ease);
+}
+
+/* The veins of the marble rest here, or a golden one runs through the golden letters. */
+.stone-rate::before {
+  content: "";
+  position: absolute;
+  inset: -0.35em -1.1em;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(6, 16, 11, 0.84) 72%, rgba(6, 16, 11, 0.45) 86%, transparent);
+}
+
+.stone-rate.lit {
+  color: #fff0d6;
+}
+
+.stone-rate i {
+  font: 600 0.78em / 1 Inter, var(--font);
+}
+
+/* Their names keep the size of the page's words, whatever size the picture has. */
+.note-names {
+  position: absolute;
+  left: 818px;
+  top: 920px;
+  display: flex;
+  justify-content: space-between;
+  gap: calc(8px / var(--scale, 1));
+  width: 940px;
+  margin: 0;
+  font-size: calc(12.5px / var(--scale, 1));
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #000, 0 0 5px #000;
+}
+
+.note-names span:not(:empty) {
+  background: rgba(6, 16, 11, 0.62);
+  box-shadow: 0 0 calc(5px / var(--scale, 1)) calc(3px / var(--scale, 1)) rgba(6, 16, 11, 0.62);
+}
+
+/* In sight as long as the call lasts. */
+.simulated {
+  position: absolute;
+  right: 40px;
+  bottom: 18px;
+  z-index: 1;
+  margin: 0;
+  font-size: 0.82rem;
+  text-shadow: 0 1px 4px #000, 0 0 10px #000;
+}
+
+.hero.in-call::after {
+  display: none;
+}
+
 @media (min-width: 900px) {
   .in-call .hero-shade {
-    background: linear-gradient(90deg, rgba(8, 10, 16, 0.95) 0, rgba(8, 10, 16, 0.88) 27%, transparent 50%);
+    background: linear-gradient(90deg, rgba(8, 10, 10, 0.95) 0, rgba(8, 10, 10, 0.9) 26%, rgba(8, 10, 10, 0.78) 33%, rgba(8, 10, 10, 0.3) 38%, transparent 43%);
   }
 
   .hero.in-call > .hall {
     grid-area: 1 / 1;
     position: sticky;
     inset: 0 auto auto;
+  }
+}
+
+.narrow-only {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .wide-only {
+    display: none;
+  }
+
+  .narrow-only {
+    display: inline;
+  }
+
+  .hall-call::after {
+    inset-block-start: calc(var(--ends, 100%) - 34px);
+    background: linear-gradient(transparent, #0b0f0c 32px);
+  }
+
+  .note-names {
+    font-size: calc(10.5px / var(--scale, 1));
+  }
+
+  .simulated {
+    top: max(8px, env(safe-area-inset-top));
+    right: 16px;
+    bottom: auto;
+    font-size: 0.78rem;
+    line-height: 1.25rem;
+  }
+
+  /* The longer line doesn't fit beside "Your turn". */
+  .simulated.with-notes {
+    top: calc(max(8px, env(safe-area-inset-top)) + 1.2rem);
+  }
+}
+
+/* A phone on its side: the words of the call stand on the right. */
+@media (min-width: 500px) and (max-width: 899px) and (max-height: 500px) and (orientation: landscape) {
+  .simulated,
+  .simulated.with-notes {
+    inset: auto auto 6px 12px;
   }
 }

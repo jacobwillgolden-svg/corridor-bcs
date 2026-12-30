@@ -83,17 +83,17 @@ export function Constellation({ lit }: { lit: number }) {
       });
       pen.lineWidth = 1;
       links.forEach((path, level) => {
-        pen.strokeStyle = `rgba(122, 167, 255, ${((level + 0.5) / LEVELS) * 0.2})`;
+        pen.strokeStyle = `rgba(243, 199, 119, ${((level + 0.5) / LEVELS) * 0.2})`;
         pen.stroke(path);
       });
-      pen.fillStyle = "rgba(157, 187, 216, 0.4)";
+      pen.fillStyle = "rgba(211, 200, 181, 0.4)";
       pen.fill(dots);
 
       const sky = freeSky(width, height);
       const stars = STARS.map(([x, y]) => [sky.left + x * sky.width, sky.top + y * sky.height] as const);
       pen.lineWidth = 1.6;
       pen.lineCap = "round";
-      pen.strokeStyle = "rgba(0, 196, 255, 0.75)";
+      pen.strokeStyle = "rgba(243, 199, 119, 0.75)";
       pen.beginPath();
       for (let i = 1; i < stars.length; i++) {
         const part = Math.min(1, Math.max(0, shown - i)); // The line to a star is drawn before the star lights.
@@ -108,14 +108,14 @@ export function Constellation({ lit }: { lit: number }) {
         const on = Math.min(1, Math.max(0, shown - i));
         if (on > 0) {
           const glow = pen.createRadialGradient(x, y, 0, x, y, 20);
-          glow.addColorStop(0, `rgba(0, 196, 255, ${0.5 * on})`);
-          glow.addColorStop(1, "rgba(0, 196, 255, 0)");
+          glow.addColorStop(0, `rgba(243, 199, 119, ${0.5 * on})`);
+          glow.addColorStop(1, "rgba(243, 199, 119, 0)");
           pen.fillStyle = glow;
           pen.fillRect(x - 20, y - 20, 40, 40);
         }
         pen.beginPath();
         pen.arc(x, y, 2.4 + 1.8 * on, 0, Math.PI * 2);
-        pen.fillStyle = on > 0.5 ? "#dceeff" : "rgba(157, 187, 216, 0.75)";
+        pen.fillStyle = on > 0.5 ? "#fff3da" : "rgba(211, 200, 181, 0.75)";
         pen.fill();
       });
     }

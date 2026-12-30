@@ -2,6 +2,7 @@
 // He finishes his lines: the page's own call code, in the made-up browser of evals/loud-room.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { World } from "../../evals/loud-room/browser.ts";
 import { asText, inWords } from "../src/call/in-words.ts";
 import { callRecord, deviceOf } from "../src/call-record.ts";
@@ -9,7 +10,7 @@ import { overHim } from "../src/listen/over.ts";
 import { voiced } from "../src/listen/near.ts";
 import { hisEcho } from "../src/over-him.ts";
 
-const PAGE = new URL("..", import.meta.url).pathname;
+const PAGE = fileURLToPath(new URL("..", import.meta.url));
 const RATE = 48000;
 
 /** Something with a pitch that comes and goes three times a second, as a voice does. */

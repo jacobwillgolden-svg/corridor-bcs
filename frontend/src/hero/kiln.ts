@@ -20,8 +20,8 @@ export const kiln = (power = 1.5): Kiln => ({
   power: { value: power },
 });
 
-const NEON = "vec3(0.10, 0.62, 1.0)";
-const DEEP = "vec3(0.0, 0.10, 0.85)";
+const BRIGHT = "vec3(1.0, 0.60, 0.17)";
+const DEEP = "vec3(0.72, 0.20, 0.0)";
 const RISE = 0.075; // Of the block's side: how far the light climbs from the glowing face.
 
 /**
@@ -55,8 +55,8 @@ export function addKiln(material: T.MeshLambertMaterial | T.MeshStandardMaterial
           float heat = min(1.0, max(max(max(up.x, up.y), up.z), max(max(down.x, down.y), down.z)));
           ${instanced ? "heat *= mix(0.3, 1.0, smoothstep(2.5, 0.7, vKilnFar));" : ""}
           float ink = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-          outgoingLight *= mix(vec3(1.0), vec3(0.08, 0.24, 0.8), heat); // The blue light drowns the white one.
-          outgoingLight += mix(${DEEP}, ${NEON}, heat) * (uKilnPower * heat * mix(0.35, 1.0, ink));
+          outgoingLight *= mix(vec3(1.0), vec3(0.8, 0.40, 0.12), heat); // The amber light drowns the white one.
+          outgoingLight += mix(${DEEP}, ${BRIGHT}, heat) * (uKilnPower * heat * mix(0.35, 1.0, ink));
         }
         #include <opaque_fragment>`,
       );

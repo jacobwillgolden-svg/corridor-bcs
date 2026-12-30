@@ -63,7 +63,7 @@ export function HowItWorks({ callState }: Props) {
       <div className={`section-head reveal${head.seen ? " in" : ""}`} ref={head.ref}>
         <p className="section-tag">How it works</p>
         <h2 id="how-heading">From your voice to his, and where code decides</h2>
-        <p className="lede">One sentence takes this path. Blue marks the parts our own code runs.</p>
+        <p className="lede">One sentence takes this path. Brass marks the parts our own code runs.</p>
       </div>
 
       {phone ? (

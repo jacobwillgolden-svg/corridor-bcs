@@ -292,7 +292,7 @@ const { ref, near } = useNear<HTMLDivElement>();
 ```
 
 `drawCoin` gets a canvas and gives back an object with `dispose()`. Three tools make the files that go with the scenes:
-`tools/stills.mjs` photographs them, `tools/models.ts` works out the small files of the globes and the paper block, and
+`tools/stills.py` makes their still pictures, `tools/models.ts` works out the small file of the paper block, and
 `tools/fonts.py` cuts the fonts down to the letters that are used. The coins of the wallet and the price card are made in Blender, by
 the scripts in `tools/coins`.
 

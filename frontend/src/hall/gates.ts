@@ -101,3 +101,14 @@ export function light(now: Gates): Light {
   if (!now.priced || now.ranOut) return "off";
   return now.yes ? "rate" : "dollars";
 }
+
+/** The same in words, on the slip: how far it has come, and what comes next. The picture can be missing or too small to say it. */
+export function gateWords(now: Gates): string {
+  if (now.sent) return "All 5 gates passed";
+  if (now.held) return "A person has to look first";
+  if (now.stopped) return `Stopped at gate ${now.stopped.at + 1}: ${now.stopped.why}`;
+  if (now.ranOut) return "Stopped at gate 3: the price ran out";
+  if (now.allowed) return "3 of 5 gates passed. Next: your clear yes";
+  if (now.known) return "1 of 5 gates passed. Next: the amount";
+  return "5 gates before money moves. First: who's calling";
+}

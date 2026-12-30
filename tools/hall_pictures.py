@@ -45,3 +45,16 @@ for name in ("dollars", "rate", "pesos"):
     # Every browser takes a mask as WebP. Half the size is enough: its edges are soft.
     mask.resize((mask.width // 2, mask.height // 2), Image.Resampling.LANCZOS).save(OUT / f"sun-{name}.webp", quality=1, alpha_quality=30, method=6)
     print(f"sun-{name:8} at {places[f'mask-{name}']['at']}", f"webp {(OUT / f'sun-{name}.webp').stat().st_size:,}")
+
+# The old notes, each in the shade and in the sun. Where each comes from: design/notes.md.
+NOTES = OUT / "notes"
+NOTES.mkdir(exist_ok=True)
+total = 0
+for path in sorted(LAYERS.glob("*.png")):
+    if path.stem.startswith(("layer", "mask", "usdt")):
+        continue
+    note = Image.open(path)
+    note.save(NOTES / f"{path.stem}.avif", quality=50, speed=2)
+    note.save(NOTES / f"{path.stem}.webp", quality=60, alpha_quality=60, method=6)
+    total += (NOTES / f"{path.stem}.avif").stat().st_size
+print(f"{len(list(NOTES.glob('*.avif')))} pictures of notes, {total:,} bytes together as AVIF")

@@ -3,10 +3,6 @@ import darkPhone from "./pictures/dark-phone.avif";
 import darkPhoneWebp from "./pictures/dark-phone.webp";
 import darkWide from "./pictures/dark-wide.avif";
 import darkWideWebp from "./pictures/dark-wide.webp";
-import firstPhone from "./pictures/first-phone.avif";
-import firstPhoneWebp from "./pictures/first-phone.webp";
-import firstWide from "./pictures/first-wide.avif";
-import firstWideWebp from "./pictures/first-wide.webp";
 import litPhone from "./pictures/lit-phone.avif";
 import litPhoneWebp from "./pictures/lit-phone.webp";
 import litWide from "./pictures/lit-wide.avif";
@@ -16,9 +12,8 @@ import sunPesos from "./pictures/sun-pesos.webp?no-inline";
 import sunRate from "./pictures/sun-rate.webp?no-inline";
 import type { Light } from "./gates";
 
-/** The hall, as tools/hall_pictures.py makes it. The first picture is on the first screen. The others come for the call: the counter
- *  in shadow, and the same counter in the sun, which is seen only where the light of the window falls. */
-export const FIRST: StillFiles = { phone: [firstPhone, firstPhoneWebp], wide: [firstWide, firstWideWebp] };
+/** The hall during a call, as tools/hall_pictures.py makes it: the counter in shadow, and the same counter in the sun, which is seen only
+ *  where the light of the window falls. */
 export const DARK: StillFiles = { phone: [darkPhone, darkPhoneWebp], wide: [darkWide, darkWideWebp] };
 export const LIT: StillFiles = { phone: [litPhone, litPhoneWebp], wide: [litWide, litWideWebp] };
 export const LIT_TOP = 604; // Only the counter gets the sun.

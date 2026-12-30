@@ -3,13 +3,13 @@ import { isStill } from "../ui/motion";
 
 export type WaveHandle = { mic: (level: number) => void; voice: (level: number) => void; cut: () => void };
 
-const CALLER = [77, 159, 255];
-const CLERK = [0, 196, 255];
-const CUT = [224, 161, 90];
+const CALLER = [251, 241, 223];
+const CLERK = [243, 199, 119];
+const CUT = [232, 128, 82];
 const CUT_MS = 2200;
-const GAP = 7; // From one line to the next.
+const GAP = 5; // From one line to the next.
 
-/** What is heard on the line, his voice and the caller's. A stopped sentence turns amber and goes flat halfway. */
+/** What is heard on the line, his voice in brass and the caller's in ivory. A stopped sentence turns copper and goes flat halfway. */
 export const Waveform = forwardRef<WaveHandle>(function Waveform(_, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const levels = useRef({ mic: 0, voice: 0, cutAt: -CUT_MS });

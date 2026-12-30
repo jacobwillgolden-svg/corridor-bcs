@@ -3,7 +3,7 @@ import { isStill } from "../ui/motion";
 
 /** One thing that comes back once the line has been said. `picked`: the one that was chosen among several. */
 type Found = { what: string; note: string; picked?: boolean };
-export type Scene = { who: "Caller" | "Clerk"; line: string; found: Found[]; verdict: string };
+export type Scene = { who: "Caller" | "Teller"; line: string; found: Found[]; verdict: string };
 
 /** One call, in five parts: what is said, and what code finds. The figures are the desk's own for $250 to Panama. */
 export const SCENES: Scene[] = [
@@ -20,7 +20,7 @@ export const SCENES: Scene[] = [
     verdict: "Allowed",
   },
   {
-    who: "Clerk",
+    who: "Teller",
     line: "I compared three ways, and picked the most reliable.",
     found: [
       { what: "Local payout partner, $2.40", note: "99 in 100", picked: true },
@@ -30,7 +30,7 @@ export const SCENES: Scene[] = [
     verdict: "Good for 90 seconds",
   },
   {
-    who: "Clerk",
+    who: "Teller",
     line: "Please confirm: send $250 to Maria Gonzalez in Panama…",
     found: [{ what: "Amount, person and country", note: "as usual" }, { what: "Read-back", note: "heard to the end" }],
     verdict: "Nothing looks wrong",

@@ -36,7 +36,7 @@ export function createPaper() {
   }
   return {
     mesh(turn: number, glow?: Kiln) {
-      const material = new T.MeshLambertMaterial({ map, color: '#d6dae2' });
+      const material = new T.MeshLambertMaterial({ map, color: '#e2dccf' });
       if (glow) addKiln(material, glow);
       addPages(material, turn % PAGES);
       const mesh = new T.Mesh(shape, material);

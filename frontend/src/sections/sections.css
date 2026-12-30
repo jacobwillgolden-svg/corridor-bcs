@@ -1,12 +1,12 @@
 /* The two sections under the hero: the call ledger and how it works. Colours come from first.css; paper is the
-   clerk's own white, with navy ink on it. */
+   slip's own cream, with dark green ink on it. */
 
 .ledger-band,
 .how-band {
-  --paper: #f2f5f8;
-  --paper-edge: #d5dee8;
-  --ink: #0a1a30;
-  --ink-muted: #3b516b;
+  --paper: #f7f2e5;
+  --paper-edge: #dccfae;
+  --ink: #0c2a22;
+  --ink-muted: #35534a;
   border-top: 1px solid var(--line);
 }
 
@@ -20,7 +20,7 @@
   font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--live);
+  color: var(--brass);
 }
 
 .section-head h2 {
@@ -133,7 +133,7 @@
   top: 0;
   bottom: 0;
   width: 3px;
-  background: var(--live);
+  background: var(--brass);
 }
 
 .ledger-said,
@@ -176,7 +176,7 @@
 }
 
 .ledger-example a {
-  color: var(--button);
+  color: var(--brass);
   white-space: nowrap;
 }
 
@@ -201,11 +201,11 @@
 
 .said-caller {
   padding: var(--space-1) 0 var(--space-1) var(--space-3);
-  border-left: 2px solid var(--live);
+  border-left: 2px solid var(--brass);
 }
 
 .said-caller .said-who {
-  color: var(--live);
+  color: var(--brass);
 }
 
 /* The clerk is made of paper, so his lines are paper slips. */
@@ -275,7 +275,7 @@
 
 .thread-controls span {
   margin-right: auto;
-  color: var(--live);
+  color: var(--brass);
 }
 
 .thread .ledger-turns {
@@ -312,13 +312,13 @@
 }
 
 .recorded .said-clerk .said-who {
-  color: var(--live);
+  color: var(--brass);
 }
 
 .recorded .said-caller {
   justify-self: end;
   border-radius: 16px 16px 4px;
-  background: var(--button);
+  background: var(--brass);
 }
 
 .recorded .said-caller,
@@ -374,7 +374,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--live);
+    background: var(--brass);
     animation: thread-dot 420ms var(--ease) infinite alternate;
   }
 
@@ -543,7 +543,7 @@
   top: calc(var(--dot) / 2);
   bottom: calc(var(--dot) / 2);
   width: 2px;
-  background: linear-gradient(var(--line-strong), var(--live), var(--line-strong));
+  background: linear-gradient(var(--line-strong), var(--brass), var(--line-strong));
 }
 
 .path::after {
@@ -554,8 +554,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--live);
-  box-shadow: 0 0 12px var(--live);
+  background: var(--brass);
+  box-shadow: 0 0 12px var(--brass);
   animation: travel-down 5s linear infinite;
 }
 
@@ -644,13 +644,13 @@
 }
 
 .stop-ours .stop-dot {
-  border-color: var(--live);
-  color: var(--live);
-  box-shadow: 0 0 0 4px rgba(0, 196, 255, 0.1);
+  border-color: var(--brass);
+  color: var(--brass);
+  box-shadow: 0 0 0 4px rgba(243, 199, 119, 0.1);
 }
 
 .stop-ours .stop-owner {
-  color: var(--live);
+  color: var(--brass);
 }
 
 .stop-gemini .stop-dot {
@@ -662,7 +662,7 @@
 .stop-branch {
   margin-left: calc(var(--dot) + var(--space-4));
   padding: var(--space-3) var(--space-4) 0;
-  border: 1px solid var(--live);
+  border: 1px solid var(--brass);
   border-radius: 12px;
   background: var(--panel);
 }
@@ -672,15 +672,15 @@
 }
 
 .stop-now h3 {
-  color: var(--live);
+  color: var(--brass);
 }
 
 .stop-now .stop-dot {
-  box-shadow: 0 0 0 4px rgba(0, 196, 255, 0.25), 0 0 18px rgba(0, 196, 255, 0.6);
+  box-shadow: 0 0 0 4px rgba(243, 199, 119, 0.25), 0 0 18px rgba(243, 199, 119, 0.6);
 }
 
 .stop-gemini.stop-now .stop-dot {
-  border-color: var(--live);
+  border-color: var(--brass);
 }
 
 .path-key {
@@ -706,7 +706,7 @@
 }
 
 .key-ours::before {
-  border-color: var(--live);
+  border-color: var(--brass);
 }
 
 .key-gemini::before {
@@ -715,13 +715,13 @@
 }
 
 .key-now {
-  color: var(--live);
+  color: var(--brass);
 }
 
 .key-now::before {
-  background: var(--live);
-  border-color: var(--live);
-  box-shadow: 0 0 8px var(--live);
+  background: var(--brass);
+  border-color: var(--brass);
+  box-shadow: 0 0 8px var(--brass);
 }
 
 @media (min-width: 1100px) {
@@ -737,7 +737,7 @@
     bottom: auto;
     width: auto;
     height: 2px;
-    background: linear-gradient(90deg, var(--line-strong), var(--live), var(--line-strong));
+    background: linear-gradient(90deg, var(--line-strong), var(--brass), var(--line-strong));
   }
 
   .path::after {
@@ -793,7 +793,7 @@
     left: 50%;
     bottom: 100%;
     height: var(--space-5);
-    border-left: 2px dashed var(--live);
+    border-left: 2px dashed var(--brass);
   }
 }
 
@@ -809,7 +809,7 @@
     left: calc(-1 * (var(--dot) / 2 + var(--space-4)));
     top: calc(var(--space-3) + var(--dot) / 2);
     width: calc(var(--dot) / 2 + var(--space-4));
-    border-top: 2px dashed var(--live);
+    border-top: 2px dashed var(--brass);
   }
 }
 
@@ -856,7 +856,7 @@
 
 .slips-said a {
   font-size: 0.88rem;
-  color: var(--button);
+  color: var(--brass);
 }
 
 .slips-recorded {

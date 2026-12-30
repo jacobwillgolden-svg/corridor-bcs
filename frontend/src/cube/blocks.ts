@@ -24,7 +24,7 @@ export function createBlocks(scene: T.Scene) {
   const geometry = paperBlock().clone();
   const p = new T.Vector3();
   const plus = new Float32Array(26 * 3), minus = new Float32Array(26 * 3), core3 = new Float32Array(26 * 3);
-  const material = new T.MeshStandardMaterial({ map, color: 0xe4e8ee, roughness: .96 });
+  const material = new T.MeshStandardMaterial({ map, color: 0xeee8dc, roughness: .96 });
   const glow = kiln();
   addKiln(material, glow, true);
   // Every block has the same page on the same face, so once solved each side of the cube is one page nine times over.

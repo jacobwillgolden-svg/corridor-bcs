@@ -69,7 +69,7 @@ export function Slips({ onTry }: { onTry: (text: string) => void }) {
   return (
     <section className="band slips-band" id="slips" aria-labelledby="slips-heading">
       <div className={`section-head reveal${head.seen ? " in" : ""}`} ref={head.ref}>
-        <p className="section-tag">Why a clerk</p>
+        <p className="section-tag">Why a teller</p>
         <h2 id="slips-heading">Once it's sent, it's hard to get back</h2>
         <p className="lede">
           Easy apps can cost more, and cheaper ones hand you a page of options. He compares the ways for you, picks the most
