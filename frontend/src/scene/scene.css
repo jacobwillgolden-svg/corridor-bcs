@@ -156,7 +156,7 @@
 /* The brass of the tube once more, brighter. It's seen only as the roll goes by. */
 .brass {
   opacity: 0;
-  filter: brightness(2.3) saturate(0.7);
+  filter: brightness(3.3) saturate(0.55) sepia(0.35);
 }
 
 .roll-shadow {

@@ -172,6 +172,7 @@ export function stage(hall: HTMLElement): Stage {
       return moves;
     },
     rest() {
+      [x.target, y.target] = [x.value, y.value]; // A glance stops where it is.
       lead.rest();
       camera.target = lead.target;
       for (const spring of [camera, hand, push, x, y, scroll]) spring.rest();
@@ -187,9 +188,11 @@ export function stage(hall: HTMLElement): Stage {
     kind = null;
     for (const one of sheets.splice(0)) one.remove();
     first = {};
-    if (!picture.complete || !picture.naturalWidth) return void picture.addEventListener("load", () => void dressFirst().catch(warn), { once: true });
+    // In a window that somebody makes wider, the picture for the other width may still be on its way.
+    const { width, height } = SHEETS[which];
+    if (!picture.complete || !(Math.abs(picture.naturalWidth / picture.naturalHeight - width / height) < 0.02)) return void picture.addEventListener("load", () => void dressFirst().catch(warn), { once: true });
     await picture.decode();
-    const { width } = SHEETS[which], made: HTMLElement[] = [];
+    const made: HTMLElement[] = [];
     for (const name of ["near", "cord", "prongs"]) {
       made.push(await cut(picture, width, 0, `${which}-${name}`));
       await breather();
@@ -254,12 +257,13 @@ export function stage(hall: HTMLElement): Stage {
 
   const away = new AbortController(), listen = { passive: true, signal: away.signal };
   window.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse" || !fine.matches || phones.matches || now.calm) return;
+    if (event.pointerType !== "mouse" || !fine.matches || tall || now.calm || isStillNow()) return;
     x.target = (event.clientX / window.innerWidth - 0.5) * 2;
     y.target = (0.5 - event.clientY / window.innerHeight) * 2;
-    if (!isStillNow()) go();
+    go();
   }, listen);
   document.documentElement.addEventListener("pointerleave", () => {
+    if (isStillNow()) return;
     x.target = y.target = 0;
     go();
   }, listen);

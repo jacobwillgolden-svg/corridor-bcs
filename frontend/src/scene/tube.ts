@@ -49,7 +49,9 @@ export function placeOf(at: number): Point {
 
 const UP = 5200; // The most that the air pushes with, and the most that things fall with, in pixels a second, a second.
 const DOWN = 3400;
-const OUT = 4400; // All five open: nothing holds it any more.
+const OUT = 3600; // All five open: nothing holds it any more.
+const BLOWS = 1500; // How fast the air comes up the tube before it takes the roll along, in pixels a second. The brass lights up where it is.
+const SINKS = 300; // And how the roll gives way before it goes.
 const SLIDES = 5.2; // What brakes it.
 const AIR = MATERIALS.air;
 const W = (2 * Math.PI) / AIR.response;
@@ -80,6 +82,7 @@ export function tube(): Tube {
   let roll: { at: number; speed: number; seen: number; tilt: number } | null = null;
   let gone = false; // It has left at the top. There's no second one for the same money.
   let time = 0;
+  let air = -1; // How far up the tube the air is that takes it out. Below zero there's none yet.
   let lies = 0; // For so much longer it lies with the notes.
   let waits = -1; // The gate it was last said to have stopped at.
 
@@ -117,7 +120,7 @@ export function tube(): Tube {
   const target = () => {
     if (!truth.priced) return -COUNTER;
     const next = stops();
-    if (truth.sent && next === gates.length) return TOP + 400;
+    if (truth.sent && next === gates.length && roll && (air < 0 || air >= roll.at)) return TOP + 400; // Somebody very fast: it goes on without a stop.
     const floats = next > 1 ? breath.value * FLOATS.by * Math.sin((time * 2 * Math.PI) / FLOATS.every) : 0;
     const at = WAITS[Math.min(next, gates.length - 1)];
     return at + (truth.pressed && next === gates.length - 1 ? PRESSES : 0) + floats;
@@ -125,9 +128,15 @@ export function tube(): Tube {
 
   /** Money for a new transfer lies on the counter. */
   const begins = () => {
-    [gone, waits, lies] = [false, -1, AFTER];
+    [gone, waits, lies, air] = [false, -1, AFTER, -1];
     roll = { at: -COUNTER, speed: 0, seen: 0, tilt: 0 };
   };
+
+  const shines = () =>
+    AT.forEach((at, i) => {
+      const passes = roll ? Math.exp(-(((roll.at - at) / 46) ** 2)) * Math.min(1, Math.abs(roll.speed) / 420) : 0;
+      lit[i] = Math.max(passes, air < 0 ? 0 : 0.85 * Math.exp(-(((air - at) / (air > at ? 170 : 45)) ** 2))); // It dies away slower than it comes.
+    });
 
   const goes = (dt: number) => {
     if (!roll) return;
@@ -152,13 +161,11 @@ export function tube(): Tube {
     tilt.step(dt);
     roll.tilt = tilt.value;
     roll.seen = truth.priced ? Math.min(1, roll.seen + dt / 0.18) : on ? Math.max(0, Math.min(roll.seen, (roll.at + COUNTER) / 130)) : roll.seen;
-    AT.forEach((at, i) => (lit[i] = Math.exp(-(((roll!.at - at) / 46) ** 2)) * Math.min(1, Math.abs(roll!.speed) / 420)));
     const next = stops();
     if (next !== waits && next < gates.length && truth.priced && was > 0 && roll.speed <= 0 && roll.at > 0) tell("roll-stops", (waits = next), 0.3);
     if (roll.at >= TOP) {
       gone = true;
       roll = null;
-      lit.fill(0);
       tell("roll-out", 0, 1);
       if (truth.priced && !truth.sent) begins(); // The next one was asked for while this one was on its way out.
     } else if (!truth.priced && (roll.seen <= 0.01 || roll.at <= -COUNTER + 2)) {
@@ -185,7 +192,10 @@ export function tube(): Tube {
     breath.target = truth.calm || !truth.priced || truth.sent ? 0 : 1;
     const breathes = breath.step(dt) || breath.value > 0.01;
     time = breathes ? time + dt : 0;
+    if (air >= 0 && (air += BLOWS * dt) > TOP + 900) air = -1;
     goes(dt);
+    shines();
+    if (air >= 0) moves = true;
     if (roll) {
       const floats = breath.value > 0.01 && stops() > 1;
       if (floats || Math.abs(target() - roll.at) > 0.05 || Math.abs(roll.speed) > 0.4 || roll.seen < 1) moves = true;
@@ -206,6 +216,10 @@ export function tube(): Tube {
       // What is still falling back from the last one turns round, and is this one's.
       if (next.priced && !roll && (!truth.priced || (truth.sent && !next.sent))) begins();
       if (next.priced && !next.sent) gone = false;
+      if (next.sent && !truth.sent && roll && roll.at > 0) {
+        air = 0;
+        roll.speed -= SINKS;
+      }
       truth = next;
     },
     step(seconds) {
@@ -219,6 +233,7 @@ export function tube(): Tube {
         red.target = truth.seals[i] === "no" ? 1 : 0;
         for (const spring of [open, red, lever]) spring.rest();
       });
+      air = -1;
       breath.rest();
       tilt.target = 0;
       tilt.rest();

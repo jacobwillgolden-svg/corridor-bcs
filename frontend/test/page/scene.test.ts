@@ -271,3 +271,18 @@ inBrowser("a phone's hall goes with the page only, and never asks for a sensor",
   await settles(page, (before) => (document.querySelector<HTMLElement>(".near")!.style.transform === before ? "it doesn't go along" : ""), before);
   assert.equal(await page.evaluate(() => (window as any).asked), undefined);
 });
+
+inBrowser("a window that is made wider or narrower gets the pieces of its own picture", async (open) => {
+  const page = await inPieces(open), size = (width: number, height: number) => (page as any).setViewportSize({ width, height });
+  const pieces = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".sheet [data-piece]")].map((one) => one.dataset.piece!.split("-")[0]).filter((one, i, all) => all.indexOf(one) === i).join());
+  assert.equal(await pieces(), "wide");
+  await size(390, 664);
+  await settles(page, () => (document.querySelector('.sheet [data-piece="tall-receiver"]') ? "" : "it has no pieces"), undefined, 8);
+  assert.equal(await pieces(), "tall");
+  await size(1366, 650);
+  await settles(page, () => (document.querySelector('.sheet [data-piece="wide-receiver"]') ? "" : "it has no pieces"), undefined, 8);
+  assert.equal(await pieces(), "wide");
+  await startCall(page);
+  await still(page);
+  assert.equal((await looks(page)).camera, "none");
+});

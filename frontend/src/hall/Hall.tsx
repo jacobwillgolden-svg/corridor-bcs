@@ -83,20 +83,20 @@ export function Hall({ onCall, gates, on, speaks, swings, onClocks }: { onCall: 
   return (
     <div className={`hall${answered ? " answered" : ""}${swings ? "" : " at-rest"}${light}`} ref={hall}>
       <div className="view first-view">
-      <div className="far">
-      <div className="hero-soft" />
-      {up ? <Still files={FIRST} className="first" alt={onCall ? "" : "A red telephone on the marble counter of a banking hall"} away={answered} onDone={() => setFirst(true)} /> : null}
-      {Hands ? <div className={`hall-clocks first-clocks${answered ? "" : " here"}`} aria-hidden="true"><Hands where="first" /></div> : null}
-      </div>
-      <div className="near" aria-hidden="true" />
-      <div className="lights"><i /><i /><i /><i /></div>
+        <div className="far">
+          <div className="hero-soft" />
+          {up ? <Still files={FIRST} className="first" alt={onCall ? "" : "A red telephone on the marble counter of a banking hall"} away={answered} onDone={() => setFirst(true)} /> : null}
+          {Hands ? <div className={`hall-clocks first-clocks${answered ? "" : " here"}`} aria-hidden="true"><Hands where="first" /></div> : null}
+        </div>
+        <div className="near" aria-hidden="true" />
+        <div className="lights"><i /><i /><i /><i /></div>
       </div>
       {draw ? (
         <div className="hall-call" aria-hidden="true">
           <div className="call-view">
-          <div className="hall-picture" ref={picture}>
-            {Inside ? <Inside onCall={onCall} here={here} gates={gates} on={on} speaks={speaks} still={!swings} onHere={() => setHere(true)} /> : null}
-          </div>
+            <div className="hall-picture" ref={picture}>
+              {Inside ? <Inside onCall={onCall} here={here} gates={gates} on={on} speaks={speaks} still={!swings} onHere={() => setHere(true)} /> : null}
+            </div>
           </div>
         </div>
       ) : null}

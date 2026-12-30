@@ -14,7 +14,7 @@ export async function story({ go, until, says, voice, press, shot, phone, messag
   await go(film ? 1100 : 400);
   await shot("01-arriving-0.4s");
   await until(() => document.querySelector(".hall .first.here") && (document.documentElement.dataset.up === ""));
-  await go(film ? 1500 : 2200, { move: [0.7, 0.45] });
+  await go(film ? 700 : 2200, { move: [0.7, 0.45] });
   await shot("02-arrived");
   await go(500, { move: [0.13, 0.66] });
   await press(".start-row .primary");
@@ -66,7 +66,7 @@ export async function story({ go, until, says, voice, press, shot, phone, messag
   await go(film ? 650 : 900, { move: [0.7, 0.5] });
   await shot("15-yes");
   await says(yes.slice(sent, sent + 2));
-  for (const [i, ms] of [200, 300, 400, 400, 500, 600].entries()) {
+  for (const [i, ms] of [250, 350, 300, 500, 600, 700].entries()) {
     await go(ms);
     await shot(`16-way-${i + 1}`);
   }
