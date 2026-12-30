@@ -1,11 +1,16 @@
-import { useEffect, useState } from "react";
+import { Fragment, useRef, useState, type CSSProperties } from "react";
 import type { Decision } from "../decisions";
-import { useReducedMotion, useReveal } from "../ui/motion";
+import { curly } from "./curly";
 import recorded from "./example.json";
-import { exampleThread, threadFrame, toTurns, type SaidLine, type SeenStep, type Step, type Turn } from "./exampleThread";
-import "./sections.css";
+import { exampleThread, toTurns, type SaidLine, type SeenStep, type Step, type Turn } from "./exampleThread";
+import "./ledger.css";
+import { leaves, SPREADS, type Leaf } from "./pages";
+import { useMatches, useWay } from "./way";
 
 const EXAMPLE = exampleThread(recorded);
+/** What the example sent, from the read-back that the caller said yes to. */
+const SENT = EXAMPLE.lines.map(({ text }) => /Please confirm: send (\$[\d,.]*\d)/.exec(text)?.[1]).findLast(Boolean);
+const FOR_A_BOOK = "(min-width: 1000px) and (min-height: 600px)";
 
 const KINDS: { kind: Decision["decided"]; label: string }[] = [
   { kind: "allowed", label: "Allowed" },
@@ -14,202 +19,176 @@ const KINDS: { kind: Decision["decided"]; label: string }[] = [
   { kind: "stopped", label: "Stopped" },
 ];
 
-function kindClass(kind: Decision["decided"]): string {
-  return `kind-${kind.replaceAll(" ", "-")}`;
-}
+const kindClass = (kind: Decision["decided"]) => `kind-${kind.replaceAll(" ", "-")}`;
 
-/** `maybe`: the call ended with a yes on its way. */
-function Tally({ steps, maybe }: { steps: Decision[]; maybe: boolean }) {
+/** The foot of the account. `maybe`: the call ended with a yes on its way. `sum`: what went out, underlined twice as it's done. */
+function Tally({ steps, maybe, sum }: { steps: Decision[]; maybe: boolean; sum?: string }) {
   const moved = steps.some((step) => step.moved);
   return (
     <dl className="ledger-tally">
-      {KINDS.map(({ kind, label }) => (
+      {KINDS.filter(({ kind }) => kind === "allowed" || steps.some((step) => step.decided === kind)).map(({ kind, label }) => (
         <div key={kind} className={kindClass(kind)}>
           <dt>{label}</dt>
           <dd>{steps.filter((step) => step.decided === kind).length}</dd>
         </div>
       ))}
-      <div className={moved ? "kind-allowed" : ""}>
+      <div className="ledger-moved">
         <dt>Money moved</dt>
         <dd>{moved ? "Yes, simulated" : maybe ? "Not known" : "No"}</dd>
       </div>
+      {moved && sum ? <div className="ledger-sum"><dt className="sr-only">Sent</dt><dd>{sum}</dd></div> : null}
     </dl>
   );
 }
 
-type SaidProps = { line: SaidLine; caller: string; pending: boolean };
-
-function SaidItem({ line, caller, pending }: SaidProps) {
-  const clerk = line.role === "agent";
+function Said({ turn, caller }: { turn: Turn; caller: string }) {
+  if (!turn.said.length) return <p className="ledger-none">Nothing said yet.</p>;
   return (
-    <li className={`said ${clerk ? "said-clerk" : "said-caller"}${pending ? " pending" : ""}`}>
-      <span className="said-who">
-        {clerk ? "Teller" : caller}
-        <span className="sr-only"> said:</span>
-      </span>
-      <p>{line.text}</p>
-      {pending && clerk ? (
-        <span className="thread-typing" aria-hidden="true"><i /><i /><i /></span>
-      ) : null}
-    </li>
+    <ul className="ledger-said">
+      {turn.said.map((line, i) => (
+        <li key={i} className={line.role === "agent" ? "said-teller" : "said-caller"}>
+          <span className="said-who">
+            {line.role === "agent" ? "Teller" : caller}
+            <span className="sr-only"> said:</span>
+          </span>
+          <p>{curly(line.text)}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function StepItem({ step }: { step: Step }) {
+function Decided({ steps, waits }: { steps: Step[]; waits?: boolean }) {
+  if (!steps.length) return <p className="ledger-none">{waits ? "No step yet." : "No step asked for."}</p>;
   return (
-    <li className={`step ${kindClass(step.decided)}`}>
-      <p className="step-head">
-        <span className="step-number" aria-hidden="true">
-          {String(step.number).padStart(2, "0")}
-        </span>
-        <span className="step-kind">
-          <span className="sr-only">Step {step.number}, our code decided: </span>
-          {step.decided}
-        </span>
-      </p>
-      <p className="step-asked">{step.asked}</p>
-      {step.why ? <p className="step-why">{step.why}</p> : null}
-      {step.spoken ? (
-        <p className="step-spoken">
-          <span>Said instead</span> {step.spoken}
-        </p>
-      ) : null}
-    </li>
+    <ul className="ledger-steps">
+      {steps.map((step) => (
+        <li key={step.number} className={`step ${kindClass(step.decided)}`}>
+          <span className="step-number" aria-hidden="true">{step.number}</span>
+          <p className="step-asked">{step.asked}</p>
+          <p className="step-kind">
+            <span className="sr-only">Step {step.number}, our code decided: </span>
+            {step.decided}
+          </p>
+          {step.why ? <p className="step-why">{curly(step.why)}</p> : null}
+          {step.spoken ? <p className="step-why step-spoken">Said instead: “{curly(step.spoken)}”</p> : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 
-type TurnProps = { turn: Turn; index: number; example: boolean; now: boolean; through?: number };
+/** The example as a bound book: said on the left page, decided on the right, line by line. Its leaves turn with the scroll. */
+function Book({ still }: { still: boolean }) {
+  const stage = useRef<HTMLDivElement>(null);
+  const pages = useRef<(HTMLDivElement | null)[]>([]);
+  const many = SPREADS.length;
+  useWay(
+    stage,
+    ({ top, height }) => Math.min(1, Math.max(0, -top / (height - window.innerHeight))) * (many - 1),
+    (at) => SPREADS.forEach((_, spread) => {
+      const { left, right } = leaves(spread, many, at);
+      ([[left, 0], [right, 1]] as [Leaf, number][]).forEach(([{ angle, over, shade }, side]) => {
+        const page = pages.current[spread * 2 + side];
+        if (!page) return;
+        page.style.transform = angle ? `rotateY(${angle.toFixed(2)}deg)` : "none";
+        page.style.zIndex = `${over}`;
+        page.style.setProperty("--shade", shade.toFixed(3));
+      });
+    }),
+    still,
+  );
 
-function TurnItem({ turn, index, example, now, through }: TurnProps) {
-  const { ref, seen } = useReveal<HTMLLIElement>(0.2);
   return (
-    <li ref={ref} className={`ledger-turn${now ? " ledger-now" : ""}${example || seen || now ? " in" : ""}`}>
-      <span className="sr-only">Turn {index + 1}.</span>
-      {turn.said.length ? (
-        <ul className="ledger-said">
-          {turn.said.map((line, lineIndex) => (
-            <SaidItem
-              key={lineIndex}
-              line={line}
-              caller={example ? "Caller" : "You"}
-              pending={through !== undefined && line.at > through}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p className="ledger-said ledger-none">Nothing said yet.</p>
-      )}
-      {turn.steps.length ? (
-        <ul className="ledger-steps">
-          {turn.steps.map((step) => (
-            <StepItem key={step.number} step={step} />
-          ))}
-        </ul>
-      ) : (
-        <p className="ledger-steps ledger-none">{now && !example ? "No step yet." : "No step asked for."}</p>
-      )}
-    </li>
+    <div className="book-stage" ref={stage}>
+      <div className="book-rest">
+        <div className="book">
+          {SPREADS.map((spread, s) => {
+            const at = leaves(s, many, 0);
+            const rows: CSSProperties = { gridTemplateRows: spread.map(({ lines }) => `calc(${lines} * var(--rule))`).join(" ") };
+            return (
+              <Fragment key={s}>
+                <div className="leaf leaf-left" style={{ zIndex: at.left.over, transform: at.left.angle ? "rotateY(90deg)" : "none" }} ref={(page) => void (pages.current[s * 2] = page)}>
+                  <p className="leaf-head">Said on the call</p>
+                  <ol className="leaf-rows" style={rows}>
+                    {spread.map(({ turn }) => <li key={turn}><Said turn={EXAMPLE.turns[turn]} caller="Caller" /></li>)}
+                  </ol>
+                  <p className="folio" aria-hidden="true">{s * 2 + 1}</p>
+                </div>
+                <div className="leaf leaf-right" style={{ zIndex: at.right.over }} ref={(page) => void (pages.current[s * 2 + 1] = page)}>
+                  <p className="leaf-head">What our code decided</p>
+                  <ol className="leaf-rows" style={rows}>
+                    {spread.map(({ turn }) => <li key={turn}><Decided steps={EXAMPLE.turns[turn].steps} /></li>)}
+                  </ol>
+                  {s === many - 1 ? <Tally steps={EXAMPLE.steps} maybe={false} sum={SENT} /> : null}
+                  <p className="folio" aria-hidden="true">{s * 2 + 2}</p>
+                </div>
+              </Fragment>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
 
-type Props = { lines: SaidLine[]; decisions: SeenStep[]; maybeMoved: boolean; onCall: boolean };
+type Props = { lines: SaidLine[]; decisions: SeenStep[]; maybeMoved: boolean; onCall: boolean; still: boolean };
 
-export function CallLedger({ lines, decisions, maybeMoved, onCall }: Props) {
+/** The ledger: an example until the visitor has made a call, and then that call. */
+export function CallLedger({ lines, decisions, maybeMoved, onCall, still }: Props) {
   const example = !onCall && lines.length === 0 && decisions.length === 0;
   const steps = example ? EXAMPLE.steps : decisions;
   const turns = example ? EXAMPLE.turns : toTurns(lines, steps);
-  const empty = turns.length === 0;
-  const reduced = useReducedMotion();
-  const panel = useReveal<HTMLDivElement>(0.3);
-  const [open, setOpen] = useState(false);
-  const [preview, setPreview] = useState(-1);
-  const [paused, setPaused] = useState(false);
-  const thread = example && !open && !reduced;
-  const { active, through, wait } = threadFrame(EXAMPLE, preview);
-  const head = useReveal<HTMLDivElement>();
-
-  // The example plays itself as text, a line at a time, once the panel is in view.
-  useEffect(() => {
-    if (!thread || !panel.seen || paused || wait === null) return;
-    const timer = window.setTimeout(() => setPreview(preview + 1), wait);
-    return () => window.clearTimeout(timer);
-  }, [thread, panel.seen, paused, preview, wait]);
-
-  function togglePreview() {
-    if (wait === null) {
-      setPreview(-1);
-      setPaused(false);
-    } else {
-      setPaused(!paused);
-    }
-  }
-
-  const mode = thread ? " recorded thread" : example ? " recorded" : empty ? " ledger-empty" : "";
+  const [flat, setFlat] = useState(false);
+  const bookish = useMatches(FOR_A_BOOK) && example && !still;
 
   return (
-    <section className="band ledger-band" id="record" aria-labelledby="may-heading">
-      <div className={`section-head reveal${head.seen ? " in" : ""}`} ref={head.ref}>
-        <p className="section-tag">{example ? "Example call" : "Your call"}</p>
-        <h2 id="may-heading">What was said, and what code decided</h2>
-        <p className="lede">
-          What was said, each step the teller asked for, and what our code answered.
+    <section className="desk" id="record" aria-labelledby="record-heading">
+      <div className="room desk-head">
+        <h2 id="record-heading">What was said, and what code decided</h2>
+        <p className="room-lead">
+          {example ? (
+            <>
+              An example. The words are from a call with the live model, where the caller typed.{" "}
+              <a href="#call">Make a call yourself</a>, and it’s entered here in its place.
+            </>
+          ) : (
+            "This is your own call: every step the teller asked for, and what our code answered."
+          )}
         </p>
-      </div>
-
-      {example ? (
-        <div className="ledger-example">
-          <p>
-            The words are from a call with the live model, where the caller typed. Your own call takes its place.{" "}
-            <a href="#call">Go to the call</a>
-          </p>
-        </div>
-      ) : null}
-
-      {empty ? null : <Tally steps={steps} maybe={maybeMoved} />}
-
-      <div ref={panel.ref} className={`ledger${mode}`} data-paused={thread && paused}>
-        {example && !reduced ? (
-          <div className="thread-controls">
-            {thread ? <span>Turn {active + 1} of {turns.length}</span> : null}
-            {thread ? (
-              <button type="button" className="quiet" onClick={togglePreview}>
-                {wait === null ? "Replay" : paused ? "Resume" : "Pause"}
-              </button>
-            ) : null}
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? "Show one turn" : "Full transcript"}
-            </button>
-          </div>
+        {bookish ? (
+          <button type="button" className="line-button" aria-pressed={flat} onClick={() => setFlat(!flat)}>
+            {flat ? "Bind the pages again" : "Lay all the pages out"}
+          </button>
         ) : null}
-        <div className="ledger-columns" aria-hidden="true">
-          <p>Said on the call</p>
-          <p>What our code decided</p>
-        </div>
-
-        {empty ? (
-          <div className="ledger-turn ledger-placeholder">
-            <div className="ledger-said">
-              <p className="ghost">Waiting for the first words.</p>
-            </div>
-            <div className="ledger-steps">
-              <p className="ghost">Each step he asks for appears here: allowed, refused, needs a person, or stopped.</p>
-            </div>
-          </div>
-        ) : (
-          <ol className="ledger-turns" aria-live="off">
-            {turns.map((turn, index) => (
-              <TurnItem
-                key={index}
-                turn={turn}
-                index={index}
-                example={example}
-                now={thread ? index === active : onCall && index === turns.length - 1}
-                through={thread ? through : undefined}
-              />
-            ))}
-          </ol>
-        )}
       </div>
+
+      {bookish && !flat ? (
+        <Book still={still} />
+      ) : (
+        <div className="ledger">
+          <div className="ledger-heads" aria-hidden="true">
+            <p>Said on the call</p>
+            <p>What our code decided</p>
+          </div>
+          {turns.length ? (
+            <ol className="ledger-turns">
+              {turns.map((turn, i) => {
+                const now = onCall && i === turns.length - 1;
+                return (
+                  <li key={i} className={`ledger-turn${now ? " ledger-now" : ""}`}>
+                    <Said turn={turn} caller={example ? "Caller" : "You"} />
+                    <Decided steps={turn.steps} waits={now} />
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="ledger-none ledger-empty">His first words go here.</p>
+          )}
+          {turns.length ? <Tally steps={steps} maybe={maybeMoved} sum={example ? SENT : undefined} /> : null}
+        </div>
+      )}
     </section>
   );
 }

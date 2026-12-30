@@ -1,0 +1,402 @@
+/* The top of the counter: the hall's own marble, with the light of its window on it, and four slips. */
+.counter-top {
+  isolation: isolate;
+  padding-block: 7rem 6.5rem;
+  background: radial-gradient(70% 60% at 26% 46%, rgba(33, 56, 45, 0.75), transparent), linear-gradient(var(--ground), #0b1511 24%, #0a120e);
+}
+
+/* The veins fade in where the hall's picture ends. */
+.counter-top::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background: url("./marble.svg") center / cover;
+  opacity: 0.62;
+  -webkit-mask: linear-gradient(transparent, #000 22rem), linear-gradient(90deg, #000 44%, rgba(0, 0, 0, 0.16) 60%);
+  mask: linear-gradient(transparent, #000 22rem), linear-gradient(90deg, #000 44%, rgba(0, 0, 0, 0.16) 60%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+/* The edge of the counter, rounded and polished. */
+.counter-top::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 26px;
+  background: linear-gradient(rgba(4, 7, 6, 0.2), rgba(150, 190, 165, 0.34) 18%, rgba(28, 48, 39, 0.9) 42%, #050907);
+}
+
+/* The window's light, in the shape it has on the counter during a call. */
+.counter-sun {
+  position: absolute;
+  z-index: -1;
+  left: -3%;
+  top: 14%;
+  width: 60%;
+  aspect-ratio: 534 / 416;
+  background: url("./marble.svg") 30% 40% / 190%, linear-gradient(100deg, #5d5a36, #8f7340);
+  opacity: 0.5;
+  -webkit-mask: url("../hall/pictures/sun-dollars.webp?no-inline") center / 100% 100%;
+  mask: url("../hall/pictures/sun-dollars.webp?no-inline") center / 100% 100%;
+}
+
+.counter-words {
+  width: 47%;
+  margin-left: auto;
+}
+
+.slips {
+  list-style: none;
+  margin: 2.6rem 0 1.6rem;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.slip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--gap);
+  align-items: baseline;
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--line);
+}
+
+.slip h3 {
+  color: var(--muted);
+  transition: color 0.3s;
+}
+
+.slip.on-top h3 {
+  color: var(--text);
+}
+
+.slip .line-button {
+  grid-area: 1 / 2;
+  min-height: 32px;
+}
+
+.slip .slip-answer {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+.slip.on-top .slip-answer {
+  color: var(--text);
+}
+
+/* ---------- The paper ---------- */
+
+.slip-paper {
+  container-type: inline-size;
+  position: absolute;
+  left: calc(var(--side) + 1%);
+  top: 13.5rem;
+  width: min(39%, 38rem);
+  height: 27.5rem;
+  z-index: calc(9 - var(--under));
+  color: var(--ink);
+  background: linear-gradient(180deg, #e7dbbf, transparent 9%) no-repeat, linear-gradient(101deg, #f8f1e0, #eee2c8);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.6), 0 20px 34px -8px rgba(0, 0, 0, 0.75);
+  rotate: calc(var(--under) * 3.4deg - 3deg);
+  translate: calc(var(--under) * 11px) calc(var(--under) * -10px);
+  transition: rotate 0.7s var(--out), translate 0.7s var(--out);
+}
+
+/* Printed on it: a frame of fine lines, as on the money. */
+.slip-paper::before {
+  content: "";
+  position: absolute;
+  inset: 13px;
+  border: 1.5px solid rgba(12, 42, 34, 0.75);
+  outline: 1px solid rgba(12, 42, 34, 0.45);
+  outline-offset: -5px;
+  pointer-events: none;
+}
+
+.slip-waves {
+  position: absolute;
+  inset: 34% 21px 21px;
+  width: calc(100% - 42px);
+  height: calc(66% - 21px);
+  fill: none;
+  stroke: #2f6b50;
+  stroke-width: 0.8px;
+  opacity: 0.3;
+  -webkit-mask: linear-gradient(transparent, #000 60%);
+  mask: linear-gradient(transparent, #000 60%);
+}
+
+.slip-waves path {
+  vector-effect: non-scaling-stroke;
+}
+
+.slip.on-top .slip-paper {
+  animation: laid 0.75s var(--out);
+}
+
+.slip:first-child.on-top .slip-paper {
+  animation: none;
+}
+
+.seen .slip.on-top .slip-paper {
+  animation: laid 0.75s var(--out);
+}
+
+/* A hand lays it on top of the others. */
+@keyframes laid {
+  from {
+    rotate: 7deg;
+    translate: 32% -12%;
+    box-shadow: 0 60px 70px -10px rgba(0, 0, 0, 0.6);
+  }
+}
+
+.slip-paper dl {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
+  padding: 36px 40px 28px;
+}
+
+.slip-paper dl > div {
+  display: grid;
+  grid-template-columns: 6.4rem 1fr;
+  align-items: baseline;
+  padding: 11px 0 6px;
+  border-bottom: 1px solid rgba(12, 42, 34, 0.42);
+}
+
+.slip-paper dt {
+  font-size: var(--s-1);
+  color: var(--ink-soft);
+}
+
+.slip-paper dd {
+  margin: 0;
+  font-family: var(--plate);
+  font-size: var(--s2);
+  line-height: 1.2;
+}
+
+.slip-paper .slip-sum {
+  grid-template-columns: 1fr;
+  margin-top: auto;
+  border: 0;
+}
+
+/* Cut by an engraver: an outline, and lines inside it. */
+.slip-sum dd {
+  font-size: min(8.2rem, 27cqw);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  width: fit-content;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--ink);
+  background: repeating-linear-gradient(174deg, var(--ink) 0 2.1px, transparent 2.1px 3.5px);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* The same slip once more, under this one. */
+.slip-paper.twice::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 2px;
+  background: linear-gradient(101deg, #eadfc6, #ddcfb0);
+  box-shadow: 0 18px 30px -8px rgba(0, 0, 0, 0.7);
+  rotate: 3.5deg;
+  translate: 5% 3%;
+}
+
+.ringed {
+  position: relative;
+  display: inline-block;
+}
+
+.ringed svg {
+  position: absolute;
+  inset: -0.12em -0.2em -0.16em;
+  width: calc(100% + 0.4em);
+  height: calc(100% + 0.28em);
+  overflow: visible;
+}
+
+.ringed path {
+  fill: none;
+  stroke: #b3231f;
+  stroke-width: 4.5px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  opacity: 0.88;
+}
+
+.slip:not(.on-top) .ringed path {
+  opacity: 0;
+}
+
+.slips:not(.seen) .ringed path {
+  stroke-dashoffset: 1;
+}
+
+.seen .slip.on-top .ringed path {
+  animation: ringed 0.9s cubic-bezier(0.5, 0, 0.3, 1) 0.55s backwards;
+}
+
+@keyframes ringed {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@media (max-width: 1099px) {
+  .slip-paper {
+    top: 14rem;
+    height: 24rem;
+  }
+
+  .slip-paper dl {
+    padding: 28px 28px 20px;
+  }
+
+  .slip-paper dl > div {
+    grid-template-columns: 4.6rem 1fr;
+  }
+
+  .slip-paper dd {
+    font-size: var(--s1);
+  }
+}
+
+/* On a phone each mistake is a strip torn from its slip, and it hangs off the edge of the counter. */
+@media (max-width: 899px) {
+  .counter-top {
+    padding-top: 4rem;
+  }
+
+  .counter-sun {
+    left: -30%;
+    top: 26%;
+    width: 150%;
+    opacity: 0.4;
+  }
+
+  .counter-words {
+    width: auto;
+  }
+
+  .slips {
+    margin-top: 2.4rem;
+    border: 0;
+  }
+
+  .slip {
+    display: block;
+    padding: 0 0 1.9rem;
+    border: 0;
+  }
+
+  .slip h3,
+  .slip .slip-answer {
+    color: var(--text);
+  }
+
+  .slip .line-button {
+    min-height: 44px;
+  }
+
+  .slip h3 {
+    margin-top: 1.15rem;
+  }
+
+  .slip .slip-answer {
+    margin-top: 4px;
+    color: var(--muted);
+  }
+
+  .slip .slip-paper,
+  .seen .slip .slip-paper {
+    position: relative;
+    left: auto;
+    top: auto;
+    z-index: auto;
+    width: calc(94% + var(--side));
+    height: 6.6rem;
+    margin-left: 6%;
+    rotate: none;
+    translate: none;
+    transform: rotate(-1.6deg);
+    transform-origin: 100% 50%;
+    animation: none;
+    clip-path: polygon(0 9%, 7% 4%, 16% 8%, 27% 2%, 39% 6%, 52% 1%, 66% 7%, 79% 3%, 90% 6%, 100% 2%, 100% 95%, 91% 99%, 80% 94%, 69% 98%, 55% 93%, 43% 99%, 31% 95%, 18% 99%, 8% 94%, 0 98%);
+  }
+
+  .slip:nth-child(even) .slip-paper {
+    width: calc(94% + var(--side));
+    margin-left: calc(-1 * var(--side));
+    transform: rotate(1.3deg);
+    transform-origin: 0 50%;
+  }
+
+  .slip-paper::before,
+  .slip-waves,
+  .slip-paper.twice::after {
+    display: none;
+  }
+
+  .slip-paper dl {
+    justify-content: center;
+    padding: 0 26px;
+  }
+
+  .slip-paper dl > div:not(.wrong) {
+    display: none;
+  }
+
+  .slip-paper dl > .wrong {
+    grid-template-columns: 5.4rem 1fr;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .slip-paper .wrong dd {
+    font-size: 2.3rem;
+    line-height: 1.1;
+  }
+
+  .slip-paper .slip-sum.wrong dd {
+    font-size: 4.6rem;
+    -webkit-text-stroke-width: 1.2px;
+  }
+
+  .slip .ringed path,
+  .seen .slip .ringed path {
+    opacity: 0.88;
+    stroke-width: 3.5px;
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .slip-sum dd {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.at-peace .slip .slip-paper,
+.at-peace .slip .ringed path {
+  animation: none;
+  transition: none;
+  stroke-dashoffset: 0;
+}

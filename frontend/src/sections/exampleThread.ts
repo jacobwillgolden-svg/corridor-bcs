@@ -36,13 +36,3 @@ export function exampleThread(events: Record<string, unknown>[]) {
   });
   return { lines, steps, turns: toTurns(lines, steps) };
 }
-
-// The preview counts spoken lines. The ledger counts all events, including decisions.
-export function threadFrame(example: ReturnType<typeof exampleThread>, line: number) {
-  const through = example.lines[line]?.at ?? -1;
-  const active = Math.max(0, example.turns.findLastIndex(turn => turn.said[0].at <= through));
-  const next = example.lines[line + 1];
-  // Pause before opening, between speakers and at the end of each pane.
-  const wait = !next ? null : line < 0 ? 450 : next.role === "caller" ? 5000 : 1700;
-  return { through, active, wait };
-}

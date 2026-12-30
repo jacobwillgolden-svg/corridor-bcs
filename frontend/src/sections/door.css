@@ -1,0 +1,238 @@
+/* What's real and what isn't, set as an account: two sides under one line. */
+.balance-sheet {
+  background: var(--ground);
+}
+
+.sheet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 3.4rem;
+  border-top: 3px solid var(--brass-line);
+}
+
+.sheet > div {
+  padding: 1.3rem var(--gap) 0 0;
+}
+
+.sheet > div + div {
+  padding: 1.3rem 0 0 calc(var(--gap) * 1.6);
+  border-left: 3px solid var(--brass-line);
+}
+
+.sheet h3 {
+  font-size: var(--s3);
+  letter-spacing: -0.035em;
+}
+
+.sheet dl {
+  margin: 1.2rem 0 0;
+}
+
+.sheet dl > div {
+  padding: 0.85rem 0 0.95rem;
+  border-top: 1px solid var(--line);
+}
+
+.sheet dt {
+  font-size: var(--s1);
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.sheet dd {
+  max-width: var(--measure);
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+/* ---------- The door ---------- */
+
+.foot {
+  position: relative;
+  background: #03050d;
+}
+
+.door-stage {
+  height: 160vh;
+  height: 160svh;
+}
+
+.door {
+  --open: 0;
+  /* The doorway: how much of the wall is left beside and above it. */
+  --beside: calc((1 - var(--open)) * (50vw - min(21vw, 27svh)));
+  --above: calc((1 - var(--open)) * 15svh);
+  --round: calc((1 - var(--open)) * min(21vw, 27svh));
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background: linear-gradient(var(--ground), transparent 30%), url("./marble.svg") 40% 60% / cover, linear-gradient(100deg, #101c16, #1a2d24 50%, #0f1a15);
+}
+
+/* The floor of the hall, up to the sill. */
+.door::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 7svh;
+  background: linear-gradient(rgba(190, 210, 195, 0.35) 0 1px, transparent 1px), linear-gradient(#121512, #050706);
+}
+
+.outside {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(var(--above) var(--beside) calc((1 - var(--open)) * 7svh) round var(--round) var(--round) 0 0);
+  background: linear-gradient(#01040c, #04091a 45%);
+}
+
+/* The picture fills the window from below, and its night goes on above it. */
+.foot-scene {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: max(100vw, 100svh * 1.42);
+  transform: translateX(-50%) scale(calc(1.14 - 0.14 * var(--open)));
+  transform-origin: 50% 72%;
+}
+
+.foot-scene img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-mask: linear-gradient(transparent, #000 24%);
+  mask: linear-gradient(transparent, #000 24%);
+}
+
+.foot-scene i {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 240, 214, 0.95), rgba(255, 164, 58, 0.5) 30%, rgba(255, 140, 40, 0.13) 62%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+/* The light goes over from joint to joint, once, and stays on behind itself. */
+.crossed .foot-scene i {
+  opacity: 0.5;
+  animation: over 1.5s ease-out calc(0.5s + var(--i) * 0.19s) backwards;
+}
+
+@keyframes over {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+}
+
+/* The brass round the doorway. */
+.architrave {
+  position: absolute;
+  inset: calc(var(--above) - 13px) calc(var(--beside) - 13px) calc((1 - var(--open)) * 7svh);
+  border: 13px solid #a87b38;
+  border-bottom: 0;
+  border-radius: calc(var(--round) + 13px) calc(var(--round) + 13px) 0 0;
+  box-shadow: inset 0 0 0 2px #4c3311, inset 0 0 0 3px #e9c37b, inset 0 16px 30px rgba(0, 0, 0, 0.6), 0 0 0 1px #6d4a1b, 0 0 0 3px #f0cf8e, 0 0 0 5px #4c3311, 0 20px 50px 10px rgba(0, 0, 0, 0.6);
+}
+
+.farewell {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 12svh var(--side) 0;
+  opacity: clamp(0, (var(--open) - 0.88) * 9, 1);
+}
+
+.walk .foot-name {
+  max-width: none;
+  font-size: var(--title);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+
+.walk .foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 2rem;
+  max-width: none;
+  margin-top: 1.3rem;
+  font-size: var(--s1);
+  letter-spacing: -0.015em;
+}
+
+.foot-print {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap) calc(var(--gap) * 2);
+  padding: 2.4rem var(--side) 3rem;
+  background: #050607;
+  font-size: var(--s-1);
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.foot-print .file {
+  font: inherit;
+  white-space: normal;
+}
+
+@media (max-width: 899px) {
+  .sheet {
+    display: block;
+    margin-top: 2.2rem;
+  }
+
+  .sheet > div + div {
+    margin-top: 2.6rem;
+    padding: 1.3rem 0 0;
+    border: 0;
+    border-top: 3px solid var(--brass-line);
+  }
+
+  .door {
+    --beside: calc((1 - var(--open)) * 15vw);
+    --above: calc((1 - var(--open)) * 13svh);
+    --round: calc((1 - var(--open)) * 35vw);
+  }
+
+  .foot-scene {
+    width: 190vw;
+  }
+
+  .outside {
+    background: linear-gradient(#01040c, #050b1d 60%);
+  }
+
+  .farewell {
+    padding-top: 13svh;
+  }
+
+  .walk .foot-name {
+    font-size: var(--s5);
+  }
+
+  .foot-print {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+}
+
+.at-peace .door-stage {
+  height: auto;
+}
+
+.at-peace .door {
+  --open: 1;
+  position: relative;
+}
+
+.at-peace .foot-scene i {
+  opacity: 0.5;
+  animation: none;
+}

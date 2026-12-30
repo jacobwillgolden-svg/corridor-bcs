@@ -1,0 +1,165 @@
+/* The rooms below the hall: what they share. Three hands write here. Inter is the voice of the page, Gloock is what is engraved or
+   printed on a thing of the bank, sums above all, and the typewriter face is real code and nothing else. */
+
+@font-face {
+  font-family: Plate;
+  src: url("../fonts/plates.woff2?no-inline") format("woff2");
+  font-display: swap;
+}
+
+.walk {
+  /* One scale: 17 px, and each step a quarter more. */
+  --s-1: 0.875rem;
+  --s0: 1.0625rem;
+  --s1: 1.328rem;
+  --s2: 1.66rem;
+  --s3: 2.075rem;
+  --s4: 2.594rem;
+  --s5: 3.242rem;
+  --s6: 4.053rem;
+  --s7: 5.066rem;
+  --s8: 6.333rem;
+  --title: var(--s6);
+  --measure: 35rem; /* About 65 letters of the text's size. */
+
+  --side: max(6vw, calc(50vw - 54rem));
+  --gap: 28px;
+  --room: 8.5rem;
+
+  --plate: Plate, Georgia, "Times New Roman", serif;
+  --paper: #f3ead6;
+  --ink: #0c2a22;
+  --ink-soft: #3c544a;
+  --ink-red: #9b1c1c;
+  --feint: rgba(24, 74, 60, 0.17);
+  --brass-line: #a87b35;
+
+  position: relative;
+  overflow: clip; /* Nothing that lies askew makes the page wider. */
+  font-size: var(--s0);
+  font-variant-numeric: normal; /* Figures of one width would make every hyphen as wide as they are. */
+  line-height: 1.55;
+}
+
+.room {
+  position: relative;
+  padding: var(--room) var(--side);
+}
+
+.walk h2 {
+  max-width: 15em;
+  margin: 0;
+  font-size: var(--title);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.walk h3 {
+  margin: 0;
+  font-size: var(--s2);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.walk p {
+  margin: 0;
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+
+.walk a {
+  color: var(--brass);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.walk a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.room-lead {
+  margin-top: 28px !important;
+  color: var(--muted);
+}
+
+.small-print {
+  font-size: var(--s-1);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* A thing to press that is a line of text, and still as large as a thumb. */
+.walk .line-button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brass);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.walk .line-button:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* A brass moulding: four rings, each lit from above left. Their corners meet as a joiner would cut them. */
+.brass {
+  border: 3px solid;
+  border-color: #f2d08d #a37532 #6d4a1b #cfa159;
+  border-radius: 2px;
+  box-shadow: 0 1px 0 #2a1b08, 0 30px 60px -18px rgba(0, 0, 0, 0.85), 0 10px 18px rgba(0, 0, 0, 0.5);
+}
+
+.brass > .brass-in {
+  position: relative;
+  border: 13px solid;
+  border-color: #b98a43 #86602a #c2924a #9b7033;
+}
+
+.brass > .brass-in::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: -4px;
+  border: 4px solid;
+  border-color: #4c3311 #d8ab62 #f0cf8e #5e401a;
+  box-shadow: inset 0 14px 26px rgba(0, 0, 0, 0.6), inset 0 0 5px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+@media (min-width: 1700px) and (min-height: 860px) {
+  .walk {
+    --title: var(--s7);
+    --room: 10.5rem;
+  }
+}
+
+@media (max-width: 1099px) {
+  .walk {
+    --title: var(--s5);
+    --room: 6.5rem;
+  }
+}
+
+@media (max-width: 899px) {
+  .walk {
+    --title: var(--s4);
+    --side: var(--phone-pad);
+    --gap: 16px;
+    --room: 5rem;
+  }
+
+  .walk h2 {
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+  }
+
+  .room-lead {
+    margin-top: 20px !important;
+  }
+}
