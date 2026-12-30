@@ -49,6 +49,10 @@ def price_line(metals: list[str] | tuple[str, ...] = METALS) -> str:
     return " ".join(said)
 
 
+def kilo_line(metal: str) -> str:
+    return f"{NAMES[metal].capitalize()} is {dollars(prices.a_unit(metal, 'kg'))} a kilogram."
+
+
 def worth_line(metal: str, weight: int, unit: str) -> str:
     """"How much is 10 grams of gold?" Without a quote, so nothing can be bought on it."""
     price = prices.a_unit(metal, unit)

@@ -190,6 +190,12 @@ The tests of a call that the model leads run only with the switch on, and by the
 (cd backend && AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_lead.py tests/test_lead_says.py tests/test_lead_attack.py tests/test_no_long_pauses.py tests/test_out_of_order.py)
 ```
 
+Gold and silver (`METALS`) have a run of their own beside the ones above, for a call that the model leads:
+
+```sh
+(cd backend && METALS=1 AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_metals_lead.py)
+```
+
 `npm run test:page` opens the built page in a real browser. It needs Playwright, which the page itself doesn't:
 
 ```sh
@@ -215,6 +221,7 @@ All settings are environment variables. `.env.example` lists the common ones.
 | --- | --- | --- |
 | `GEMINI_API_KEY` | empty | Without it, calls use the script. |
 | `AGENT_LEADS` | empty | `1` lets the model lead live calls. It needs a restart. |
+| `METALS` | empty | `1` lets callers buy and sell gold and silver by weight for dollars. It needs a restart. [How it works](handover/gold-and-silver.md). |
 | `FAKE_MODEL` | off | `1` forces the local fake even when a key is set, and fixed demo rates with it. |
 | `LIVE_RATES` | on | `0` uses fixed demo rates and makes no rate requests. |
 | `LIVE_MINUTES_PER_DAY` | 60 | Minutes of live Gemini calls a day, for all visitors together. |

@@ -106,7 +106,7 @@ class Desk:
         at_work = at_work or bool(self.spoken_of) and not elsewhere and bool(ears.kind_of(text))
         asked = at_work and bool(_ASKED_MUCH.search(question)) or self.bare is not None and known
         numbers = frozenset(theirs)
-        heard = self.heard = ears.hear(text, overheard, at_work, asked, numbers, known)
+        heard = self.heard = ears.hear(text, overheard, at_work, asked, numbers, known, recent=bool(self.spoken_of) and not elsewhere)
         if heard.metal and heard.asks != "not that":
             self.spoken_of = heard.metal
         if self.last_done[0] and not (self.at_hand or elsewhere or heard.amount or heard.metal) and _THE_SAME.search(text):
@@ -151,6 +151,8 @@ class Desk:
             self.clear()
         self.at_hand = True
         self.kind = heard.kind or self.kind
+        if fresh and heard.more and self.last_done[0]:  # "Ten more grams", right after they've bought some.
+            self.kind, self.metal = self.kind or self.last_done[0], heard.metal or self.last_done[1]
         self.metal = heard.metal or self.metal or (self.spoken_of if _REFERS.search(text) or fresh and heard.amount else "")
         self.later = heard.later or self.later
         if fresh and not heard.amount and self.asked_about and _REFERS.search(text) and heard.metal in ("", self.asked_about.metal):
@@ -427,6 +429,8 @@ def _tells(policy: MetalPolicy, desk: Desk, text: str) -> str:
         if heard.cents and metal:
             return words.for_dollars_line(metal, heard.cents)
         weight = heard.weight()
+        if heard.unit == "kg" and metal and heard.number == 1:
+            return words.kilo_line(metal)
         return words.worth_line(metal, weight, heard.unit) if weight and metal and heard.number != 1 else words.price_line(both)
     if not heard.asks and _IS_IT_DONE.search(text) and (desk.at_hand or policy.prepared):
         return "Nothing has moved yet."
@@ -644,7 +648,7 @@ def and_the_metal(session: CallSession, line: str) -> str:
     from app.guard import sentences
     from app.metals.policy import MetalPolicy
     from app.metals.words import THIS_TOO
-    from app.script import CAN_DO
+    from app.script import CAN_DO, NOT_FOLLOWED, NOT_FOLLOWED_AGAIN
 
     policy = session.policy
     if session.turn or not isinstance(policy, MetalPolicy) or policy.metal.answered:
@@ -663,7 +667,7 @@ def and_the_metal(session: CallSession, line: str) -> str:
     if policy.prepared and is_metal(policy.prepared) and GOODBYE not in line and HANDED_OVER not in line:
         ready, again = _ready(session.state, desk)
         if ready:
-            kept = [part for part in sentences(line) if not part.endswith("?")]
+            kept = [part for part in sentences(line) if not part.endswith("?") and part not in (NOT_FOLLOWED, NOT_FOLLOWED_AGAIN)]
             line, added = _say(*kept, again), _say(added, again)
     desk.ours = set(sentences(added)) if added else set()
     session.guard.claims.our_words |= desk.ours

@@ -594,6 +594,31 @@ def test_two_wishes_in_one_breath_are_done_one_after_the_other(call):
     assert one.moved[1:] == [(SELL, SILVER, 5 * OZ)]
 
 
+def test_sell_the_one_to_buy_the_other(call):
+    one = call()
+    assert one.says("I want to sell my gold to buy silver") == words.ASK_MUCH
+    assert "sell all your gold, 20 grams," in one.says("all of it")
+    assert one.says("yes").endswith(words.ASK_MUCH)
+    assert "buy 5 troy ounces of silver" in one.says("5 ounces")
+
+
+def test_ten_more_right_after(call):
+    one = call()
+    one.says("buy 3 grams of gold")
+    one.says("yes")
+    assert "buy 10 grams of gold" in one.says("could you put ten more grams on top?")
+    assert one.says("can I get it delivered to London?").startswith(words.NOT_THAT)
+
+
+def test_what_they_ask_right_after_is_about_the_metal(call):
+    one = call()
+    one.says("buy 3 grams of gold")
+    one.says("yes")
+    assert one.says("Can I get it delivered to London?") == words.NOT_THAT
+    assert one.says("Will it go up?").startswith("I can't tell you what to buy or when.")
+    assert one.says("Is there a fee?").startswith("The fee is half a percent")
+
+
 def test_yes_and_another_one(call):
     one = call()
     one.says("buy 5 grams of gold")

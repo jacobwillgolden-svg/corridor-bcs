@@ -87,7 +87,7 @@ class MetalPolicy(PolicyEngine):
             return PolicyResult(False, NO_METAL, stage=self.stage)
         unit = unit if unit in weights.UNITS else self.traded.get(metal, (0, "g"))[1]
         price = prices.a_unit(metal, unit, found := prices.get_prices().quote(metal))
-        everything = False
+        everything, by_share = False, share is not None
         if share is not None:
             if not self.verified or not self.customer:
                 self.asked_for = {**about, "share": str(share), "worth": 0.0}
@@ -121,7 +121,7 @@ class MetalPolicy(PolicyEngine):
             "destination_name": "", "amount_usd": worth / 100, "send_currency": "USD", "receive_currency": "USD", "fee_usd": fee / 100,
             "receive_amount": worth / 100 if kind == BUY else total / 100, "eta_minutes": 0, "rate": price / 100,
             "rate_source": found["source"], "rate_as_of": found["as_of"], "created_at": now, "expires_at": now + self.quote_ttl_seconds,
-            **about, "price_usd": price / 100, "price_said": f"{words.dollars(price)} {weights.A_UNIT[unit]}", "total_usd": total / 100, "all_of_it": everything, "in_dollars": cents is not None,
+            **about, "price_usd": price / 100, "price_said": f"{words.dollars(price)} {weights.A_UNIT[unit]}", "total_usd": total / 100, "all_of_it": everything, "by": "share" if by_share else "dollars" if cents is not None else "weight",
         }
         self.payments._quotes[quote["quote_id"]] = quote
         return self._quoted(dict(quote))
@@ -229,8 +229,8 @@ class MetalPolicy(PolicyEngine):
         assert self.customer is not None
         metal, weight = quote["metal"], quote["weight"]
         usual = vault.USUAL.get(str(self.customer["customer_id"]), {}).get(metal) or self.traded.get(metal)
-        far_less = usual and not quote["in_dollars"] and weight * vault.FAR_LESS <= usual[0]  # Fifty dollars are fifty dollars, whatever they weigh.
-        if quote["all_of_it"] or not usual or not far_less and weight < usual[0] * vault.FAR_MORE:
+        far_less = usual and quote["by"] == "weight" and weight * vault.FAR_LESS <= usual[0]  # Fifty dollars are fifty dollars, whatever they weigh.
+        if quote["by"] == "share" or not usual or not far_less and weight < usual[0] * vault.FAR_MORE:
             return ""
         in_grams = f", which is {weights.said(weight, 'g')}" if quote["unit"] != "g" else ""
         return f"Check the weight: this is {weights.said(weight, quote['unit'])}{in_grams}, and you mostly trade about {weights.said(*usual)} of {NAMES[metal]} at a time."

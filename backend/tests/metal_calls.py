@@ -9,9 +9,12 @@ import random
 import re
 import time
 from fractions import Fraction
+from types import SimpleNamespace
 
 from app import metals
+from app.calls import drop_call, register_call, run_payment_tool
 from app.fake_gemini import start_fake
+from app.metals import desk
 from tests.test_backup import Caller
 
 IDS = {"CUST-1001": "4412", "CUST-1004": "1188"}
@@ -202,6 +205,55 @@ class Watched:
         if len(times) != len(set(times)):
             self.faults.append("one yes moved more than one")
         return self.faults
+
+
+class Fast(Watched):
+    """The same without the session around it: only what is heard, the rules and the clerk's words. Thousands of calls in a minute."""
+
+    def __init__(self, seed):
+        self.rng = random.Random(seed)
+        self.said, self.heard, self.faults, self.moved, self.who, self.shown_at, self.wish = [], [], [], [], "", {}, None
+        self.state = register_call(f"fast-{seed}")
+        self.clock = self.state.policy.clock = self.state.payments._clock = Clock()
+        self.customers, creates = self.state.policy.crm._customers, self.state.payments.create_transfer
+
+        def create_transfer(transfer):
+            made = creates(transfer)
+            self.moved.append((dict(made), list(self.said), list(self.heard), {}))
+            return made
+
+        self.state.payments.create_transfer = create_transfer
+        self.caller = SimpleNamespace(session=SimpleNamespace(line=""))
+
+    async def hello(self):
+        return self._speaks("Payments desk. Who's calling?", True)
+
+    async def hang_up(self):
+        drop_call(self.state)
+
+    def _speaks(self, line, hears):
+        policy = self.state.policy
+        self.caller.session.line = line
+        policy.record_agent_speech(line)
+        policy.mark_readback_played(cut=not hears)
+        if hears:
+            self.heard.append((len(self.said), line))
+        return line
+
+    async def says(self, *lines, hears=True):
+        line = ""
+        for at, said in enumerate(lines):
+            self.said.append(said)
+            self.shown_at[len(self.said)] = self.who
+            self.state.record_caller(said)
+            policy = self.state.policy
+            if ids := re.search(r"I'm (CUST-\d+) and the last four is (\d+)", said):
+                run_payment_tool(self.state.session_id, "verify_caller", {"customer_id": ids[1], "phone_last4": ids[2]})
+                policy.metal.changed = policy.verified
+            self.state.talking = lambda at=at: at + 1 < len(lines)  # The next line is there already.
+            line = desk.reply(self.state, policy.caller_turns[-1]) if policy.verified or not ids else None
+            line = self._speaks(line or "Something about something else.", hears)
+        return line
 
 
 def wish(rng):

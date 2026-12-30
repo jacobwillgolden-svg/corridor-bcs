@@ -156,7 +156,7 @@ _GRAND = re.compile(rf"\b({_NUMBER}|a) grands?\b(?! (?:total|piano|mother|father
 _OF_METAL = re.compile(rf"(?<![\w.,$-])({_NUMBER})(?: (?:worth )?of)?(?: (?:my|the))? (?:{_METAL})\b", _I)
 _ONLY_A_NUMBER = re.compile(rf"\W*(?:(?:just|only|about|um+|uh+|well|ok|okay|yes|yeah|no|let's (?:do|say)|make it|say|i'd say|i said|i want|please|the|more like|it's|then|now)\W+)*(?:{_NUMBER})(?:\W+(?:please|then|now|instead|thanks?|thank you))*\W*", _I)
 _ANOTHER_NUMBER = re.compile(r"\b(?:make|change|instead|actually|rather|no|wait|sorry|only|just|want|say|said|meant|let's|how about|what about|buy|sell)\b", _I)
-_AND = re.compile(r"(?:,|\.|;)?\s*\b(?:and then|and also|and|then|plus|also|as well as|after that)\b\s*|[.;]\s+", _I)
+_AND = re.compile(r"(?:,|\.|;)?\s*\b(?:and then|and also|and|then|plus|also|as well as|after that|so (?:that )?i can|to(?= (?:buy|sell)\b))\b\s*|[.;]\s+", _I)
 _POUNDS = re.compile(rf"\b{_NUMBER} (?:pounds?|lbs?|stones?|carats?|karats?|tons?|tonnes?|bars?|ingots?|coins?)\b(?: (?:of )?(?:{_METAL}))?|\b(?:pounds?|lbs?|carats?|bars?|ingots?) of (?:{_METAL})\b", _I)
 _OTHERS = re.compile(r"\b(?:platinum|palladium|copper|rhodium|diamonds?|bronze|nickel)\b", _I)
 
@@ -182,7 +182,7 @@ _PRICE = re.compile(
     rf"\bhow much (?:is|are|for|does|would|do|did)\b|\bprices?\b|\bwhat(?:'s| is| are| does| do| would)\b(?:[^.?!]|\.(?=\d))*\b(?:worth|cost|at|going for|trading|today|now|rate)\b|\bwhat(?:'s| is) (?:an? |one |the )?(?:price|rate|spot|{_METAL}|{_UNIT})\b|\brate\b|\b(?:trading|going) (?:at|for)\b|\bworth\b(?=[^.!]*\?)|"
     rf"\bhow(?:'s| is) (?:{_METAL})\b|\bhow (?:much|many) (?:{_METAL}|{_UNIT})\b(?:[^.?!]|\.(?=\d))*\b(?:can|could|would|do) (?:i|\$?\d[\d,]*|{_NUMBER})\b(?:[^.?!]|\.(?=\d))*\b(?:get|buy|for)\b|\bhow (?:much|many) (?:{_METAL}|{_UNIT})\b(?:[^.?!]|\.(?=\d))*\bfor\b", _I
 )
-_FEE = re.compile(r"\b(?:fees?|commission|charges?|spread|what does it cost|costs? extra|on top)\b", _I)
+_FEE = re.compile(r"\b(?:fees?|commission|charges?|spread|what does it cost|costs? extra|(?:anything|something|what|how much) (?:comes? |goes? |is )?on top)\b", _I)
 _QUESTION = re.compile(r"\?\W*$|^\W*(?:(?:so|and|but|oh|ok|okay|well|then|hi|hello|yes|no|sorry|wait)\W+)*(?:what|how|which|who|where|when|why|is|are|does|do i|do you|did|will|would|should|am i)\b", _I)
 _CAN_YOU = re.compile(r"\b(?:can|could|would|will|may) (?:you|we|i)\b", _I)
 
@@ -274,16 +274,16 @@ def _share(text: str) -> Fraction | None:
     return Fraction(1) if _ALL.search(text) else None
 
 
-def hear(text: str, overheard: str = "", at_work: bool = False, asked: bool = False, theirs: frozenset[str] = frozenset(), known: bool = True) -> Heard:
+def hear(text: str, overheard: str = "", at_work: bool = False, asked: bool = False, theirs: frozenset[str] = frozenset(), known: bool = True, recent: bool = False) -> Heard:
     """`overheard`: the same words before they were tidied up. `at_work`: a trade is being talked about. `asked`: he asked how much, so a number
     alone is an answer. `theirs`: their ID and the digits of their phone, which are no amount. `known`: he knows who they are, so a number that he hasn't
-    asked for isn't one of those."""
+    asked for isn't one of those. `recent`: metal is what they spoke of last, so "will it go up?" asks about that."""
     whole = mended(text)
     if at_work and (also := _YES_AND.match(whole)) and any(_parts(whole[also.end() :])):  # "Yes, and 5 ounces of silver." That's another one.
         return Heard(text=whole, later=whole[also.end() :], also=True, named=tuple(metals_in(whole)), of_metal=True)
     text, later = _two(whole)
-    heard = Heard(text=text, later=later, named=tuple(metals_in(whole)), question=bool(_QUESTION.search(whole)) and not (_CAN_YOU.search(whole) and (kind_of(whole) or _SENDS_IT.search(whole))))
-    heard.asks = _asks(whole, at_work)
+    heard = Heard(text=text, later=later, named=tuple(metals_in(whole)), question=bool(_QUESTION.search(whole)) and not (_CAN_YOU.search(whole) and (kind_of(whole) or _SENDS_IT.search(whole) or _WEIGHT.search(plain(whole)))))
+    heard.asks = _asks(whole, at_work) or (_asks_of_it(whole) if recent else "")
     said = _NOT_THIS.sub(" ", text)
     if not (metals_in(said) or weighed(plain(said)) or kind_of(said) or extract_numbers(said)) and _NOT_THIS.search(text):
         other = metals_in(text)
@@ -393,6 +393,12 @@ def _asks(text: str, at_work: bool) -> str:
     if _FEE.search(text) and _QUESTION.search(text) and (at_work or named):
         return "fee"
     return ""
+
+
+def _asks_of_it(text: str) -> str:
+    """"Can I get it delivered?" "Is there a fee?" Right after a trade."""
+    found = _asks(text, True)
+    return found if found in ("advice", "not that", "storage", "real") or found == "fee" and _QUESTION.search(text) else ""
 
 
 # ---- Held against what he has read out ----

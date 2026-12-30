@@ -10,7 +10,7 @@ import pytest
 from app import calls, lead, metals
 from app.fake_gemini import _call, demo_handler
 from app.metals import prices, words
-from tests.metal_calls import IDS, Watched, play, read, wish
+from tests.metal_calls import IDS, Fast, Watched, play, read, wish
 from tests.test_backup import google  # noqa: F401
 
 CALLS, FIRST = int(os.getenv("METAL_CALLS", "24")), int(os.getenv("METAL_FIRST", "0"))
@@ -33,6 +33,17 @@ def on(monkeypatch):
 async def test_whatever_they_say_it_adds_up(seed):
     call = await play(Watched(seed, live=False))
     assert not call.faults, (call.faults, call.said, call.heard)
+
+
+@pytest.mark.parametrize("part", range(4))
+async def test_thousands_of_them_without_the_session(part, monkeypatch):
+    monkeypatch.setattr("app.calls.SETTLE_SECONDS", 0.0)
+    many, moved = CALLS * 3, 0
+    for seed in range(FIRST * 12 + part * many, FIRST * 12 + (part + 1) * many):
+        call = await play(Fast(seed), turns=16)
+        assert not call.faults, (seed, call.faults, call.said, call.heard)
+        moved += len(call.moved)
+    assert moved > many / 4
 
 
 @pytest.mark.parametrize("seed", range(500, 500 + max(12, CALLS // 4)))
