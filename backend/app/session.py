@@ -163,6 +163,26 @@ def _the_callers(heard: str, line: str, left: float) -> str:
     return heard if end < len(spoken) and len(_plain(" ".join(spoken[:end]))) > 5 else " ".join(spoken[end:])
 
 
+_NUMBER = rf"(?:\d[\d.,]*|\b(?:{'|'.join((*spoken._SMALL, *spoken._TENS))}|nought|hundred|thousand|million|billion|grand|half|quarters?|point)\b)"
+_IN_A_SUM = re.compile(rf"(?:{_NUMBER}|{_NUMBER} (?:and|a|and a))[\s,-]*$", re.IGNORECASE)
+_NOT_IN_ONE = re.compile(r"(?:\blast (?:four|4)|\b(?:this|that|new|other|another|which|first|saved) one)[\s,-]*$|[.?!]\s*$", re.IGNORECASE)
+_GOES_ON = re.compile(rf"\W*(?:(?:and )?(?:a )?(?<!\$){_NUMBER}|(?:dollars?|bucks|cents?|percent|usd[tc]?|btc|eth|bitcoins?|ether|coins?)\b)", re.IGNORECASE)
+_A_SCALE_FIRST = re.compile(r"\W*(?:hundred|thousand|million|billion|grand|k)\b", re.IGNORECASE)
+_CENTS_NEXT = re.compile(rf"\W*(?:and )?{_NUMBER}(?:[ -]{_NUMBER})?(?: cents?\b|\W*$)", re.IGNORECASE)
+
+
+def _cuts_a_sum(whole: str, theirs: str) -> bool:
+    """Whether what was taken off as his own ends inside a sum that goes on in theirs. Then nobody knows whose words it's made of."""
+    if not theirs or theirs == whole or not whole.endswith(theirs):
+        return False
+    his = whole[: len(whole) - len(theirs)]
+    if _NOT_IN_ONE.search(his):
+        return False
+    if _A_SCALE_FIRST.match(theirs) or _IN_A_SUM.search(his) and _GOES_ON.match(theirs):
+        return True
+    return bool(re.search(r"\bdollars?(?: and)?[\s,]*$", his, re.IGNORECASE) and _CENTS_NEXT.match(theirs))
+
+
 def _words_or_none(task: asyncio.Task) -> str | None:
     return None if task.cancelled() or task.exception() else task.result()
 
@@ -831,6 +851,11 @@ class CallSession:
                 return
             await self._barge_in()
             if how.aside and not self._room_for_a_turn():
+                return
+            if _cuts_a_sum(whole, text):
+                self._not_read_out()  # It may have been another amount, so no yes counts before he has read it out again.
+                self.unwritten.discard(writing)
+                await self._ask_again(MISHEARD, "some of a sum said over him may have been his own voice", how.noisy)
                 return
         elif text and (self.speaking or self.answering) and await self._still_his_turn(text, MORE_TO_COME, how):
             return  # Said while he was still thinking, and he has begun since. An "okay" doesn't cut him off.
