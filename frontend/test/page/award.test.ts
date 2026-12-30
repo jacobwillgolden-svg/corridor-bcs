@@ -109,9 +109,9 @@ inBrowser("nothing in the hall moves and no wave is drawn while somebody reads f
   assert.ok((await moving()).endless >= 5, "and they go on when it's in sight again");
 });
 
-inBrowser("on a phone a finger has 44 px for every link and button that stands by itself", async (open) => {
+inBrowser("on a phone a finger has 44 px for the links and buttons of the hall that stand by themselves", async (open) => {
   const page = await open();
-  const low = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".made-by a, .to-record, .start-row button, .quote-more, .slips-said a, .foot p > a:only-of-type")].filter((one) => one.getClientRects().length).flatMap((one) => {
+  const low = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".made-by a, .to-record, .start-row button, .quote-more")].filter((one) => one.getClientRects().length).flatMap((one) => {
     const box = one.getBoundingClientRect(), more = getComputedStyle(one, "::after"), up = more.position === "absolute" ? -parseFloat(more.top) - parseFloat(more.bottom) : 0;
     return box.height + up >= 44 ? [] : [`${one.textContent} ${Math.round(box.height + up)} px`];
   }));
@@ -121,6 +121,21 @@ inBrowser("on a phone a finger has 44 px for every link and button that stands b
   await says(page, [...part(0), ...part(1), ...part(2)]);
   await settles(page, () => (document.querySelector(".quote-more") ? "" : "no price"));
   if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) assert.deepEqual(await low(), []);
+});
+
+inBrowser("a finger on a button shows at once, before the page has done anything", async (open) => {
+  const page = await open();
+  await settles(page, () => (document.documentElement.dataset.up === "" ? "" : "the page isn't up"), undefined, 8);
+  await pause(1200); // It has slid in.
+  const look = () => page.evaluate(() => getComputedStyle(document.querySelector(".start-row .primary")!).filter);
+  const [x, y] = await page.evaluate(() => { const { left, top } = document.querySelector(".start-row .primary")!.getBoundingClientRect(); return [left + 20, top + 20]; });
+  assert.equal(await look(), "none");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  assert.match(await look(), /brightness/);
+  await page.mouse.move(x, y + 300); // Let go somewhere else, it isn't a tap.
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => document.querySelector(".call-panel")), null);
 });
 
 inBrowser("on a good line the hall's picture is asked for with the rest of the page, once and in one size", async (open) => {

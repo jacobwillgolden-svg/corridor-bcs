@@ -71,29 +71,6 @@ input::placeholder {
   margin-top: var(--space-2);
 }
 
-/* Nobody sees the hall while they read below, so its clocks and lights wait (App.tsx). */
-.hero[data-unseen] *,
-.hero[data-unseen] *::after {
-  animation-play-state: paused !important;
-}
-
-/* Links that stand by themselves get as much room for a finger as a button. Nothing of it is seen. */
-@media (pointer: coarse) {
-  .quote-more,
-  .slips-said a,
-  .foot p > a:only-of-type {
-    position: relative;
-  }
-
-  .quote-more::after,
-  .slips-said a::after,
-  .foot p > a:only-of-type::after {
-    content: "";
-    position: absolute;
-    inset: -14px -8px;
-  }
-}
-
 /* Where the rest of the page goes once it is here (sections/Below.tsx). */
 .below {
   min-height: 100svh;
@@ -209,10 +186,8 @@ select {
   background: transparent;
 }
 
-@media (hover: hover) { /* On a phone the last one that was tapped would stay lit. */
-  .country-group button:hover {
-    border-color: rgba(243, 199, 119, 0.55);
-  }
+.country-group button:hover {
+  border-color: rgba(243, 199, 119, 0.55);
 }
 
 .country-group button[aria-pressed="true"] {

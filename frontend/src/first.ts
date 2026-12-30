@@ -56,6 +56,9 @@ const drawn = app.then(async ({ start }) => {
   start();
 });
 
+// An iPhone shows a button as pressed only on a page that listens for fingers.
+document.addEventListener("touchstart", () => undefined, { passive: true });
+
 /** The card for a call that begins before the page is up. */
 const card = () => document.getElementById("calling")!;
 const words = () => card().querySelector("p")!;
