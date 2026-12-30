@@ -5,7 +5,7 @@ someone you know. The clerk picks the most reliable way to send it and catches s
 
 **[Talk to the clerk](https://corridor-bcs.up.railway.app/)**, or type to him. Everything is made up, and so is the ID you need: it's on the page.
 
-[![The clerk, a man folded out of paper, on a field of shredded paper under a chain of paper blocks](frontend/public/og.jpg)](https://corridor-bcs.up.railway.app/)
+[![A red telephone on the marble counter of a banking hall at sunset](frontend/public/og-hall.jpg)](https://corridor-bcs.up.railway.app/)
 
 **The AI talks. Code decides.** The model can only ask for a tool: check the caller, quote, prepare, send or swap, look up a
 payment, or hand over to a person. When [it leads the call](#when-the-model-leads-the-call), it can also compare the ways to send,
@@ -276,7 +276,7 @@ in writing.
 page at once, and only a call waits for the desk.
 
 Measured at 1.5 Mbit/s with 300 ms there and back and 2% of the packets lost, on a slowed processor, in Chromium and WebKit.
-Each number is the middle of five runs:
+Each number is the middle of five runs. They are from before the banking hall and haven't been measured again since:
 
 | | Before | Now |
 | --- | --- | --- |
@@ -295,12 +295,12 @@ It shows the picture first, and fetches the model when there's room for it. The 
 
 ```tsx
 const { ref, near } = useNear<HTMLDivElement>();
-<div ref={ref} className="coin">
-  <Scene near={near} still={{ phone: [coinAvif, coinWebp] }} scene={() => import("./coin").then((found) => found.drawCoin)} />
+<div ref={ref} className="model">
+  <Scene near={near} still={{ phone: [modelAvif, modelWebp] }} scene={() => import("./model").then((found) => found.drawModel)} />
 </div>
 ```
 
-`drawCoin` gets a canvas and gives back an object with `dispose()`. Three tools make the files that go with the scenes:
+`drawModel` gets a canvas and gives back an object with `dispose()`. Three tools make the files that go with the scenes:
 `tools/stills.py` makes their still pictures, `tools/models.ts` works out the small file of the paper block, and
 `tools/fonts.py` cuts the fonts down to the letters that are used.
 
@@ -340,8 +340,9 @@ Not covered: the cost of speech to text and of the voice. The model's cost is an
 ## Credits
 
 With thanks to [The Sovereign Chain](https://thesovereignchain.com/), whose work on cross-border payments inspired this
-project. The walkthrough of the five checks is inspired by CorgiMix's AttuneDH. Country outlines are from Natural Earth
-(public domain). Rates come from [Frankfurter](https://frankfurter.dev), one a day. For bitcoin and ether that's its average of
+project. The walkthrough of the five checks is inspired by CorgiMix's AttuneDH.
+The old banknotes are in the public domain. Where each picture of them comes from is in [design/notes.md](design/notes.md).
+Rates come from [Frankfurter](https://frankfurter.dev), one a day. For bitcoin and ether that's its average of
 [Coin Metrics](https://coinmetrics.io/community-network-data/) ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)),
 the Swiss Federal Tax Administration and the Japanese association JVCEA, and mostly from the day before. USDT and USDC have a made-up
 price near a dollar: their only source there is for non-commercial use.

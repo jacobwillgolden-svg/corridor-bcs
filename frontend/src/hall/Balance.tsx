@@ -25,6 +25,7 @@ export function Balance({ of, state, sun = false }: { of: Weighed; state: "open"
       </div>
       <div className="pan left">
         <Piece name={`balance/pan-left${lit}`} />
+        <Piece name={`balance/pan-left-loaded${lit}`} className="weighed" />
         {coin(of.coin)}
       </div>
       <div className="pan right">
