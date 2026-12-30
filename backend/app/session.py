@@ -349,6 +349,7 @@ class CallSession:
                     "type": "ready",
                     "seconds": self.call_seconds,
                     "quote_seconds": QUOTE_TTL_SECONDS,
+                    "now": self.policy.clock.now(),  # The price ends by our clock, and a visitor's may be minutes off.
                     "live": self.live,
                     "mode": "live" if self.live else "backup" if backup else "demo",
                     "mic": self.hears,
