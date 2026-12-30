@@ -17,6 +17,7 @@ const SHEETS = { wide: { width: 1920, height: 1080 }, tall: { width: 720, height
 
 /** How far the camera goes after the cursor and the page, in pixels at the front edge. Small: it's a glance, not a ride. */
 const GLANCE = { x: 15, y: 7 };
+const LANDS = 320; // Milliseconds from when a note is let go until it lies there, as its spring has it.
 const HANDED = 0.19; // As far along the camera's way the call's picture has taken over.
 const HOVERS = 0.16; // The receiver is off already, and the counter isn't here yet.
 
@@ -125,8 +126,12 @@ export function stage(hall: HTMLElement): Stage {
 
     if (!(soft === 1 && covers) && kind) {
       const room = 1 + 0.012, page = scroll.value, w = hall.clientWidth, h = hall.clientHeight;
-      const shift = (much: number, sinks: number) => `translate3d(${(-eye.x * much - w * (room - 1) * 0.72).toFixed(2)}px, ${(eye.y * much + page * sinks - h * (room - 1) * 0.8).toFixed(2)}px, 0) scale(${room})`;
-      set(far, "transform", shift(0.22, 0.13));
+      // As the camera goes back from the telephone, the hall far behind it hardly gets smaller. `back`: by how much it is made larger again.
+      const shift = (much: number, sinks: number, back = 1) => {
+        const size = room * back, [px, py] = [own.x * (1 - back), own.y * (1 - back)];
+        return `translate3d(${(px - eye.x * much - w * (room - 1) * 0.72).toFixed(2)}px, ${(py + eye.y * much + page * sinks - h * (room - 1) * 0.8).toFixed(2)}px, 0) scale(${size.toFixed(5)})`;
+      };
+      set(far, "transform", shift(0.22, 0.13, own.size / Math.max(at.size, least)));
       set(near, "transform", shift(0.85, 0.06));
       for (const part of hall.querySelectorAll<HTMLElement>(".sheet")) set(part, "transform", `translate(${one.left.toFixed(2)}px, ${one.top.toFixed(2)}px) scale(${one.scale.toFixed(5)})`);
       const { receiver, cord } = lifted(kind, kind, hand.value);
@@ -270,7 +275,11 @@ export function stage(hall: HTMLElement): Stage {
     tell("light-lands", [...hall.querySelectorAll(".sun")].indexOf(sun), 0.2);
   };
   hall.addEventListener("transitionend", lands, listen);
-  hall.addEventListener("animationend", (event) => event.animationName === "dealt" && tell("note-dealt", Number((event.target as HTMLElement).dataset.n ?? 0), 0.3), listen);
+  hall.addEventListener("animationstart", (event) => {
+    if (event.animationName !== "dealt") return;
+    const n = [...hall.querySelectorAll(".dealt > picture > .piece, .dealt > .own-paper")].indexOf(event.target as HTMLElement);
+    window.setTimeout(tell, LANDS, "note-dealt", n, 0.3);
+  }, listen);
   void dressFirst().catch(warn);
   shade = getComputedStyle(hero?.querySelector(".hero-shade") ?? hall).backgroundImage;
   draw();
@@ -283,7 +292,6 @@ export function stage(hall: HTMLElement): Stage {
       lead.target = push.target = next.onCall && next.here ? 1 : 0;
       hand.target = next.onCall ? (next.here ? 1 : HOVERS) : 0;
       if (next.onCall !== before.onCall) {
-        tell(next.onCall ? "lifting" : "hanging-up");
         if (next.onCall) hand.speed = Math.max(hand.speed, 1.2); // It answers the tap at once.
         scroll.target = 0;
         words(next.onCall);

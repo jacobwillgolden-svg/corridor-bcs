@@ -47,7 +47,7 @@ const WAVES = Array.from({ length: 9 }, (_, j) =>
 /** Our own paper, for a country without a note: the sum itself. No portrait, no arms, nothing that looks like that country's money. */
 function Paper({ sum, money }: { sum: string; money: string }) {
   return (
-    <svg className="own-paper" data-n="6" width="660" height="270" viewBox="0 0 660 270" style={{ transform: matrixTo(660, 270, PAPER) }}>
+    <svg className="own-paper" width="660" height="270" viewBox="0 0 660 270" style={{ transform: matrixTo(660, 270, PAPER) }}>
       <rect width="660" height="270" fill="#efe6d0" />
       <g fill="none" stroke="#1d4a3c">
         <path d={WAVES} strokeWidth="1.4" opacity=".34" />

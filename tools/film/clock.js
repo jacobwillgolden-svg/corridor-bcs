@@ -31,7 +31,7 @@
     for (const one of document.getAnimations()) {
       if (!held.has(one)) continue;
       const end = one.effect?.getComputedTiming().endTime ?? 0, at = Number(one.currentTime ?? 0) + ms * one.playbackRate;
-      if (one.playbackRate > 0 ? at >= end : at <= 0) {
+      if (one.playbackRate > 0 ? at >= end - 0.5 : at <= 0.5) { // A hair before its end, or the browser drops it there without a word.
         held.delete(one);
         one.finish();
       } else one.currentTime = at;

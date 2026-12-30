@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { Gates } from "../hall/gates";
+import { SHUT, type Gates } from "../hall/gates";
 import { useReducedMotion } from "../ui/motion";
 import { stillness } from "./frame";
 import { tell } from "./moments";
-import { isCalm, shotOf } from "./shots";
+import { isCalm, newsOf, shotOf, type Seen } from "./shots";
 import { stage, type Stage } from "./stage";
 
 /** Tells the scene what the call has come to. The hall's file for a call uses it (hall/Counter.tsx), so all of the scene comes with that file, and a page
@@ -12,6 +12,7 @@ export function useShots({ inside, onCall, here, gates, speaks, still }: { insid
   const made = useRef<Stage | null>(null);
   const less = useReducedMotion();
   const shot = shotOf({ onCall, gates, speaks });
+  const was = useRef<Seen>({ onCall: false, gates: SHUT, speaks: false });
 
   useEffect(() => stillness(still || less), [still, less]);
   useEffect(() => {
@@ -26,8 +27,9 @@ export function useShots({ inside, onCall, here, gates, speaks, still }: { insid
   useEffect(() => {
     const hall = inside.current?.closest<HTMLElement>(".hall");
     if (hall) hall.dataset.shot = shot;
-    tell(shot);
-  }, [inside, shot]);
+    newsOf(was.current, { onCall, gates, speaks }).forEach((one) => tell(one));
+    was.current = { onCall, gates, speaks };
+  }, [inside, shot, onCall, gates, speaks]);
   useEffect(() => made.current?.set({ onCall, here, calm: isCalm(shot) }), [onCall, here, shot]);
 }
 

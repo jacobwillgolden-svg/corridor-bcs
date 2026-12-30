@@ -194,11 +194,11 @@ def telephone(sheet, prefix, *, points, receiver, prongs, body, cord, cord_thick
         near = np.maximum(near, other)
         near[counter:] = 1
     # What nobody sees any more once these are on their own, so the hall has to be there.
-    hole = np.maximum.reduce([grow(traced, 3), grow(stands, 3), grow((wire > 0.05).astype(float), 2), grow(other, 2)])
+    hole = np.maximum.reduce([grow(traced, 3), grow(stands, 6), grow((wire > 0.05).astype(float), 2), grow(other, 2)])
     rgb = sheet.rgb.copy()
-    rgb[counter:] = rgb[counter - 4 : counter].mean(0)  # The hall goes on under the counter's edge, for a few lines.
-    hole[counter:] = hole[counter - 6 : counter].max(0)
-    lies = np.maximum(grow(stands, 3), grow((wire > 0.05).astype(float), 2))
+    rgb[counter - 3 :] = rgb[counter - 7 : counter - 3].mean(0)  # The hall goes on under the counter's edge, for a few lines.
+    hole[counter:] = hole[counter - 9 : counter - 3].max(0)
+    lies = np.maximum(grow(stands, 6), grow((wire > 0.05).astype(float), 2))
     lies[: round(sheet.height * 0.42 if stands_on else 0)] = 0
     filled = behind(rgb, hole, down=grow(traced, 3), across=soft(lies, 1.5))
     seen = np.clip(soft(grow(hole, 1), 0.8) - grow(stands, -reach * 3) - grow(other, -reach), 0, 1)
@@ -209,7 +209,9 @@ def telephone(sheet, prefix, *, points, receiver, prongs, body, cord, cord_thick
         ring = np.clip(soft(grow(below, 1), 0.8) - grow(stands, -reach) - grow(other, -reach), 0, 1)
         ring[:counter] = 0
         paint(sheet, f"{prefix}-marble", marble, ring)
-    seen[counter + (24 if stands_on else 2) :] = 0
+    # The hall goes on a little under the counter all along, or its edge would be seen twice when the counter moves down.
+    seen[counter - 3 : counter + 16] = np.maximum(seen[counter - 3 : counter + 16], 1)
+    seen[counter + 16 :] = 0
     paint(sheet, f"{prefix}-behind", filled, seen)
     cut(sheet, f"{prefix}-near", near)
     if not stands_on:

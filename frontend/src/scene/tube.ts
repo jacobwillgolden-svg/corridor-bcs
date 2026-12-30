@@ -56,7 +56,7 @@ const W = (2 * Math.PI) / AIR.response;
 const OPENS = 0.5; // As far as a shutter has to be open for the next to begin, and for the roll to go on.
 const AHEAD = 190; // Pixels. A gate opens for the roll when it comes near, so the two go up together.
 const FLOATS = { by: 2.6, every: 4.4 }; // Pixels, and seconds: as slowly as breath.
-const AFTER = 0.5; // Seconds. First the notes are dealt, then the roll leaves them.
+const AFTER = 0.62; // Seconds. First the notes are dealt, then the roll leaves them.
 const PRESSES = 9;
 const KNOCK = 210; // What a slammed gate does to what waits below it, in pixels a second.
 

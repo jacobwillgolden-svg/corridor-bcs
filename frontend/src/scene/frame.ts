@@ -9,6 +9,7 @@ export type Mover = {
 };
 
 const LONGEST = 0.05; // Seconds. After a hiccup things go on from where they were, and don't leap.
+const FIRST = 0.002;
 const moving = new Set<Mover>();
 let frame = 0;
 let last = 0;
@@ -22,7 +23,8 @@ const stopped = () => still || away || document.hidden;
 
 function run(now: number) {
   frame = 0;
-  const seconds = Math.min(LONGEST, Math.max(0, (now - last) / 1000));
+  // A frame can be told a time from before the thing was set going. No time has gone by then, and that doesn't mean that nothing moves.
+  const seconds = Math.min(LONGEST, Math.max(FIRST, (now - last) / 1000));
   last = now;
   for (const one of moving) if (!one.step(seconds)) moving.delete(one);
   if (moving.size) frame = requestAnimationFrame(run);

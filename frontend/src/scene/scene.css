@@ -10,6 +10,21 @@
   opacity: 1;
 }
 
+/* What sinks as the page is scrolled stays inside the hall. */
+.hall[data-scened] {
+  overflow: clip;
+}
+
+@media (max-width: 899px) and (orientation: portrait) {
+  .first-view::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 96px;
+    background: linear-gradient(transparent, var(--ground));
+  }
+}
+
 .sheet {
   position: absolute;
   left: 0;
@@ -215,15 +230,24 @@
   }
 }
 
+/* The slip's first line shows through the line that it's folded to. */
+.banknote.folded .gate-line {
+  color: transparent;
+}
+
 /* ---------- Stillness ---------- */
 
 /* The page's own button: everything is where it was going, and stays there. */
-.hero:has(.at-rest) :is(*, ::before, ::after) {
+.hero:has(.at-rest) *,
+.hero:has(.at-rest) *::before,
+.hero:has(.at-rest) *::after {
   animation: none !important;
   transition: none !important;
 }
 
 /* Out of view nothing goes on. */
-.hero[data-unseen] :is(*, ::before, ::after) {
+.hero[data-unseen] *,
+.hero[data-unseen] *::before,
+.hero[data-unseen] *::after {
   animation-play-state: paused !important;
 }

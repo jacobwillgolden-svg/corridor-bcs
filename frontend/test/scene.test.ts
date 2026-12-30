@@ -8,7 +8,7 @@ import { afterReadOut, afterTakingBack, afterTheQuote, afterTool, afterWords, se
 import { between, laid, lifted, onMarble, project, seen, upright, type Pair } from "../src/scene/camera.ts";
 import { on, tell, type Told } from "../src/scene/moments.ts";
 import places from "../src/scene/places.json" with { type: "json" };
-import { shotOf } from "../src/scene/shots.ts";
+import { newsOf, shotOf } from "../src/scene/shots.ts";
 import { curveOf, MATERIALS, Spring } from "../src/scene/time.ts";
 import { AT, COUNTER, TOP, tube, WAITS, type Truth, type Tube } from "../src/scene/tube.ts";
 
@@ -129,6 +129,23 @@ test("a whole transfer: each thing happens in its order, and never before the se
   assert.equal(saw.at(-1), "none");
 });
 
+test("the first frame can bear a time from before the start, and what was set going still gets there", async () => {
+  // A browser of a few lines: frames are asked for and given by hand.
+  const asked: ((now: number) => void)[] = [], old = new Map<string, unknown>();
+  const stands = { requestAnimationFrame: (run: (now: number) => void) => asked.push(run), cancelAnimationFrame: () => {}, document: { hidden: false, dispatchEvent: () => true } };
+  for (const [name, one] of Object.entries(stands)) old.set(name, (globalThis as any)[name]), ((globalThis as any)[name] = one);
+  try {
+    const { move } = await import("../src/scene/frame.ts"), it = tube();
+    it.want(truthOf(HEARD));
+    let now = performance.now() - 9;
+    move(it);
+    for (let i = 0; asked.length && i < 400; i++) asked.shift()!((now += 16.7));
+    assert.ok(it.shutters[3].open > 0.98 && it.roll!.at > AT[3], "it was forgotten");
+  } finally {
+    for (const [name, one] of old) (globalThis as any)[name] = one;
+  }
+});
+
 test("while he reads it back nothing in the tube moves", () => {
   const it = tube();
   it.want(truthOf(READY));
@@ -237,6 +254,13 @@ test("the shots go by what the server has decided, and one that goes wrong tells
   assert.equal(shot(READY, true), "read-back");
   assert.equal(shot(HEARD, true), "heard", "what he says after that is no read-back");
   assert.equal(shotOf({ onCall: false, gates: SENT, speaks: false }), "waiting");
+  const seen = (gates: Gates, speaks = false, onCall = true) => ({ onCall, gates, speaks });
+  assert.deepEqual(newsOf(seen(SHUT, false, false), seen(SHUT)), ["lifting", "who"]);
+  assert.deepEqual(newsOf(seen(KNOWN), seen(READY, true)), ["amount", "read-back"], "both came in one breath");
+  assert.deepEqual(newsOf(seen(SHUT), seen(PRICED)), ["known", "amount"]);
+  assert.deepEqual(newsOf(seen(SENT), seen(READY)), ["amount", "holds"], "the next transfer");
+  assert.deepEqual(newsOf(seen(READY), seen(READY)), []);
+  assert.deepEqual(newsOf(seen(SENT), seen(SENT, false, false)), ["hanging-up", "waiting"]);
   let heard = 0;
   const warn = console.warn;
   console.warn = () => {};
