@@ -1,9 +1,9 @@
 # Corridor
 
-Corridor is an AI payments clerk you talk or type to. You say what you want to send, abroad in dollars or in crypto to
-someone you know. The clerk picks the most reliable way to send it and catches slips, such as an extra zero.
+Corridor is an AI payments teller you talk or type to. You say what you want to send, abroad in dollars or in crypto to
+someone you know. The teller picks the most reliable way to send it and catches slips, such as an extra zero.
 
-**[Talk to the clerk](https://corridor-bcs.up.railway.app/)**, or type to him. Everything is made up, and so is the ID you need: it's on the page.
+**[Talk to the teller](https://corridor-bcs.up.railway.app/)**, or type to him. Everything is made up, and so is the ID you need: it's on the page.
 
 [![A red telephone on the marble counter of a banking hall at sunset](frontend/public/og-hall.jpg)](https://corridor-bcs.up.railway.app/)
 
@@ -14,7 +14,7 @@ without a read-back and a clear yes from the caller, and a guard reads every sen
 gives a fee, price, time, balance or status that no tool gave, the guard stops it. The guard is a safety net, not a proof:
 it checks wording it knows, so it will miss some phrasings. The tools' own rules are what stop money moving.
 
-**Who is calling comes first.** Until the customer ID and the last four digits of the phone match, the clerk knows
+**Who is calling comes first.** Until the customer ID and the last four digits of the phone match, the teller knows
 nothing about any account: no limit, balance, contact, bank or past payment, nor whether an ID exists. What the caller
 asked for is kept, and once he knows who they are he says at once, before a price, if it's over their limit. The price
 itself is the same for everybody, so he may tell it to anyone who asks what it costs.
@@ -44,7 +44,7 @@ words differ from call to call. What the code allows doesn't.
 | The guard | [`guard.py`](backend/app/guard.py), and when the model leads [`lead_guard.py`](backend/app/lead_guard.py), [`lead_facts.py`](backend/app/lead_facts.py) and [`lead_before.py`](backend/app/lead_before.py) | Reads each sentence before it is said, and compares its claims with what the tools gave. |
 | The caller's own words | [`hearing.py`](backend/app/hearing.py), [`calls.py`](backend/app/calls.py) | `calls.py` keeps what the caller said, apart from what the model says they said. `hearing.py` tells an amount or a name from the words around it. |
 | The plugin | [`backend/hermes_plugin`](backend/hermes_plugin/corridor-payments/__init__.py) | Describes the tools to the model, and hands each request to `calls.py`. It decides nothing. |
-| The script | [`script.py`](backend/app/script.py) | The clerk without a model, over our tools and the same rules. |
+| The script | [`script.py`](backend/app/script.py) | The teller without a model, over our tools and the same rules. |
 | Tracing | [`tracing.py`](backend/app/tracing.py), [`redaction.py`](backend/app/redaction.py) | Notes during a call, and one masked trace in Langfuse after it. |
 | The browser's side | [`live.ts`](frontend/src/live.ts), [`line.ts`](frontend/src/line.ts), [`listen`](frontend/src/listen) | The microphone and who has the floor, the connection and its gaps, and the networks for a loud room. It decides nothing about money. |
 
@@ -66,16 +66,16 @@ words differ from call to call. What the code allows doesn't.
 | Browser | Microphone, speaker and the call screen. |
 | [Hermes Agent](https://github.com/NousResearch/hermes-agent) | The agent harness that runs the model and its tools. |
 | Gemini Transcribe | Turns the caller's voice into words. |
-| Gemini 3.8 Flash | Writes the clerk's replies. With `AGENT_LEADS=1` it leads the conversation. |
+| Gemini 3.8 Flash | Writes the teller's replies. With `AGENT_LEADS=1` it leads the conversation. |
 | Gemini Flash TTS | Speaks them in the prebuilt Umbriel voice. |
 | Our code (`backend/app`) | Payment rules, quotes, the guard and the daily limits. |
 
 **In a loud room** the page has to know who is talking to it. Loudness doesn't say: a song is loud too. So two small networks
 run on the phone itself, in a thread of their own. The first knows speech from other sounds, and the second, which we taught with
 made-up calls, knows the voice close to the microphone from a singer or the next table. Together they are a quarter of a megabyte, and
-they are fetched while the clerk says hello. Until they are there, or on a line or a phone that is too slow for them, the page goes by loudness. When it's
+they are fetched while the teller says hello. Until they are there, or on a line or a phone that is too slow for them, the page goes by loudness. When it's
 loud, a "yeah" that would send money has to be a whole "yes, send it", because songs say yeah too, and a second model has to hear it as well.
-It listens to every number again too, and if the two differ, he asks. If the clerk can't make it out, he says so once and the page offers
+It listens to every number again too, and if the two differ, he asks. If the teller can't make it out, he says so once and the page offers
 typing. The code is in `frontend/src/listen` and `backend/app/loud.py`, and [evals/loud-room](evals/loud-room/README.md) has the measurements.
 
 **He finishes his lines.** A scrap of his own voice in the microphone, a breath or a chair only makes him quieter for a moment. Whoever goes
@@ -96,7 +96,7 @@ and what [a stand-in for a bad day](tools/bad_day) measured.
 
 ## When the model leads the call
 
-Without `AGENT_LEADS`, the clerk's rules lead: set lines and the script take some of the turns, such as the check of the ID. With
+Without `AGENT_LEADS`, the teller's rules lead: set lines and the script take some of the turns, such as the check of the ID. With
 `AGENT_LEADS=1` the model leads the conversation on every live call. It decides what to ask, how to put it and which tool to use. Its
 instructions ([`lead_prompt.py`](backend/app/lead_prompt.py)) give it a character and a goal. What must not go wrong stays in code
 ([`lead.py`](backend/app/lead.py)):
@@ -135,7 +135,8 @@ in a row the script takes that turn. [`test_lead.py`](backend/tests/test_lead.py
 [`test_lead_attack.py`](backend/tests/test_lead_attack.py) plays made-up calls with a model that lies, and judges them by what was heard last and what
 was said to it. `ATTACK_CALLS=400` plays more of them. [`test_lead_says.py`](backend/tests/test_lead_says.py) holds some 3,100 sentences that he may say or may not.
 
-The rest is his own words. These lines are still set, and most of them only stand in when he has none:
+The rest is his own words. These lines are still set, and most of them only stand in when he has none.
+With `TELLER_WORDS=1` many of them are put as a London teller would say them ([every line](handover/teller-lines.md)):
 
 | He says | When |
 | --- | --- |
@@ -173,7 +174,7 @@ cd frontend && npm ci && npm run build && cd ..
 hermes/src/.venv/bin/python -m uvicorn app.door:app --app-dir backend --port 8000
 ```
 
-Then open http://127.0.0.1:8000. With no Gemini key the clerk runs on the script and a local fake of Gemini, so the
+Then open http://127.0.0.1:8000. With no Gemini key the teller runs on the script and a local fake of Gemini, so the
 whole call works offline. For frontend work, `npm run dev` in `frontend/` proxies `/ws` and `/api` to port 8000.
 
 ## Tests
@@ -235,7 +236,7 @@ All settings are environment variables. `.env.example` lists the common ones.
 
 The call and talk limits restart at midnight UTC. The count of Google voice requests follows Google's own day, which
 restarts at midnight Pacific time: 100 lines for each voice model on our account. A line that is kept in `SAID_DIR` costs
-nothing the next time. The clerk's fixed lines are made for it while nobody is calling (`app/stock.py`). Once the day is used
+nothing the next time. The teller's fixed lines are made for it while nobody is calling (`app/stock.py`). Once the day is used
 up, he still says the kept lines, writes the rest, and the page tells the caller when his voice is back.
 
 ## Deploying
@@ -260,13 +261,13 @@ notes come from, and what may be shown of them, is in [design/notes.md](design/n
 **A weak connection gets less, and still sees everything.** The page judges the connection by how its own files came
 (`frontend/src/ui/room.ts`). On a weak one a still picture stands in each scene's place until there's room for the scene, and a call
 does without the hall's counter: the slip says everything that lies there. During a call nothing else is fetched. The two networks for a loud
-room are the exception, and they come only if the clerk's hello arrived at 45 kB a second or more: then his voice stays whole beside
+room are the exception, and they come only if the teller's hello arrived at 45 kB a second or more: then his voice stays whole beside
 them. On a very weak one, or with the data saver on, the picture stays, and the page does without the networks.
 
 **The call survives a gap.** When the connection breaks, on the way from Wi-Fi to 4G or while the phone sleeps, the page comes
 back to the same call on a new one, with a key that only the two of them know. Both ends count their messages and send again
 what the other hasn't had. So a yes arrives once, and nobody has to say again who they are. The page says in a few words that
-the clerk can't be reached just now, and he waits 45 seconds. The code is in `frontend/src/line.ts` and
+the teller can't be reached just now, and he waits 45 seconds. The code is in `frontend/src/line.ts` and
 `backend/app/transport/browser.py`.
 
 **The sound gets smaller.** On a weak line it's a quarter of its size, both ways. When even that is too much, the call goes on
@@ -309,7 +310,7 @@ const { ref, near } = useNear<HTMLDivElement>();
 With an agent on the phone, the question afterwards is usually "why did he say that?" Each call can be sent to
 [Langfuse](https://langfuse.com) as one trace that answers it, with one step for each turn:
 
-- what the caller said, what the clerk said, and how long the caller waited for the answer;
+- what the caller said, what the teller said, and how long the caller waited for the answer;
 - who answered: the model, the script or a fixed line, and which rule decided that;
 - each request to the model, with its raw answer, tokens and an estimated cost;
 - each tool, with its arguments, result, duration and, when it refused, the reason;
