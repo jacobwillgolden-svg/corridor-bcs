@@ -429,7 +429,7 @@ a:focus-visible {
   margin-top: var(--space-4);
   text-wrap: pretty; /* No single word on the last line. */
   font-size: 1.1rem;
-  max-width: 32rem;
+  max-width: 26rem; /* Then comes the clock of New York. */
 }
 
 .hero-line strong {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CURRENCIES } from "../src/countries.ts";
-import { CLOCKS, hands, onTheWall, untilNextMinute } from "../src/hall/clocks.ts";
+import { CLOCKS, hands, onTheWall, untilNextMinute } from "../src/hall/cities.ts";
 
 const at = (zone: string, time: string) => hands(zone, new Date(time));
 

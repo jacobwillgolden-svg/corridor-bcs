@@ -1,0 +1,99 @@
+/* The clocks in the hall (Clocks.tsx). Their box has the shape of the picture, so its places are parts of it, whatever its size. */
+.hall-clocks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Exactly over the first screen's picture, which covers the window: see .hall .first in first.css. */
+.first-clocks {
+  --w: max(100%, 100svh * 16 / 9);
+  inset: auto auto calc(100% - 100svh) calc((100% - var(--w)) * 0.72);
+  width: var(--w);
+  aspect-ratio: 16 / 9;
+  opacity: 0;
+  transition: opacity 0.7s var(--ease);
+}
+
+.first-clocks.here {
+  opacity: 1;
+}
+
+.clock-hands {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #17120f;
+}
+
+.clock-hands circle {
+  fill: #a87b35;
+}
+
+.clock-case,
+.pendulum {
+  position: absolute;
+}
+
+.pendulum {
+  max-width: none;
+  animation: tick 1s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+@keyframes tick {
+  from {
+    transform: rotate(var(--swing));
+  }
+
+  to {
+    transform: rotate(calc(-1 * var(--swing)));
+  }
+}
+
+.at-rest .pendulum,
+.answered .first-clocks .pendulum {
+  animation-play-state: paused;
+}
+
+.stop-clocks {
+  position: absolute;
+  z-index: 2;
+  right: 40px;
+  bottom: 46px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 233, 196, 0.45);
+  border-radius: 50%;
+  background: rgba(8, 10, 10, 0.72);
+  color: #ffe9c4;
+}
+
+.stop-clocks svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+/* A phone sees them in a call only, and they swing for the few seconds in which the hall is open. So it needs no button. */
+@media (max-width: 899px) {
+  .first-clocks,
+  .stop-clocks {
+    display: none;
+  }
+
+  .hero:not(:has(.folded)) .pendulum {
+    animation: none;
+  }
+}
+
+/* first.css stops every movement then: the pendulums hang straight down, and there's nothing to stop. */
+@media (prefers-reduced-motion: reduce) {
+  .stop-clocks {
+    display: none;
+  }
+}

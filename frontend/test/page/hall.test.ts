@@ -1,5 +1,6 @@
 // From frontend/: npm run test:page
 import assert from "node:assert/strict";
+import { CLOCKS, hands } from "../../src/hall/cities.ts";
 import { asked, inBrowser, part, pause, says, settles, SIZES, startCall, type Page, type Size } from "./page.ts";
 
 const QUOTED = part(2).find((message) => message.name === "get_quote")!;
@@ -91,11 +92,84 @@ inBrowser("a coin goes on the balance, which sways while the price is open and i
   await settles(page, () => (document.querySelector(".balance.level") ? "" : "it isn't level"));
   await says(page, [{ type: "tool", name: "confirm_transfer", reason: "", result: { allowed: true } }]);
   await settles(page, () => (document.querySelector(".balance.gone") ? "" : "the coin is still there"));
-  assert.equal(await page.evaluate(() => document.querySelector(".note-names")), null, "no note is named where none lies");
+  assert.equal(await page.evaluate(() => document.querySelector(".note-names")!.textContent), "Dollars, 1890");
+  const lies = await page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".hall-picture .piece")].map((one) => one.currentSrc).filter((file) => /weights|-right/.test(file)).map((file) => file.split("/").pop()!));
+  assert.ok(lies.some((file) => file.startsWith("weights-")), `no weights: ${lies}`);
+  assert.ok(lies.some((file) => file.startsWith("usd-100-1890-back-right")) && !lies.some((file) => /usd-(500|1000)/.test(file)), `a coin worth $482 lies beside ${lies}`);
+});
+
+/** How far each pair of hands has turned, by city, and how many pendulums there are and move. */
+const clocks = (page: Page, box: string) =>
+  page.evaluate((box) => ({
+    hands: Object.fromEntries([...document.querySelectorAll(`${box} [data-city]`)].map((one) => [(one as SVGElement).dataset.city, [...one.querySelectorAll("path")].map((hand) => Number(/rotate\(([\d.]+)/.exec(hand.getAttribute("transform")!)![1]))])),
+    pendulums: document.querySelectorAll(`${box} .pendulum`).length,
+    moving: [...document.querySelectorAll(`${box} .pendulum`)].filter((one) => one.getAnimations().some((motion) => motion.playState === "running")).length,
+  }), box);
+const SHOWN = () => (document.querySelectorAll(".first-clocks.here [data-city]").length === 5 ? "" : "the clocks have no hands");
+const rightNow = () => Object.fromEntries(CLOCKS.map(({ key, zone }) => { const { hour, minute } = hands(zone, new Date())!; return [key, [hour, minute]]; }));
+
+inBrowser("the clocks show the real time in five cities, and a button stops the pendulums, also for the call", async (open) => {
+  const page = await open({ size: "wide screen" });
+  await settles(page, SHOWN, undefined, 8);
+  const before = rightNow(), first = await clocks(page, ".first-clocks"), after = rightNow(); // The minute may change while we look.
+  assert.ok([before, after].some((time) => JSON.stringify(time) === JSON.stringify(first.hands)), `${JSON.stringify(first.hands)}, not ${JSON.stringify(after)}`);
+  assert.ok(first.pendulums >= 2 && first.moving === first.pendulums, JSON.stringify(first));
+  assert.equal(await page.evaluate(() => document.querySelector(".stop-clocks")!.getAttribute("aria-label")), "Stop the pendulums");
+  await page.click(".stop-clocks");
+  assert.equal((await clocks(page, ".first-clocks")).moving, 0);
+  assert.equal(await page.evaluate(() => document.querySelector(".stop-clocks")!.getAttribute("aria-label")), "Let the pendulums swing");
+  await startCall(page);
+  await says(page, part(0));
+  await settles(page, () => (document.querySelectorAll(".hall.answered .hall-call .pendulum").length === 5 ? "" : "no clocks in the call"), undefined, 8);
+  assert.equal((await clocks(page, ".hall-call")).moving, 0, "they swing again");
+  await page.click(".stop-clocks");
+  const call = await clocks(page, ".hall-call");
+  assert.deepEqual([Object.keys(call.hands).length, call.moving], [5, 5]);
+  assert.equal((await clocks(page, ".first-clocks")).moving, 0, "nobody sees those now");
+});
+
+inBrowser("the hands lie on their dials, in every shape of window", async (open) => {
+  const page = await open({ size: "wide screen" });
+  await settles(page, SHOWN, undefined, 8);
+  for (const [width, height] of [[1440, 900], [1024, 768], [1920, 800], [900, 1200]]) {
+    await (page as any).setViewportSize({ width, height });
+    await pause(150);
+    const off = await page.evaluate(() => {
+      const picture = document.querySelector(".hall .first")!.getBoundingClientRect(), box = document.querySelector(".first-clocks")!.getBoundingClientRect();
+      const size = Math.max(picture.width / 1920, picture.height / 1080); // As object-fit: cover does it.
+      return [box.left - picture.left - (picture.width - 1920 * size) * 0.72, box.bottom - picture.bottom, box.width - 1920 * size].map(Math.abs);
+    });
+    assert.ok(Math.max(...off) < 1, `${width} by ${height}: off by ${off}`);
+  }
+});
+
+inBrowser("with less motion wanted the pendulums hang still, with nothing to stop, and the hands are right", async (open) => {
+  const page = await open({ size: "wide screen" });
+  await (page as any).emulateMedia({ reducedMotion: "reduce" });
+  await settles(page, SHOWN, undefined, 8);
+  assert.equal((await clocks(page, ".first-clocks")).moving, 0);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".stop-clocks")!).display), "none");
+});
+
+inBrowser("a phone's first screen has no clocks and doesn't fetch any, and in a call they swing only while the hall is open", async (open) => {
+  const page = await open({ size: "phone" });
+  await settles(page, () => (document.querySelector(".hall .first.here") ? "" : "no picture"), undefined, 8);
+  await pause(400);
+  assert.equal(await page.evaluate(() => document.querySelector(".first-clocks")), null);
+  await startCall(page);
+  await says(page, part(0));
+  await settles(page, () => (document.querySelector(".hall.answered .gate-names") ? "" : "the hall doesn't come"), undefined, 8);
+  assert.equal((await clocks(page, ".hall-call")).moving, 0);
+  await says(page, [...part(1), ...part(2), READ_OUT(true), ...part(3)]);
+  await settles(page, () => (document.querySelector(".paper.folded") ? "" : "the slip isn't folded"));
+  assert.equal((await clocks(page, ".hall-call")).moving, 5);
+  await settles(page, () => (document.querySelector(".folded") ? "the slip is still folded" : ""), undefined, 7);
+  assert.equal((await clocks(page, ".hall-call")).moving, 0);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".stop-clocks")!).display), "none");
 });
 
 inBrowser("with less motion wanted nothing wanders and the slip stays open, and the end is the same", async (open) => {
-  const page = await open();
+  const page = await open({ size: "wide screen" });
   await (page as any).emulateMedia({ reducedMotion: "reduce" });
   await startCall(page);
   await says(page, [...part(0), ...part(1)]);

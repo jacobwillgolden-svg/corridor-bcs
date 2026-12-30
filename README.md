@@ -257,6 +257,10 @@ in the sun, the old notes, the balance and the tube with its five gates (`fronte
 decided, and the light, the gates and the capsule follow `gates.ts`. `tools/hall_pictures.py` makes the files out of the renders. Where the
 notes come from, and what may be shown of them, is in [design/notes.md](design/notes.md).
 
+Five pendulum clocks stand in it, with the real time in New York, where the dollars start, and in São Paulo, London, Mumbai and Sydney,
+where they can go (`cities.ts`). Only their cases are in the picture: the page draws the hands. A button stops the pendulums, and they hang
+still for whoever has asked for less motion.
+
 **A weak connection gets less, and still sees everything.** The page judges the connection by how its own files came
 (`frontend/src/ui/room.ts`). On a weak one a still picture stands in each scene's place until there's room for the scene, and a call
 does without the hall's counter: the slip says everything that lies there. During a call nothing else is fetched. The two networks for a loud

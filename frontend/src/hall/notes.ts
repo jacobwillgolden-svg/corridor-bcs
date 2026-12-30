@@ -57,6 +57,9 @@ export function fan(sum: number): { file: string; worth: number; at: At }[] {
   });
 }
 
+/** Beside the balance, at the right of the counter: the largest single note that isn't worth more than the coin. For less than a dollar none. */
+export const beside = (sum: number): (typeof DOLLARS)[number] | undefined => DOLLARS.find((note) => note.worth <= sum);
+
 /** "Dollars, 1890 and 1869": the years of the notes in the fan. */
 export function dollarName(notes: { file: string }[]): string {
   const years = [...new Set(notes.map(({ file }) => DOLLARS.find((note) => note.file === file)!.year))].sort((a, b) => b - a);

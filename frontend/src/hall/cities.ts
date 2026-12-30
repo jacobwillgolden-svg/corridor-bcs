@@ -1,11 +1,11 @@
 /** The hall's pendulum clocks: the real time where the dollars start and in four places they go to. Two of these dials never look alike,
  *  in summer or in winter, which New York and Bogotá do for months. */
 export const CLOCKS = [
-  { city: "New York", zone: "America/New_York" },
-  { city: "São Paulo", zone: "America/Sao_Paulo" },
-  { city: "London", zone: "Europe/London" },
-  { city: "Mumbai", zone: "Asia/Kolkata" },
-  { city: "Sydney", zone: "Australia/Sydney" },
+  { key: "new-york", city: "New York", zone: "America/New_York" },
+  { key: "sao-paulo", city: "São Paulo", zone: "America/Sao_Paulo" },
+  { key: "london", city: "London", zone: "Europe/London" },
+  { key: "mumbai", city: "Mumbai", zone: "Asia/Kolkata" },
+  { key: "sydney", city: "Sydney", zone: "Australia/Sydney" },
 ] as const;
 
 /** How far the hands have turned from twelve, in degrees. Null where the browser doesn't know the zone: better no hands than a wrong time. */
@@ -23,7 +23,7 @@ export function hands(zone: string, now: Date): { hour: number; minute: number }
 /** Milliseconds until the hands move on. Every zone's minute begins at the same moment. */
 export const untilNextMinute = (now: Date) => 60_000 - (now.getTime() % 60_000);
 
-type Point = readonly [x: number, y: number];
+export type Point = readonly [x: number, y: number];
 
 /** Lays a flat dial, 100 to its edge and its centre at 0, onto the wall: where its centre, its twelve and its three lie in the picture. */
 export function onTheWall(centre: Point, twelve: Point, three: Point): string {

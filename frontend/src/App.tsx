@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { NAME, RECORDED } from "./brand";
 import { CallerCard } from "./call/CallerCard";
@@ -167,6 +167,9 @@ export default function App() {
   const freshTurn = useRef(true);
 
   const [onCall, setOnCall] = useState(false);
+  const [clocks, setClocks] = useState(false); // The hall has its clocks,
+  const [swings, setSwings] = useState(true); // and their pendulums go.
+  const showClocks = useCallback(() => setClocks(true), []);
   const [mode, setMode] = useState<Mode | null>(null);
   const [callState, setCallState] = useState<CallState | "idle">("idle");
   const [stage, setStage] = useState("idle");
@@ -594,7 +597,7 @@ export default function App() {
         tabIndex={-1}
         ref={heroSection}
       >
-        <Hall onCall={onCall} gates={gates} on={onCounter} />
+        <Hall onCall={onCall} gates={gates} on={onCounter} swings={swings} onClocks={showClocks} />
         <div className="hero-shade" />
         {!onCall ? (
           <div className="hero-copy">
@@ -692,6 +695,11 @@ export default function App() {
             </div>
           </div>
         )}
+        {clocks ? (
+          <button type="button" className="stop-clocks" aria-label={swings ? "Stop the pendulums" : "Let the pendulums swing"} title={swings ? "Stop the pendulums" : "Let the pendulums swing"} onClick={() => setSwings(!swings)}>
+            <svg viewBox="0 0 14 14" aria-hidden="true"><path d={swings ? "M2 1h3.4v12H2zM8.6 1H12v12H8.6z" : "M3 1l9.5 6L3 13z"} /></svg>
+          </button>
+        ) : null}
       </section>
 
       <Below lines={lines} decisions={decisions} maybeMoved={maybeMoved} onCall={onCall} callState={callState} onTry={trySlip} />
