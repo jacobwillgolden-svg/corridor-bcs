@@ -262,6 +262,7 @@ class CallSession:
         self.catching_up = False  # The page is back after a gap, and what they said in it is still coming.
         self.taking = False  # A message from the page is being taken in just now.
         self.heard_out_at = self.read_out_at = 0.0  # When they had heard his last line to its end, and the last read-back.
+        self.told_read_out = False  # What the page knows of that.
         self.sound_from = 0.0  # When the sound that is in `pcm_buf` began to come in.
         self.typed_at = 0.0  # When the line he is answering was typed or tapped. 0 if it was spoken.
         self.has_a_yes = False  # He is acting on one. Until he speaks, one more takes nothing back.
@@ -1743,4 +1744,8 @@ class CallSession:
         await self._state("thinking" if self.thinking else "listening")
 
     async def _state(self, state: str) -> None:
+        read_out = bool(self.policy.prepared and self.policy.readback_played)
+        if read_out != self.told_read_out:  # The page can't know it: he is silent as well after a read-back that was cut off.
+            self.told_read_out = read_out
+            await self.transport.send_event({"type": "read_out", "heard": read_out})
         await self.transport.send_event({"type": "state", "state": state})
