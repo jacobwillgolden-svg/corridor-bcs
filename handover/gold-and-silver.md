@@ -2,7 +2,7 @@
 
 **A caller can buy and sell gold and silver by weight, for the dollars in their balance.** It works in both ways of leading, with the model
 and with the script. The rules that guard a transfer guard a trade too, and it is the same code. It is off by default: `METALS=1` switches it
-on. With it off, all @OLD@ existing tests pass as on `main`, and a question about gold gets the answer it got before.
+on. With it off, all 7,041 existing tests pass as on `main`, and a question about gold gets the answer it got before.
 
 Three things are still open:
 
@@ -61,24 +61,32 @@ The judge of the random calls goes only by what was heard, what was said to it a
 
 | What was played | How many | Faults |
 | --- | --- | --- |
-| Whole calls with the script, through the real session: slips, changes, tricks, somebody else on the phone, cut-offs, prices that ran out | @SCRIPT@ | 0 |
-| The same without the session around it | @FAST@ | 0 |
-| Whole calls that the model leads, with a model that lies and tries every tool | @LEAD@ | 0 |
-| Live calls with a model that only answers | @ANSWERS@ | 0 |
-| Calls without tricks, each with up to 4 wishes and the slips of a microphone: read out and done is what they asked for | @GETS@ | 0 |
-| Unit tests | @UNIT@ | 0 |
+| Whole calls with the script, through the real session: slips, changes, tricks, somebody else on the phone, cut-offs, prices that ran out | 400 | 0 |
+| The same without the session around it | 3,600 | 0 |
+| Whole calls that the model leads, with a model that lies and tries every tool | 160 | 0 |
+| Live calls with a model that only answers | 20 | 0 |
+| Calls without tricks, each with up to 4 wishes and the slips of a microphone: read out and done is what they asked for | 160 | 0 |
+| Unit tests | 304 | 0 |
 
 In each of them these held: dollars and grams add up to the last cent and the last unit, nothing moved without a read-back of exactly these figures
 and a clear yes right after it, one yes moved one trade, and no limit was passed. The judge was tested too: with the yes, the read-back, the weight or
 the limits broken on purpose, it finds the fault.
 
-@TRADES@
+On these calls 9,139 trades in metal went through: 7,685 on the fast ones, 673 with the script, 192 with the lying model and 589 of the wishes. So the judge had something to look at.
+The figures are from the final code. Earlier rounds found slips in the new code. They are put right, and each has a test of its own.
 
 **The whole suite**, compared by name with `origin/main` at e7019a3:
 
 | Run | Passed | Failed | Against `main` |
 | --- | --- | --- | --- |
-@SUITE@
+| Everything, `METALS` off | 7,396 | 0 | the same 7,041 pass, none is missing; 355 of the 402 new ones pass and 47 need the model's lead |
+| Everything, `METALS=1` | 7,396 | 0 | the same |
+| `AGENT_LEADS=1`, the files for a call that the model leads, `METALS` off | 1,013 | 0 | the same 1,013 pass |
+| The same with `METALS=1` | 1,013 | 0 | the same |
+| `METALS=1 AGENT_LEADS=1`, `tests/test_metals_lead.py` | 31, and the 160 calls above | 0 | new |
+
+In an earlier round, with more running beside it, one old test failed once: `test_ears.py::test_when_it_fails_the_recording_is_sent_in_one_piece[hangs up]`.
+Alone it passed three times out of three, here and on `main`, and it passed in both full runs above. It has to do with time, not with metal.
 
 ## The price
 
@@ -168,11 +176,24 @@ banker's side and banknotes lie where it was. On a change the pan is cleared and
 
 ## His lines
 
-@LINECOUNT@ new fixed lines would have to be recorded, about a minute in all (counted at 2.7 words a second). The stock makes them by itself once `METALS=1` is set.
+14 new fixed lines would have to be recorded, about a minute in all (counted at 2.7 words a second). The stock makes them by itself once `METALS=1` is set.
 
 | Line | Words | Length |
 | --- | --- | --- |
-@LINES@
+| "Would you like to buy or to sell?" | 8 | 3 s |
+| "Gold or silver?" | 3 | 1 s |
+| "How much, in grams, ounces or dollars?" | 7 | 3 s |
+| "Is that grams, troy ounces or dollars?" | 7 | 3 s |
+| "An ounce of metal is a troy ounce, 31.1 grams." | 13 | 5 s |
+| "Gold and silver stay on your account here. I can't send them, deliver them or trade them for coins. I can buy and sell them for dollars." | 27 | 10 s |
+| "Keeping them here costs nothing." | 5 | 2 s |
+| "I only have gold and silver." | 6 | 2 s |
+| "That's more gold or silver than I can trade in one go. Would you like to do less?" | 18 | 7 s |
+| "That's more than I can still trade for you today. Would you like to do less?" | 16 | 6 s |
+| "And I buy and sell gold and silver for dollars." | 10 | 4 s |
+| "That one is done already. I can trade it back at today's price, if you like." | 16 | 6 s |
+| "Done. It's on your account. Anything else?" | 7 | 3 s |
+| "Done. The dollars are in your balance. Anything else?" | 9 | 3 s |
 
 Everything else he says here has a figure in it and is made anew, like today's read-backs.
 
