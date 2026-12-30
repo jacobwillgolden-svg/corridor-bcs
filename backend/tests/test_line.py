@@ -211,6 +211,8 @@ def test_what_the_page_has_missed_comes_again_once_and_in_its_order(client):
                 each.back()
             each.until("tool")
             each.his_turn_ends()
+        for each in (page, other):
+            assert next(one for one in each.seen if one["type"] == "ready").pop("now")  # They didn't call at the same moment.
         assert page.seen == other.seen
 
 
