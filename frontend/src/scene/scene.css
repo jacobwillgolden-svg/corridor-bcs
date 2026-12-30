@@ -1,5 +1,9 @@
 /* The hall in depth, and how its things move by the styles. What moves by script is in stage.ts and Way.tsx. Curves and lengths come from time.ts. */
 
+[data-travels] .hall-call {
+  will-change: opacity;
+}
+
 .hall[data-scened] .hall-call,
 .hall[data-scened] .first {
   transition: none;
@@ -39,7 +43,7 @@
   transform-origin: 0 0;
 }
 
-[data-scened] :is(.view, .far, .near),
+[data-scened] :is(.view, .far, .near, .call-view),
 [data-deep] [data-depth],
 [data-piece$="receiver"],
 [data-piece$="cord"] {
@@ -48,7 +52,13 @@
 
 [data-travels] .hall-picture {
   transition: none;
-  mask-image: linear-gradient(transparent, #000 90px); /* On a phone the first picture is still seen above it. */
+}
+
+/* On a phone the first picture is still seen above it. */
+@media (max-width: 899px) and (orientation: portrait) {
+  [data-travels] .hall-picture {
+    mask-image: linear-gradient(transparent, #000 90px);
+  }
 }
 
 /* Nothing stands before the picture until the camera is there. */
@@ -86,20 +96,23 @@
 
 .hush {
   position: absolute;
-  inset: 0;
+  inset: 0 auto 0 var(--from, 0);
+  width: var(--wide, 1920px);
   background: linear-gradient(rgba(5, 8, 7, 0.62), rgba(5, 8, 7, 0.5));
   opacity: 0;
-  transition: opacity var(--as-slow-ms, 0.9s) ease-in-out;
+  visibility: hidden;
+  transition: opacity var(--as-slow-ms, 0.9s) ease-in-out, visibility 0s var(--as-slow-ms, 0.9s);
 }
 
 [data-shot="read-back"] .hush {
   opacity: 1;
+  visibility: visible;
+  transition: opacity var(--as-slow-ms, 0.9s) ease-in-out;
 }
 
 /* ---------- The money ---------- */
 
 .lever,
-.gate,
 .capsule,
 .brass,
 .shutter {

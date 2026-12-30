@@ -53,12 +53,13 @@ export function Way({ gates, picture, children }: { gates: Gates; picture: strin
       was.set(one, next);
       if (transform) one.style.transform = transform;
       one.style.opacity = opacity < 0.004 ? "0" : opacity > 0.996 ? "1" : opacity.toFixed(3);
+      one.style.visibility = opacity < 0.004 ? "hidden" : ""; // What nobody sees takes no layer.
     };
     const draw = () => {
       it.shutters.forEach(({ open: far, red, lever }, i) => {
         set(open[i], "", Math.max(0, Math.min(1, (far + 0.02) * 6)));
         set(levers[i], `translate3d(${(-LEVER * (1 - lever)).toFixed(2)}px, ${(LEVER * 0.12 * (1 - lever)).toFixed(2)}px, 0)`, lever < 0.02 ? 0 : 1);
-        set(greens[i], `rotate(${(-SWING * Math.max(-0.05, far)).toFixed(2)}deg)`, 1);
+        set(greens[i], `rotate(${(-SWING * Math.max(-0.05, far)).toFixed(2)}deg)`, far > 0.98 || Math.abs(far) < 0.004 ? 0 : 1); // Shut, it's in the picture of the tube as well.
         set(reds[i], `rotate(${(SWING * (1 - red)).toFixed(2)}deg)`, red > 0.01 ? 1 : 0);
         set(brass[i], "", Math.min(0.9, it.lit[i]));
       });

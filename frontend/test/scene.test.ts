@@ -137,7 +137,7 @@ test("the first frame can bear a time from before the start, and what was set go
   try {
     const { move } = await import("../src/scene/frame.ts"), it = tube();
     it.want(truthOf(HEARD));
-    let now = performance.now() - 9;
+    let now = performance.now() - 40;
     move(it);
     for (let i = 0; asked.length && i < 400; i++) asked.shift()!((now += 16.7));
     assert.ok(it.shutters[3].open > 0.98 && it.roll!.at > AT[3], "it was forgotten");

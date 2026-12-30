@@ -87,9 +87,18 @@ export function stage(hall: HTMLElement): Stage {
     one.style[name] = value;
   };
 
+  // Kept, since asking for them in a frame would have the page laid out anew in the middle of it.
+  let [w, h, tall, lies] = [hall.clientWidth, hall.clientHeight, phones.matches, sideways.matches];
+  let sheets: HTMLElement[] = [];
+  const [shown, inside] = [find(".hall-call"), find(".call-view")], depths = ["hall", "counter", "phone", "tube"].map((what) => find(`[data-depth="${what}"]`));
+  const measure = () => {
+    [w, h, tall, lies] = [hall.clientWidth, hall.clientHeight, phones.matches, sideways.matches];
+    draw();
+  };
+
   /** Where the first screen's picture lies in the window: it covers it, as `.hall .first` in first.css. */
   const sheet = () => {
-    const { width, height } = SHEETS[phones.matches ? "tall" : "wide"], w = hall.clientWidth, h = hall.clientHeight;
+    const { width, height } = SHEETS[tall ? "tall" : "wide"];
     const scale = Math.max(w / width, h / height);
     return { scale, left: (w - width * scale) * 0.72, top: h - height * scale };
   };
@@ -99,21 +108,20 @@ export function stage(hall: HTMLElement): Stage {
   };
 
   const draw = () => {
-    const which = phones.matches ? "tall" : "wide", one = sheet(), eye: Eye = { x: x.value * GLANCE.x, y: y.value * GLANCE.y, push: push.value };
+    const which = tall ? "tall" : "wide", one = sheet(), eye: Eye = { x: x.value * GLANCE.x, y: y.value * GLANCE.y, push: push.value };
     const share = Math.max(0, Math.min(1, camera.value)), turns = share > 0.001 && share < 0.999;
     const own = seen(which, one.scale, one.left, one.top);
     let at = own, covers = false, least = 0;
-    const inside = find(".call-view"), shown = find(".hall-call");
     flag(hall, "travels", turns);
     flag(hall, "rides", turns && share < 0.93);
     if (share > 0 && inside) {
       const two = calls(), there: Seen = seen("call", two.scale, two.left, two.top);
-      const flat = sideways.matches;
+      const flat = lies;
       at = flat ? own : between(own, there, share);
       least = flat ? 0 : between(own, there, HANDED).size;
       set(inside, "transform", flat || share === 1 ? "none" : laid(there, at));
       const size = at.size / there.size, left = at.x - (there.x - two.left) * size, right = left + 1920 * two.scale * size;
-      covers = share === 1 || (at.y - (there.y - two.top) * size <= 0 && left <= 0 && right >= hall.clientWidth);
+      covers = share === 1 || (at.y - (there.y - two.top) * size <= 0 && left <= 0 && right >= w);
     }
     // One picture takes over from the other while both have the telephone and its receiver on the same spot. That's early on, or the edges of the first
     // would come into sight.
@@ -125,7 +133,7 @@ export function stage(hall: HTMLElement): Stage {
     set(view, "transform", share > 0 ? laid(own, { ...at, size: Math.max(at.size, least) }) : "none");
 
     if (!(soft === 1 && covers) && kind) {
-      const room = 1 + 0.012, page = scroll.value, w = hall.clientWidth, h = hall.clientHeight;
+      const room = 1 + 0.012, page = scroll.value;
       // As the camera goes back from the telephone, the hall far behind it hardly gets smaller. `back`: by how much it is made larger again.
       const shift = (much: number, sinks: number, back = 1) => {
         const size = room * back, [px, py] = [own.x * (1 - back), own.y * (1 - back)];
@@ -133,16 +141,13 @@ export function stage(hall: HTMLElement): Stage {
       };
       set(far, "transform", shift(0.22, 0.13, own.size / Math.max(at.size, least)));
       set(near, "transform", shift(0.85, 0.06));
-      for (const part of hall.querySelectorAll<HTMLElement>(".sheet")) set(part, "transform", `translate(${one.left.toFixed(2)}px, ${one.top.toFixed(2)}px) scale(${one.scale.toFixed(5)})`);
+      for (const part of sheets) set(part, "transform", `translate(${one.left.toFixed(2)}px, ${one.top.toFixed(2)}px) scale(${one.scale.toFixed(5)})`);
       const { receiver, cord } = lifted(kind, kind, hand.value);
       set(first.receiver, "transform", seated(receiver, AT[`${kind}-receiver`]));
       set(first.cord, "transform", seated(cord, AT[`${kind}-cord`]));
     }
     if (soft > 0 && called) {
-      set(find('[data-depth="hall"]'), "transform", upright("hall", eye));
-      set(find('[data-depth="counter"]'), "transform", onMarble(eye));
-      set(find('[data-depth="phone"]'), "transform", upright("phone", eye));
-      set(find('[data-depth="tube"]'), "transform", upright("tube", eye));
+      [upright("hall", eye), onMarble(eye), upright("phone", eye), upright("tube", eye)].forEach((matrix, i) => set(depths[i], "transform", matrix));
       const { receiver, cord } = lifted("call", kind ?? which, hand.value);
       set(call.receiver, "transform", seated(receiver, AT["call-receiver"]));
       set(call.cord, "transform", seated(cord, AT["call-cord"]));
@@ -180,7 +185,7 @@ export function stage(hall: HTMLElement): Stage {
     const picture = find<HTMLImageElement>(".first"), which = phones.matches ? "tall" : "wide", turn = ++dressing;
     if (kind === which || !picture) return;
     kind = null;
-    for (const one of hall.querySelectorAll(".sheet")) one.remove();
+    for (const one of sheets.splice(0)) one.remove();
     first = {};
     if (!picture.complete || !picture.naturalWidth) return void picture.addEventListener("load", () => void dressFirst().catch(warn), { once: true });
     await picture.decode();
@@ -194,6 +199,7 @@ export function stage(hall: HTMLElement): Stage {
     const box = (...inside: HTMLElement[]) => {
       const one = Object.assign(document.createElement("div"), { className: "sheet" });
       one.append(...inside);
+      sheets.push(one);
       return one;
     };
     const [body, cord, prongs] = made;
@@ -261,8 +267,9 @@ export function stage(hall: HTMLElement): Stage {
     scroll.target = now.onCall ? 0 : Math.min(window.scrollY, window.innerHeight * 1.1);
     if (!now.onCall) go();
   }, listen);
+  const sized = new ResizeObserver(measure);
+  sized.observe(hall);
   window.addEventListener("resize", () => {
-    draw();
     shade = getComputedStyle(hero?.querySelector(".hero-shade") ?? hall).backgroundImage;
   }, listen);
   phones.addEventListener("change", () => void dressFirst().catch(warn), listen);
@@ -305,7 +312,8 @@ export function stage(hall: HTMLElement): Stage {
       unwatch();
       for (const name of ["scened", "deep", "travels", "rides", "moves"]) flag(hall, name, false);
       for (const one of [view, far, near, find(".hall-call"), find(".call-view")]) one?.removeAttribute("style");
-      for (const one of hall.querySelectorAll(".sheet")) one.remove();
+      for (const one of sheets) one.remove();
+      sized.disconnect();
     },
   };
 }

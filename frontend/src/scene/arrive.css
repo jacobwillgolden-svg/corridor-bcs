@@ -48,6 +48,16 @@
   background: radial-gradient(25% 36% at 74.5% 74%, #050706d9 60%, transparent);
 }
 
+/* Then the shades are gone. */
+.lit .lights {
+  visibility: hidden;
+  transition: visibility 0s 1.5s;
+}
+
+.lit.again .lights {
+  transition-delay: 0.5s;
+}
+
 .lit .lights i {
   opacity: 0;
   transform: translateY(-85%);
