@@ -2,7 +2,6 @@
 
 import asyncio
 
-from app import teller
 from app.config import MISHEARD
 from tests.test_backup import Caller, google  # noqa: F401
 from tests.test_noise import ID, hears  # noqa: F401
@@ -62,6 +61,6 @@ async def test_another_sum_puts_it_back(google):  # noqa: F811
 async def test_when_he_has_to_ask_again_it_counts_no_more(google, hears):  # noqa: F811
     caller = await _at_it()
     await _heard_out(caller)
-    assert (await _said_over(caller, hears, "send two hundred and sixty dollars", 0))[-1] == teller.heard(MISHEARD)
+    assert (await _said_over(caller, hears, "send two hundred and sixty dollars", 0))[-1] == MISHEARD
     assert _told(caller) == [True, False] and not caller.session.policy.readback_played
     await caller.hang_up()

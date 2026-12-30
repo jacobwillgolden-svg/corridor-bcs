@@ -27,6 +27,7 @@ os.environ.pop("GOOGLE_API_KEY", None)
 
 import pytest
 
+import tests.todays_words  # noqa: F401  Before any test takes `heard` from app.teller.
 from app.fake_gemini import start_fake, stop_fake
 
 

@@ -27,7 +27,9 @@ from app.hermes_runtime import make_agent, offered_tool_names, startup_check
 from app.limits import origin_allowed, reset_for_tests
 from app.main import create_app
 from app.session import CallSession
+from app.teller import heard
 from tests.test_session import MemoryTransport, _wait
+from tests.todays_words import todays
 
 
 def test_startup_offers_only_six_tools():
@@ -152,10 +154,10 @@ async def test_guard_stops_unchecked_claim_before_audio():
         await _wait(transport, "turn")
         await transport.inbox.put({"type": "text", "text": "What is the fee?"})
         stopped = await _wait(transport, "stopped")
-        assert stopped["text"] == FIXED_LINE
+        assert stopped["text"] == heard(FIXED_LINE)
         spoken = [event.get("text") for event in transport.events if isinstance(event, dict) and event.get("type") == "agent"]
         assert "guaranteed" not in " ".join(str(item) for item in spoken)
-        assert FIXED_LINE in spoken
+        assert heard(FIXED_LINE) in spoken
     finally:
         fake.reset()
         await transport.inbox.put({"type": "hangup"})
@@ -342,7 +344,7 @@ async def test_greeting_says_hello_without_asking_the_model():
             for event in transport.events
             if isinstance(event, dict) and event.get("type") == "agent"
         )
-        assert spoken == HELLO
+        assert spoken == heard(HELLO)
         assert any(item.get("role") == "assistant" and item.get("content") == HELLO for item in session.history)
         chats = [item for item in fake.requests if str(item.get("path") or "").endswith("/chat/completions")]
         assert chats == []
@@ -393,7 +395,7 @@ async def test_abandoned_turn_cannot_confirm(monkeypatch):
         history_before = list(session.history)
         await transport.inbox.put({"type": "text", "text": "Yes, send it."})
         await _wait_turns(transport, 4)
-        assert any(e.get("text") == "Say it once more?" for e in transport.events if isinstance(e, dict))
+        assert any("Say it once more?" in todays(e.get("text") or "") for e in transport.events if isinstance(e, dict))
         await asyncio.sleep(4.0)
         assert session.state.transfers() == []
         assert session.history == history_before or not any(

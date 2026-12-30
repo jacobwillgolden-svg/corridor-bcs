@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from app import spoken, teller
+from app import spoken
 from app.config import MISHEARD
 from app.numbers import extract_numbers
 from app.session import _cuts_a_sum, _the_callers
@@ -63,7 +63,7 @@ async def test_he_asks_again_and_reads_it_out_before_a_yes_counts(google, hears,
     await caller.says(ID)
     await _speaking(caller, "Send 250 dollars to Maria Gonzalez in Panama.")
     assert "send $250 to Maria" in caller.seen("agent")[-1]["text"]
-    assert (await _said_over(caller, hears, words, left))[-1] == teller.heard(MISHEARD)
+    assert (await _said_over(caller, hears, words, left))[-1] == MISHEARD
     assert caller.seen("you")[-1]["text"].startswith("Send 250"), "nothing of it counts as said"
     caller.turns = len(caller.seen("turn"))  # His question was one.
     await caller.transport.inbox.put({"type": "played"})

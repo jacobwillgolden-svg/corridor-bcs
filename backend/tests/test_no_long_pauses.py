@@ -14,6 +14,7 @@ import pytest
 from app import backup, gemini, hermes_runtime, in_time, lead, limits, stock
 from app.calls import run_payment_tool
 from app.config import MISHEARD, SENT_PLAINLY
+from app.teller import heard
 from tests.test_backup import google  # noqa: F401  (google is a fixture)
 from tests.test_lead import ID, READ_BACK, SEND, WISH, _puts, _quiet, _until, call, last, model, sent, slowly, tool  # noqa: F401
 
@@ -24,7 +25,8 @@ BYE = {"type": "speech_end"}
 
 
 def _sound(line):
-    """As long as it takes to read, and not the same for two lines."""
+    """As long as it takes to read, and not the same for two lines. As he says it, which with TELLER_WORDS isn't as it stands here."""
+    line = heard(line)
     tune = zlib.crc32(line.encode())
     return bytes([tune % 250 + 1, tune // 250 % 100 + 1]) * (24_000 * len(line) // 15)
 
@@ -32,7 +34,7 @@ def _sound(line):
 @pytest.fixture
 def kept(monkeypatch):
     """What he says in place of silence was made on an earlier day."""
-    lines = OrderedDict((line, _sound(line)) for line in (lead.HELLO, *stock.IN_TIME, MISHEARD))
+    lines = OrderedDict((heard(line), _sound(line)) for line in (lead.HELLO, *stock.IN_TIME, MISHEARD))
     monkeypatch.setattr(gemini, "_spoken", lines)
     monkeypatch.setattr(gemini, "_KEEP", 200)
     return lines
@@ -287,7 +289,7 @@ async def test_a_day_that_is_used_up_isnt_a_voice_that_is_stuck(model, shorter, 
 
 async def test_his_one_moment_costs_no_line_once_one_is_kept(model, shorter, kept):  # noqa: F811
     for line in lead.BRIDGES[1:]:
-        del kept[line]
+        del kept[heard(line)]
     model.on("bitcoin", slowly("It's a coin nobody can hold.", 0.9))
     caller = await call()
     used = limits.tts._entry(gemini.TTS_MODEL)["total"]

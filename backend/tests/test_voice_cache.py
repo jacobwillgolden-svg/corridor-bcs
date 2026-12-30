@@ -9,6 +9,7 @@ import pytest
 from app import backup, gemini, limits
 from app.config import HELLO, TTS_MODEL
 from app.session import CallSession
+from app.teller import heard
 from tests.test_session import MemoryTransport
 
 
@@ -33,7 +34,7 @@ async def test_new_greeting_or_probe_cannot_use_an_active_calls_last_slot(desk, 
     for _ in range(limits.tts.MINUTE - 2):
         assert limits.tts.take(TTS_MODEL)
     if cached:
-        gemini._spoken[HELLO] = b"cached"
+        gemini._spoken[heard(HELLO)] = b"cached"
     await desk._choose_voice()
     assert desk.google_voice is cached, "a greeting made before takes no slot"
     assert limits.tts.take(TTS_MODEL) and limits.tts.take(TTS_MODEL)

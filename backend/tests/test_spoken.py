@@ -7,6 +7,12 @@ import pytest
 from app import spoken
 
 
+@pytest.fixture(autouse=True)
+def _as_today(monkeypatch):
+    """Sums the American way. The British way, which comes with TELLER_WORDS, has test_british_sums.py."""
+    monkeypatch.setattr(spoken, "BRITISH", False)
+
+
 @pytest.mark.parametrize(
     ("written", "said"),
     [

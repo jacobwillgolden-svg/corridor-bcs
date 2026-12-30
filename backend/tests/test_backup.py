@@ -21,6 +21,7 @@ from app.gemini import speak
 from app.limits import reset_for_tests
 from app.session import CallSession
 from tests.test_session import MemoryTransport
+from tests.todays_words import todays
 
 BROKE = (429, "Your prepayment credits are depleted. Please go to AI Studio to manage your project and billing.")
 UGLY = re.compile(r"credit|billing|quota|AI Studio|http|429|500|error|gemini|hermes|traceback|_|\{", re.IGNORECASE)
@@ -94,7 +95,8 @@ class Caller:
         self.turns = 0
 
     def seen(self, kind):
-        return [e for e in self.transport.events if isinstance(e, dict) and e.get("type") == kind]
+        events = [e for e in self.transport.events if isinstance(e, dict) and e.get("type") == kind]
+        return [{**e, "text": todays(e["text"])} for e in events] if kind == "agent" else events
 
     async def turn(self, *messages):
         for message in messages:

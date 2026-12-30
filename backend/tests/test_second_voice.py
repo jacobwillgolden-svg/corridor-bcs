@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from app import backup, config, gemini, lead, limits, said_before, stock
+from app import backup, config, gemini, lead, limits, said_before, stock, teller
 from app.config import AFTER_NO, HELLO, TTS_MODEL
 from app.daily import Store, VoiceBudget
 from app.db import EventLog
@@ -17,7 +17,7 @@ from tests.test_backup import Caller, google  # noqa: F401
 from tests.test_session import MemoryTransport
 
 SECOND = "gemini-3.8-flash-lite-tts"
-GREETING = lead.HELLO if lead.ON else HELLO
+GREETING = teller.heard(lead.HELLO if lead.ON else HELLO)
 SOUND = {TTS_MODEL: b"\1\0" * 2400, SECOND: b"\2\0" * 2400}
 ID = "My customer id is CUST-1001 and the last four is 4412."
 SEND = "Send 250 dollars to Panama for Maria Gonzalez."
@@ -332,7 +332,7 @@ def test_the_second_makes_none_of_the_fixed_lines(two_voices, monkeypatch, tmp_p
 def test_the_greeting_is_made_ahead_and_kept(monkeypatch, tmp_path):
     monkeypatch.setattr(said_before, "_ROOT", tmp_path)
     assert GREETING in stock.LINES
-    for line in (HELLO, lead.HELLO, *lead.BRIDGES):
+    for line in map(teller.heard, (HELLO, lead.HELLO, *lead.BRIDGES)):
         said_before.keep(line, b"\1\0")
         assert said_before.find(line), line
 
