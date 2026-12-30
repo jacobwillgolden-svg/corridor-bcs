@@ -379,10 +379,24 @@ inBrowser("the second half of a double tap on the start button says nothing for 
   assert.equal(await page.evaluate(() => (window as any).desk.sent.length), 0);
 });
 
+for (const size of ["wide screen", "laptop", "phone", "short phone", "small phone", "phone on its side"] as Size[]) {
+  inBrowser(`the read-back is in sight from its first word to its last, ${size}`, async (open) => {
+    const page = await open({ size });
+    await startCall(page);
+    const words = "You already sent Maria the same amount today, so this would be a second one. Check the country: your saved Maria Gonzalez is in Panama, not Nigeria. Please confirm: send $250 to Maria Gonzalez in Nigeria, the fee is $2.68, and they receive 348,148.20 naira. Shall I send it?";
+    await says(page, [...part(0), ...part(1), ...part(2).map((one) => (one.type === "agent" ? { ...one, text: words } : one))]);
+    await settles(page, () => (document.querySelector(".quote-ready") ? "" : "no price that waits for a yes"));
+    await pause(300);
+    const box = await page.evaluate(() => { const box = document.querySelector(".captions")!, { top, bottom } = box.getBoundingClientRect(); return { cut: box.scrollHeight - box.clientHeight, text: box.textContent, top, bottom, high: innerHeight }; });
+    assert.match(box.text!, /You already sent.*Shall I send it\?$/);
+    assert.ok(box.cut <= 1 && box.top >= 0 && box.bottom <= box.high, JSON.stringify(box));
+  });
+}
+
 inBrowser("the start of a long answer can be reached with the keyboard", async (open) => {
   const page = await open();
   await startCall(page);
-  await says(page, [...part(0), ...part(1), ...part(2)]);
+  await says(page, [...part(0), ...part(1), { type: "agent", text: "I can send dollars to 27 countries, and four coins to people you have saved. ".repeat(5) }, { type: "state", state: "listening" }]);
   await settles(page, () => (document.querySelector(".captions")!.scrollTop > 0 ? "" : "the answer fits in its box"));
   await page.evaluate(() => (document.querySelector("#caller-text") as HTMLElement).focus());
   for (let tabs = 0; tabs < 12 && !(await page.evaluate(() => document.activeElement?.className.startsWith("captions"))); tabs++) await page.keyboard.press("Shift+Tab");

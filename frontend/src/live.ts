@@ -25,7 +25,8 @@ export function asClosed(value: unknown): Closed | "" {
 }
 
 export type CallEvents = {
-  ready: (mode: Mode, quoteSeconds: number, closed: Closed | "", opens: string) => void;
+  /** `ahead`: by how many ms the server's clock is ahead of this one. */
+  ready: (mode: Mode, quoteSeconds: number, closed: Closed | "", opens: string, ahead: number) => void;
   /** He can't listen any more on this call, which goes on. */
   closed: (why: Closed, opens: string) => void;
   mode: (mode: Mode) => void;
@@ -388,7 +389,7 @@ export function startCall(events: CallEvents, talk = true): Call {
         ready = true;
         window.clearTimeout(giveUp);
         const mode = asMode(said.mode);
-        events.ready(mode, Number(said.quote_seconds) || 90, said.mic ? "" : asClosed(said.closed) || "off", String(said.opens ?? ""));
+        events.ready(mode, Number(said.quote_seconds) || 90, said.mic ? "" : asClosed(said.closed) || "off", String(said.opens ?? ""), said.now ? Number(said.now) * 1000 - Date.now() : 0);
         if (said.mic) void openMic();
         else {
           void opened?.then((stream) => stream?.getTracks().forEach((track) => track.stop()));

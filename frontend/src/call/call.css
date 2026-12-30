@@ -73,6 +73,21 @@
   display: none;
 }
 
+/* The read-back is the one answer that has to be seen whole: it gets all the lines it needs. */
+.reads {
+  --words: 10.5rem;
+  grid-template-rows: minmax(var(--words), max-content);
+}
+
+.reads .caption-who {
+  display: none;
+}
+
+.reads .caption-text {
+  font-size: 1.12rem;
+  line-height: 1.5rem;
+}
+
 /* When the start of a long answer has scrolled out of its box, it fades out instead of being cut. */
 .captions.clipped {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.6rem);
@@ -112,6 +127,21 @@
 @media (hover: hover) {
   .call-dock .primary:hover {
     background: var(--button-hover);
+  }
+}
+
+/* Hanging up is no answer to him, so it doesn't look like one. */
+.call-dock .end {
+  border-color: rgba(255, 233, 196, 0.38);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .call-dock .end:hover {
+    border-color: #ffe9c4;
+    color: var(--text);
   }
 }
 
@@ -810,6 +840,15 @@
     line-height: 1.5rem;
   }
 
+  .reads {
+    --words: 7.8rem; /* Six lower lines. */
+  }
+
+  .reads .caption-text {
+    font-size: 1rem;
+    line-height: 1.3rem;
+  }
+
   .call-dock button {
     min-height: 40px;
   }
@@ -826,10 +865,6 @@
     line-height: 2rem;
   }
 
-  .decided-allowed .decided-why,
-  .decided-none {
-    display: none;
-  }
 }
 
 /* A low laptop. The slip says by itself what was allowed. */
@@ -936,8 +971,7 @@
 
   /* On a phone the slip says what was allowed. What was refused or stopped still has its line. */
   .decided-none,
-  .decided-allowed,
-  .decided-why {
+  .decided-allowed {
     display: none;
   }
 
@@ -972,6 +1006,15 @@
     background: #0f0d0b;
   }
 
+  .call-dock.reads {
+    --words: 4.9rem;
+  }
+
+  /* With the keyboard open a small phone has 200 px left. */
+  .call-dock.reads:has(input:focus) {
+    grid-template-rows: var(--words);
+  }
+
   /* Where the slip runs on under it, it fades. At rest this is the gap between the two. */
   .call-dock::before {
     content: "";
@@ -995,7 +1038,8 @@
     display: none;
   }
 
-  .caption-text {
+  .caption-text,
+  .reads .caption-text {
     font-size: 0.97rem;
     line-height: 1.22rem;
   }
@@ -1148,6 +1192,20 @@
   .call-dock button,
   .text-form input {
     min-height: 40px;
+  }
+
+  /* "What do I have now?" is a tap away. */
+  .quote ~ .wallet {
+    display: none;
+  }
+
+  .call-dock.reads {
+    --words: 3.15rem; /* Three lower lines. */
+  }
+
+  .reads .caption-text {
+    font-size: 0.86rem;
+    line-height: 1.05rem;
   }
 
   .paper {

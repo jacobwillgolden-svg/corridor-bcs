@@ -138,10 +138,10 @@ function clock(opens: string): string {
 
 /** Speech to text costs money, so each day has only so much of it. Typing is always open, and a script answers in writing. */
 function closedNotice(why: Closed, opens: string): Notice {
-  if (why === "site") return { text: "The desk is closed for today.", next: `It opens again at ${clock(opens)}. You can still type to him and read his answers.` };
-  if (why === "line") return { text: "Your connection is too weak for sound.", next: "The call goes on: type your lines, or tap one, and read his answers here." };
-  if (why === "visitor") return { text: "You've used today's free talking time.", next: `You get more at ${clock(opens)}. Until then, type to him and read his answers.` };
-  return { text: "He can't listen just now.", next: "Type your lines, or tap one, and read his answers here." };
+  if (why === "site") return { text: "The desk is closed for today.", next: `It opens again at ${clock(opens)}. You can still type to him and read his answers.`, brief: "Typing only" };
+  if (why === "line") return { text: "Your connection is too weak for sound.", next: "The call goes on: type your lines, or tap one, and read his answers here.", brief: "Typing only" };
+  if (why === "visitor") return { text: "You've used today's free talking time.", next: `You get more at ${clock(opens)}. Until then, type to him and read his answers.`, brief: "Typing only" };
+  return { text: "He can't listen just now.", next: "Type your lines, or tap one, and read his answers here.", brief: "Typing only" };
 }
 
 /** Google's voice has only so many lines a day. The call itself goes on. */
@@ -156,7 +156,8 @@ function lostNotice(noisy: boolean): Notice {
   return { text: "He can't make out your words.", next: "Say it once more, or type to him.", typeInstead: true };
 }
 
-type Notice = { text: string; next: string; micAgain?: boolean; typeInstead?: boolean };
+/** `brief`: what's left of it, in the top line, once the caller has typed or tapped a line. By then they know how it goes. */
+type Notice = { text: string; next: string; micAgain?: boolean; typeInstead?: boolean; brief?: string; read?: boolean };
 type Line = { role: "caller" | "agent"; text: string; at: number };
 type Seen = Decision & { at: number };
 type QuoteLife = "live" | "sent" | "expired";
@@ -187,6 +188,7 @@ export default function App() {
   const [lines, setLines] = useState<Line[]>([]);
   const [decisions, setDecisions] = useState<Seen[]>([]);
   const quoteLasts = useRef(90); // Seconds, as the server has it.
+  const ahead = useRef(0); // The server's clock, in ms. A visitor's own may be minutes off.
   const count = useRef(0); // The order things happened in, for the call record.
   const opened = useRef(false); // He knew whose account it is.
   const aYesSends = useRef(false); // It is read back, and he hasn't sent it as far as the page knows.
@@ -221,7 +223,7 @@ export default function App() {
   const waits = stage === "readback" || stage === "awaiting_yes";
   const swap = isSwap(quote?.kind);
   const row = offered ? "offer" : waits && quoteLife === "expired" ? "again" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
-  const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row];
+  const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row].map((one) => (one.text === "Make it 300 dollars." && quote?.amount === 300 ? { label: "Make it $200", text: "Make it 200 dollars." } : one));
   const [allSaid, setAllSaid] = useState(""); // The row whose last lines a phone shows too.
   const quoteState: QuoteState =
     quoteLife !== "live" ? quoteLife : gates.held ? "held" : waits && ready ? "ready" : "open";
@@ -275,7 +277,7 @@ export default function App() {
   useEffect(() => {
     if (!quote || quoteLife !== "live") return;
     const ttl = quoteLasts.current * 1000;
-    const remaining = quote.expiresAt === null ? ttl : Math.min(ttl, quote.expiresAt * 1000 - Date.now());
+    const remaining = quote.expiresAt === null ? ttl : Math.min(ttl, quote.expiresAt * 1000 - (Date.now() + ahead.current));
     const timer = window.setTimeout(() => {
       setQuoteLife("expired");
       setGates(afterTheQuote);
@@ -340,20 +342,21 @@ export default function App() {
     try {
       callRef.current = callDesk(
         {
-          ready: (next, quoteSeconds, closed, opens) => {
+          ready: (next, quoteSeconds, closed, opens, theirs) => {
             quoteLasts.current = quoteSeconds;
+            ahead.current = theirs;
             setMicAsked(false);
             setMode(next);
             setStage("greeting");
             if (closed === "site" || closed === "visitor") setNotice(closedNotice(closed, opens));
             else if (next === "backup") {
-              setNotice({ text: "Live AI is unavailable. A script will answer.", next: `${closed ? "Type your lines, or tap one" : "Talk or type"}, and read his answers here. The rules are the same.` });
+              setNotice({ text: "Live AI is unavailable. A script will answer.", next: `${closed ? "Type your lines, or tap one" : "Talk or type"}, and read his answers here. The rules are the same.`, brief: closed ? "Typing only" : " " });
             } else if (closed) setNotice(closedNotice(closed, opens));
           },
           closed: (why, opens) => setNotice(closedNotice(why, opens)),
           mode: (next) => {
             setMode(next);
-            setNotice({ text: "Live AI is unavailable. A script answers now.", next: "Type your lines, or tap one, and read his answers here. The rules are the same." });
+            setNotice({ text: "Live AI is unavailable. A script answers now.", next: "Type your lines, or tap one, and read his answers here. The rules are the same.", brief: "Typing only" });
           },
           noVoice: (back) => setNotice((now) => (now?.micAgain ? now : noVoiceNotice(back))),
           heldBack: (on) => passes(HELD_BACK, on),
@@ -368,7 +371,7 @@ export default function App() {
           you: (text) => {
             taken.current.push(text);
             setOffered(false);
-            setNotice((now) => (now?.typeInstead ? null : now));
+            setNotice((now) => (now?.typeInstead ? null : now?.brief ? { ...now, read: true } : now));
             freshTurn.current = true;
             setHeard(text);
             setSaid("");
@@ -560,7 +563,7 @@ export default function App() {
 
   const closedToday = !onCall && (hours.closed === "site" || hours.closed === "visitor") ? closedNotice(hours.closed, hours.opens) : null;
   const shown = notice ?? closedToday;
-  const noticeBox = shown ? (
+  const noticeBox = shown && !(onCall && shown.read) ? (
     <div className="notice">
       <p>{shown.text}</p>
       {shown.next ? <p>{shown.next}</p> : null}
@@ -651,9 +654,9 @@ export default function App() {
             <div className="call-top">
               <Waveform ref={waveRef} />
               <p className={`state state-${callState}`}>{STATE_WORDS[callState]}</p>
-              <p className="live">{mode ? LINES[mode] : "Calling"}</p>
+              <p className="live">{mode ? LINES[mode] : "Calling"}{shown?.read && shown.brief?.trim() ? ` · ${shown.brief}` : ""}</p>
             </div>
-            <div className="call-dock">
+            <div className={`call-dock${row === "yes" || row === "swap" || row === "offer" ? " reads" : ""}`}>
               <div
                 className="captions"
                 role="group"

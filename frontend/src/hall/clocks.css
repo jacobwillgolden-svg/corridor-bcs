@@ -77,6 +77,13 @@
   color: #ffe9c4;
 }
 
+/* In a call the names of the notes stand there. */
+.in-call .stop-clocks {
+  top: 20px;
+  right: 20px;
+  bottom: auto;
+}
+
 .stop-clocks svg {
   width: 14px;
   height: 14px;

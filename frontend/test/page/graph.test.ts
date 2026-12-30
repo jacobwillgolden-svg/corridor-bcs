@@ -315,6 +315,7 @@ inBrowser("the year is asked for only when somebody wants it, and only once", as
 
 inBrowser("on a small phone his last sentence stays in sight while the card is scrolled, and right above the text box", async (open) => {
   const page = await atTheReadBack(open, { size: "small phone" });
+  await page.evaluate(() => (document.querySelector("#caller-text") as HTMLElement).focus());
   const words = () => {
     const box = document.querySelector(".captions")!.getBoundingClientRect();
     const input = document.querySelector("#caller-text")!.getBoundingClientRect();
@@ -377,6 +378,16 @@ inBrowser("the longest figures collide with nothing, and the whole card is on th
     assert.deepEqual([found, under], [[], 0], size);
     assert.ok(above <= (size === "phone on its side" ? 12 : 0), `${size}: ${above} pixels of the card are above the window`);
   }
+});
+
+inBrowser("on a computer whose clock is two minutes fast a price holds as long as the server says", async (open) => {
+  const page = await open();
+  const now = Date.now() / 1000 - 120; // The server's time.
+  await startCall(page, { now });
+  await says(page, [...part(0), ...part(1), ...part(2).map((one) => (one.name === "get_quote" ? { ...one, result: { ...(one.result as object), expires_at: now + 90 } } : one))]);
+  await settles(page, () => ([...document.querySelectorAll(".suggest button")].some((one) => one.textContent === "Yes, send it") ? "" : "there is no yes to tap"));
+  await pause(500);
+  assert.equal(await page.evaluate(() => /run out/.test(document.querySelector(".paper")!.textContent!)), false);
 });
 
 inBrowser("one sees that the rate is locked, and that it no longer is", async (open) => {

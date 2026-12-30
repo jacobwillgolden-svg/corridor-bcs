@@ -121,6 +121,9 @@ function engrave(to: CanvasRenderingContext2D, text: string, x: number, base: nu
   });
 }
 
+/** A window in which the slip has to be low, as in note.css. */
+const LOW = "(min-width: 900px) and (max-height: 780px), (min-width: 500px) and (max-width: 899px) and (max-height: 500px)";
+
 /** Where small print stands on the slip, and how pale the lines are there. */
 const QUIET: [string, number][] = [[".gate-line", 0.66], [".quote-to", 0.56], [".quote-slip", 0.8], [".quote-word", 0.66], [".quote-facts", 0.6], [".quote-foot", 0.64], [".quote-all", 0.7], [":scope > .wallet", 0.6], [".caller-card", 0.6]];
 
@@ -133,7 +136,7 @@ export function banknote(paper: HTMLElement): Note | null {
   const size = () => ({ width: paper.clientWidth, height: paper.clientHeight });
   const all = ({ width, height }: { width: number; height: number }) => {
     const [x, y, radius] = width < 380 ? [width - 52, 64, 42] : [width - 60, 76, 52];
-    return { width, height, waves: WAVES, mouth: [x, y] as const, lines: [...fibres(width, height), ...(height > y + radius + 30 ? rosette(x, y, radius) : []), ...border(width, height)] };
+    return { width, height, waves: WAVES, mouth: [x, y] as const, lines: [...fibres(width, height), ...(height > y + radius + 30 && !matchMedia(LOW).matches ? rosette(x, y, radius) : []), ...border(width, height)] };
   };
   let now = size();
   const field = waveField(lines, all(now));
@@ -158,7 +161,7 @@ export function banknote(paper: HTMLElement): Note | null {
     if (sum) {
       g.font = "400 100px Gloock";
       const room = now.width - 44 - (sum.closest(".quote-change") ? 4 : 0);
-      paper.style.setProperty("--sum", `${min(now.width < 380 ? 50 : 60, (room / g.measureText(words).width) * 100).toFixed(1)}px`);
+      paper.style.setProperty("--sum", `${min(matchMedia(LOW).matches ? 34 : now.width < 380 ? 50 : 60, (room / g.measureText(words).width) * 100).toFixed(1)}px`);
     }
     const at = sum ? placeOf(sum) : null, look = JSON.stringify([words, at, now, dots]);
     const calm: Calm[] = QUIET.flatMap(([what, strength]) => [...paper.querySelectorAll<HTMLElement>(what)].map((one) => ({ ...placeOf(one), strength })));
