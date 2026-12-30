@@ -2,7 +2,10 @@
 
 **Done, on `claude/award-below`, from `claude/marble-hall` at `89df38a`. One goes on walking through the bank now, in five places, and each has one moment.
 All tests pass, and the first screen is 2.8 kB lighter than before.** Nothing was deployed, `main` wasn't touched, no key and no real voice was used.
-It merges into both other award branches without a conflict (tried on 31 December).
+
+**Tried together with the other two award branches** as they stood on 31 December (`933a08f` and `62ac531`): no conflict in the text, and in the joined page all 229 unit tests and the
+browser tests for the page below, the bytes, the hall and the start pass (one of the start's needed a second go on the busy machine). The first try had shown that the moving scene and I
+both had classes called `sheet` and `brass`, so I renamed mine, and a test now finds any class that two parts share. The call's own browser tests weren't run on the joined page.
 
 To look at: [the film of the scroll](award-below/scroll.mp4), 15.6 seconds, and the whole page [before](award-below/before/) and [after](award-below/after/) at 1440 x 900, 1280 x 720 and 390 x 844.
 
@@ -40,7 +43,7 @@ with a link to the file at each part that is ours.
 | File | What |
 | --- | --- |
 | `App.tsx` | One property on `<Below>`: `still={!swings}` in place of `callState`, so that the button in the hall stops this part too |
-| `App.css` | 758 lines taken out: the old sections' rules. Nothing added. |
+| `App.css` | 758 lines taken out: the old sections' rules. Nothing added |
 | `tools/fonts.py` | One more cut of Gloock, `plates.woff2`, 8 kB, fetched only with the page below |
 | `README.md` | One paragraph, one sentence shorter |
 
@@ -55,6 +58,8 @@ New besides `sections/`: `tools/veins.py`, which draws the marble (13 kB, 5 on t
 - **Changed, because that part of the page is gone:** `example-thread.test.ts` loses its two tests of the example that played by itself. `budget.test.ts` looks at the picture at the end in place of the cube's.
 - **Bytes:** the page below is 21.4 kB of the 25 it may have (15.7 before). The first screen: 7.8, 13.0 and 82.6 kB (7.9, 13.0 and 85.3 before).
 - **Looked at by eye**, besides the three sizes: 320, 750 on its side, 820, 1024, 1366, 1920 and 2560 px, text at twice its size, and WebKitGTK, which has Safari's engine.
+
+**On a busy machine** two browser tests failed once each and passed alone every time after: the shutters and leaves (they have more patience now), and "on a weak line the scenes wait" in `budget.test.ts`, which I didn't touch.
 
 **Not seen:** a real iPhone or Safari itself, and how smoothly the leaves turn on an old phone or laptop. This machine draws without a graphics chip.
 

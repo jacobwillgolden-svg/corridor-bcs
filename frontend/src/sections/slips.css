@@ -2,7 +2,7 @@
 .counter-top {
   isolation: isolate;
   padding-block: 7rem 6.5rem;
-  background: radial-gradient(70% 60% at 26% 46%, rgba(33, 56, 45, 0.75), transparent), linear-gradient(var(--ground), #0b1511 24%, #0a120e);
+  background: radial-gradient(70% 40% at 26% 48%, rgba(33, 56, 45, 0.75), transparent), linear-gradient(var(--ground) 1rem, #0b1511 38%, #0a120e);
 }
 
 /* The veins fade in where the hall's picture ends. */

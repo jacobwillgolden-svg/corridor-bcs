@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { inBrowser, part, pause, says, settles, SIZES, startCall, type Page, type Size } from "./page.ts";
 
 const COMPUTER = { size: "wide screen" } as const;
+const PATIENCE = 12; // Seconds. Several tests at once, without a graphics chip, draw a frame or two in each.
 /** The page with everything below the call, and none of it seen yet. */
 async function below(open: (visit?: { size?: Size }) => Promise<Page>, visit: { size?: Size } = COMPUTER, less = false) {
   const page = await open(visit);
@@ -27,13 +28,13 @@ inBrowser("each shutter goes up on its own lines of code, and is down in between
         if (!here?.textContent?.includes(words)) return `gate ${gate + 1} shows ${here?.textContent}`;
         if (inside.top < -1 || inside.bottom > innerHeight) return "the window isn't in sight";
         return roller.bottom <= inside.top + 1 ? "" : `the shutter of gate ${gate + 1} isn't up`;
-      }, { gate, words });
+      }, { gate, words }, PATIENCE);
     }
     await scrolls(page, ".gate-list li:nth-child(2)", 0, line);
     await settles(page, () => {
       const roller = document.querySelector(".roller")!.getBoundingClientRect(), inside = document.querySelector(".window-inside")!.getBoundingClientRect();
       return roller.bottom >= inside.bottom - 2 ? "" : "the shutter isn't down between two gates";
-    });
+    }, undefined, PATIENCE);
   }
 });
 
@@ -43,7 +44,7 @@ inBrowser("the ledger turns its leaves with the scroll, back too, and can be lai
     const { left, right, top, height } = document.querySelector(".book")!.getBoundingClientRect();
     const seen = [0.25, 0.75].map((x) => document.elementFromPoint(left + (right - left) * x, top + height * 0.16)?.closest(".leaf")?.textContent ?? "").join(" | ");
     return seen.includes(words) ? "" : `there lies "${seen.slice(0, 200)}"`;
-  }, words);
+  }, words, PATIENCE);
   const goes = (share: number) => page.evaluate((share) => {
     const { top, height } = document.querySelector(".book-stage")!.getBoundingClientRect();
     scrollTo({ top: scrollY + top + (height - innerHeight) * share, behavior: "instant" });
@@ -130,7 +131,7 @@ for (const size of Object.keys(SIZES) as Size[]) {
       assert.deepEqual(out, [], place);
     }
     await page.evaluate(() => scrollTo({ top: 1e7, behavior: "instant" }));
-    await settles(page, () => (getComputedStyle(document.querySelector(".farewell")!).opacity === "1" ? "" : "the door doesn't open"));
+    await settles(page, () => (getComputedStyle(document.querySelector(".farewell")!).opacity === "1" ? "" : "the door doesn't open"), undefined, PATIENCE);
     const clear = await page.evaluate(() => {
       const words = [...document.querySelectorAll(".farewell p")].map((one) => one.getBoundingClientRect()), scene = document.querySelector(".foot-scene")!.getBoundingClientRect();
       const left = scene.left, wide = scene.width; // The arch of blocks, by its upper edge in the picture.
