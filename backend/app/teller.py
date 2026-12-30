@@ -54,7 +54,7 @@ WORDS = {
     "Go ahead, I'm listening.": "Please go ahead, I'm listening.",
     "Call again once you've parked, and we'll sort it out then.": "Ring again once you've parked, and we'll sort it out then.",
     # What they want.
-    "What would you like to do?": "What can I do for you?",
+    "What would you like to do?": "How can I help?",  # His hello has asked "What can I do for you?" already.
     "Which country is it going to?": "Which country is it going to, please?",
     "Who is it going to? Their first and last name, please.": "Who is it going to? Their first name and surname, please.",
     "I need the first and last name of the person it's for.": "I need the first name and surname of the person it's for, please.",

@@ -213,7 +213,7 @@ async def test_a_call_from_hello_to_goodbye(words, on):
     sent = "The transfer is sent and should arrive in about 12 minutes. Anything else?"
     assert session.line == sent and session.policy.line.endswith(sent)
     if on:
-        assert seen == ["I'm an AI teller in a demo, and the money is simulated. What can I do for you?", "Your transfer has been sent and should arrive in about 12 minutes. Is there anything else?"]
+        assert seen == ["I'm an AI teller in a demo, and the money is simulated. How can I help?", "Your transfer has been sent and should arrive in about 12 minutes. Is there anything else?"]
         assert session.voiced == seen[-1], "what the microphone may bring back"
     else:
         assert seen[-1] == session.voiced == session.line

@@ -106,7 +106,7 @@ When the model leads, most of what he says is its own words. The lines without a
 
 | Now | When | Words | As the teller says it | Words | |
 | --- | --- | --: | --- | --: | --- |
-| What would you like to do? | he knows who it is, and nothing is open | 6 | What can I do for you? | 6 | R O |
+| What would you like to do? | he knows who it is, and nothing is open | 6 | How can I help? | 4 | R O |
 | Would you like to send money, swap coins, or look up a payment? | it isn't clear what they want | 13 | stays |  |  |
 | Is it about sending money, swapping coins, or looking up a payment? | the same, the second time | 12 | stays |  |  |
 | I can send money, send or swap coins, or look up a payment. | what can he do? | 13 | stays |  |  |
@@ -417,7 +417,7 @@ When the model leads, most of what he says is its own words. The lines without a
 | L | Take your time. Nothing moves until you say yes. / Take your time, there's no hurry at all. | one is for a transfer that waits, so they stay two |
 | M | I'm so sorry. Ring the number on the back of your card straight away. They can block it, and this demo can't. / Ring the number on the back of your card. That's the quickest way to stop it. | the second is for the second time |
 | N | This is where a person would take over. It's a demo, I'm afraid, so nobody picks up. Is there anything else I can do? / That's for a person now, and this is a demo, so nobody picks up. / I should say plainly that this is a demo, so nobody picks up at the other end. | three ways to say that nobody picks up. When the model leads, only the last is needed |
-| O | What can I do for you? / Thank you. What can I do for you? | the second is the first with a thank you, and recorded by itself |
+| O | How can I help? / Thank you. How can I help? | the second is the first with a thank you, and recorded by itself |
 | P | Your transfer has been sent. I'm sorry I was slow to say so. / The swap has been done. I'm sorry I was slow to say so. | they differ in what was done, so they stay two |
 | Q | I can only send it now, not on a later day. / I can only do it once, and right now. | refusals, so they stay |
 
@@ -428,7 +428,7 @@ When the model leads, most of what he says is its own words. The lines without a
 
 ## To record
 
-51 lines, 620 words. At 100 new lines a day that's 1 day. `python tools/teller_lines.py` prints them.
+51 lines, 616 words. At 100 new lines a day that's 1 day. `python tools/teller_lines.py` prints them.
 
 1. Hello, this is Corridor. What can I do for you?
 2. One moment.
@@ -449,14 +449,14 @@ When the model leads, most of what he says is its own words. The lines without a
 17. And your customer ID, please?
 18. I'm sorry, those don't match what I have. Could you give me both again, please? You'll find both on your screen.
 19. Those don't match either, I'm sorry. Could you read me both from your screen, please?
-20. Thank you. What can I do for you?
+20. Thank you. How can I help?
 21. Limits go by customer, so I need to know who you are first.
 22. Which country are you sending the money to?
 23. Which country is it going to, please?
 24. How much would you like to send, in US dollars?
 25. Who is it going to? Their first name and surname, please.
 26. And their surname, please?
-27. What can I do for you?
+27. How can I help?
 28. That's over the limit on this account. Would you like to send less?
 29. That's over the limit on this account. Would you like to swap less?
 30. Stop a moment, this sounds like a scam. Is it your own idea, or did somebody tell you to?
