@@ -47,6 +47,15 @@ with a link to the file at each part that is ours.
 | `tools/fonts.py` | One more cut of Gloock, `plates.woff2`, 8 kB, fetched only with the page below |
 | `README.md` | One paragraph, one sentence shorter |
 
+The one line in `App.tsx`, where `<Below>` is drawn:
+
+```diff
+-      <Below lines={lines} decisions={decisions} maybeMoved={maybeMoved} onCall={onCall} callState={callState} onTry={trySlip} />
++      <Below lines={lines} decisions={decisions} maybeMoved={maybeMoved} onCall={onCall} still={!swings} onTry={trySlip} />
+```
+
+Nothing was changed in `src/note/`, `src/hall/`, `src/call/` or `tools/hall_pictures.py`.
+
 New besides `sections/`: `tools/veins.py`, which draws the marble (13 kB, 5 on the wire).
 
 ## Tests
