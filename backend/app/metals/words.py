@@ -11,7 +11,7 @@ from app.metals import prices, weights
 # The lines that would be recorded. Few, and each fits more than one question.
 ASK_WAY = "Would you like to buy or to sell?"
 ASK_METAL = "Gold or silver?"
-ASK_MUCH = "How much? Grams, ounces or dollars, any of them works."
+ASK_MUCH = "How much, in grams, ounces or dollars?"
 ASK_UNIT = "Is that grams, troy ounces or dollars?"
 TROY = "An ounce of metal is a troy ounce, 31.1 grams."
 NOT_THAT = "Gold and silver stay on your account here. I can't send them, deliver them or trade them for coins. I can buy and sell them for dollars."
@@ -22,8 +22,8 @@ OVER_DAY = "That's more than I can still trade for you today. Would you like to 
 THIS_TOO = "And I buy and sell gold and silver for dollars."
 IS_DONE = "That one is done already. I can trade it back at today's price, if you like."
 DONE = {
-    BUY: "Done, it's on your account. Anything else?",
-    SELL: "Done, the dollars are in your balance. Anything else?",
+    BUY: "Done. It's on your account. Anything else?",
+    SELL: "Done. The dollars are in your balance. Anything else?",
 }
 LINES = (ASK_WAY, ASK_METAL, ASK_MUCH, ASK_UNIT, TROY, NOT_THAT, NO_STORAGE, OTHER_METAL, OVER_ONE, OVER_DAY, THIS_TOO, IS_DONE, *DONE.values())
 

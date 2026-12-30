@@ -11,7 +11,7 @@ from fractions import Fraction
 import httpx
 import pytest
 
-from app import coins, hearing, metals, seed, shown, stock
+from app import coins, hearing, lead, metals, said_before, seed, shown, stock
 from app.calls import drop_call, register_call, run_payment_tool
 from app.clock import FakeClock
 from app.config import AFTER_NO, CLEAR_YES
@@ -732,6 +732,7 @@ def test_each_gate_has_an_event_of_its_own(call):
 
 def test_with_the_switch_off_nothing_is_left_of_it(monkeypatch):
     monkeypatch.setattr(metals, "ON", False)
+    monkeypatch.delitem(lead.NEW_TOOLS, TOOL, raising=False)  # There since the start, when the whole suite runs with the switch on.
     state = register_call("off")
     try:
         assert type(state.policy) is PolicyEngine
@@ -741,6 +742,14 @@ def test_with_the_switch_off_nothing_is_left_of_it(monkeypatch):
         assert result["reason"] == f"unknown tool {TOOL}"
     finally:
         drop_call(state)
+
+
+def test_each_of_his_set_lines_is_kept_once_made(monkeypatch, tmp_path):
+    """A line that seems to name somebody ("Dana, ...") is never kept, and one that begins with "Done, " seems to."""
+    monkeypatch.setattr(said_before, "_ROOT", tmp_path)
+    for line in words.LINES:
+        said_before.keep(line, b"sound")
+        assert said_before.find(line), line
 
 
 def test_the_engine_with_metal_is_the_same_engine():

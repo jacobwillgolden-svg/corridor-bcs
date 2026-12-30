@@ -44,14 +44,14 @@ Both are real transcripts of the script. With the model, the lines between the r
 > **Caller:** I'm CUST-1001 and the last four is 4412.
 > **Clerk:** Thank you. Please confirm: buy 10 grams of gold at $115.74 a gram, that's $1,157.40, plus a $5.79 fee, so $1,163.19 in all. Shall I buy it?
 > **Caller:** Yes, buy it.
-> **Clerk:** Done, it's on your account. Anything else?
+> **Clerk:** Done. It's on your account. Anything else?
 
 > **Caller:** Sell ten ounces of gold.
 > **Clerk:** That's more gold or silver than I can trade in one go. Would you like to do less?
 > **Caller:** No wait, silver. Half an ounce.
 > **Clerk:** An ounce of metal is a troy ounce, 31.1 grams. Please confirm: sell half a troy ounce of silver at $42 an ounce, that's $21, less a $0.11 fee, so you get $20.89. Shall I sell it?
 > **Caller:** Yes.
-> **Clerk:** Done, the dollars are in your balance. Anything else?
+> **Clerk:** Done. The dollars are in your balance. Anything else?
 > **Caller:** Can you send it to my sister?
 > **Clerk:** Gold and silver stay on your account here. I can't send them, deliver them or trade them for coins. I can buy and sell them for dollars.
 

@@ -170,7 +170,7 @@ def wrong_claim(state: CallState, said: list[str]) -> tuple[str, str] | None:
 
 
 def done_line(session: CallSession) -> str:
-    """"Done, it's on your account." When the last thing done was a trade in metal."""
+    """"Done. It's on your account." When the last thing done was a trade in metal."""
     done = session.policy.confirmed_transfer
     if not is_metal(done or {}):
         return ""
