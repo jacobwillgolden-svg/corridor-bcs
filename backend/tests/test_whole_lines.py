@@ -16,6 +16,7 @@ from tests.test_session import MemoryTransport
 
 SCRAP = {"type": "audio", "pcm": b"\x00\x10" * 6000}
 WHOLE = whole_voice.whole  # The other tests do without.
+HAS_ITS_LAST = whole_voice.has_its_last
 
 
 async def _until(there, seconds: float = 6.0):
@@ -298,6 +299,7 @@ def desk(monkeypatch, tmp_path):
     """A call in the middle, and Google's voice for its next line: `broken` is what goes wrong the first time."""
     monkeypatch.setattr(gemini, "use_fake_for", lambda live: False)
     monkeypatch.setattr(whole_voice, "whole", WHOLE)
+    monkeypatch.setattr(whole_voice, "has_its_last", HAS_ITS_LAST)
     monkeypatch.setattr(said_before, "_ROOT", tmp_path / "said")
     monkeypatch.setattr(gemini, "_spoken", gemini.OrderedDict())
     monkeypatch.setattr(gemini, "_resting", {})

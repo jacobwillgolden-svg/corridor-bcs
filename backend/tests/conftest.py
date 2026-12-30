@@ -42,6 +42,7 @@ def _fake_gemini():
 def _a_beep_is_a_voice(monkeypatch):
     """The stand-in for Google's voice beeps, however long the line is. test_whole_lines.py has a voice that breaks off."""
     monkeypatch.setattr("app.whole_voice.whole", lambda read, sound: True)
+    monkeypatch.setattr("app.whole_voice.has_its_last", lambda read, sound: True)
 
 
 @pytest.fixture(autouse=True)

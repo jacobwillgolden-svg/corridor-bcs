@@ -350,6 +350,9 @@ def _synthesize(line: str, greeting: bool, model: str, late: float) -> Iterator[
         if whole_voice.as_good_as_whole(as_read(line), audio):
             return
         raise RuntimeError("voice broke off")
+    if not whole_voice.has_its_last(as_read(line), audio):  # It may be all there, so he doesn't say it again. But nobody after them hears this one.
+        log.warning("not kept, its last sentence may be missing: %.1f s for %d letters, %s", whole_voice.seconds(audio), len(line), whole_voice.how_it_ends(audio))
+        return
     said_before.keep(line, audio, model)
     _not_ours.discard(model)
     with _VOICES:
