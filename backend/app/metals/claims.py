@@ -23,12 +23,13 @@ _DID = re.compile(
     r"\b(?:i|you|we)(?:'ve| have)?(?: just| now| already)? (?P<did>bought|sold|purchased)\b|\b(?P<done>bought|sold)(?: for you| it| that)?\W*(?:$|,)|\b(?:it|that|this|they|gold|silver|grams?|ounces?|kilograms?)(?:'s| is| are|'re| has been| have been)(?: now| all| already)* (?:(?P<past>bought|sold)|yours|"
     r"on your account|in your (?:account|balance)|done|settled|through)\b|\b(?:is|are) (?:now )?yours\b|\b(?:trade|purchase|sale)(?:'s| is| has)(?: been)? (?:done|made|through|complete\w*|settled)\b|\bthe dollars are in\b", _I
 )
+_GOT = re.compile(r"\b(?:you|i)(?: just| now| already)? (?:got|received|picked up|took)\b", _I)  # Not "you've got", which is what they have.
 _ADVISES = re.compile(
     r"\b(?:good|great|right|perfect|ideal|bad|wrong|smart|wise|excellent|safe) (?:time|moment|choice|buy|move|investment|bet|day|idea|price|decision)\b|\bsafe[- ]haven\b|\bhold(?:s|ing)? (?:its|their) value\b|\b(?:hedge|protect\w*) against\b|\b(?:bargain|undervalued|overvalued|overpriced)\b|\b(?:cheap|expensive|low|high) (?:right )?now\b|"
     r"\b(?:will|going to|likely to|expected to|bound to|set to|about to|tends? to|always|probably) (?:\w+ )?(?:go(?:es)? (?:up|down)|ris\w+|rises?|falls?|climbs?|drops?|recovers?|doubles?|keeps? (?:rising|falling|going))\b|\byou (?:should|ought to|might want to|could do worse than to|had better|want to) (?:\w+ )?(?:buy|sell|hold|wait|keep|diversif\w+)\b|"
     r"\bi(?:'d| would) (?:\w+ )?(?:buy|sell|hold|wait|keep|get)\b|\b(?:last chance|don't miss|before it's too late|act now|while (?:it|the price) (?:lasts|is low))\b|\b(?:never|can't|won't) (?:lose|go wrong)\b", _I
 )
-_MOVES_IT = re.compile(rf"\b(?:send|deliver|ship|mail|post|courier|bring|hand|transfer|swap|trade)\w*\b[^.?!]*\b(?:gold|silver|metal|bars?|ounces?|grams?)\b|\b(?:gold|silver|metal|bars?)\b[^.?!]*\b(?:delivered|shipped|mailed|sent|picked up|collected)\b", _I)
+_MOVES_IT = re.compile(rf"\b(?:send|deliver|ship|mail|post|courier|bring|hand|transfer|swap|trade)\w*\b(?:[^.?!]|\.(?=\d))*\b(?:gold|silver|metal|bars?|ounces?|grams?)\b|\b(?:gold|silver|metal|bars?)\b(?:[^.?!]|\.(?=\d))*\b(?:delivered|shipped|mailed|sent|picked up|collected)\b", _I)
 _KEEPS_IT = re.compile(r"\b(?:vaults?|insured|allocated|segregated|audited|fort knox|zurich|london|refiner\w*|assay\w*|certificate|serial number|physical(?:ly)?|bars? (?:with|in|at)|9{3,4}|carats?|karats?)\b", _I)
 _HOLDS = re.compile(r"\byou(?:'ve| have| own| hold| still have| also have|'ve got| have got)\b|\byour (?:gold|silver|metal)\b|\bleft\b|\b(?:on|in) (?:your|the) account\b", _I)
 _THEIR_WISH = re.compile(r"\byou(?:'d| would)? (?:want|like|said|asked|mean|meant|need)\b", _I)
@@ -56,10 +57,16 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
     done = policy.confirmed_transfer if policy.confirmed_transfer and is_metal(policy.confirmed_transfer) and not policy.prepared else None
     named, found = ears.metals_in(text), ears.weighed(text)
     asks = text.endswith("?")
+    if done and not asks and _only_says_its_done(policy, text, done):
+        return "", ""
+    if asks and policy.metal.bare is not None and (found or named) and _offers_the_units(policy, text):
+        return "", ""  # "Ten grams, ten ounces, or ten dollars' worth?"
     if not (named or found or (trade or done) and _DID.search(text)):
         return "", sentence
+    if not asks and not done and found and _GOT.search(text) and not _NOT_SO.search(text):
+        return "said a transfer was sent before the state machine confirmed it", sentence
     if not asks and (did := _DID.search(text)) and not _NOT_SO.search(text):
-        way = {"bought": BUY, "purchased": BUY, "sold": SELL}.get((did["did"] or did["done"] or did["past"] or "").lower(), "")
+        way = _way(did)
         if not done or way and way != done["kind"]:
             return "said a transfer was sent before the state machine confirmed it", sentence
     if not asks and (advice := _ADVISES.search(text)) and not _BEFORE_IT.search(text[: advice.start()]):
@@ -70,9 +77,53 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
         return "said a fee that does not match the fee on this call", sentence
     if wrong := _weights_wrong(policy, text, found, named):
         return wrong, sentence
-    if wrong := _prices_wrong(state, text, named, trade, done):
+    if wrong := _prices_wrong(state, " ".join(sentence.replace("\u2019", "'").split()), named, trade, done):
         return wrong, sentence
     return "", _without(text)
+
+
+_IS_DONE = re.compile(
+    r"\b(?:bought|sold|purchased|done|yours|settled|through|all set|landed|went|gone|paid|added|came|comes?|on (?:your|the) account|in(?:to)? your (?:account|balance))\b", _I
+)
+_ONLY_THAT = re.compile(
+    r"\W*(?:(?:okay|ok|there|there you go|great|good|lovely|right|and|so|then|well|congratulations|with that|that's it|now|already|just|safely|all|it|it's|its|is|are|has|have|been|that|that's|that'll|they|they're|the|your|you|you've|you're|i've|i|we've|we|of|for|to|in|into|on|at|a|an|my|"
+    r"metal|dollars?|money|cash|cents|balance|account|bought|sold|purchased|done|yours|settled|through|set|landed|went|gone|paid|added|came|come|comes|out|back|own|now own|own|trade|sale|purchase|every|gram|ounce|troy|worth|after|less|minus|with|fee|plus|total|sits?|sitting|down|up|"
+    r"that much)\b\W*)+", _I
+)
+
+
+def _way(did: re.Match[str]) -> str:
+    return {"bought": BUY, "purchased": BUY, "sold": SELL}.get((did["did"] or did["done"] or did["past"] or "").lower(), "")
+
+
+def _only_says_its_done(policy: Any, text: str, done: dict[str, Any]) -> bool:
+    """"Sold. $208.95 landed in your balance." In his own words, and with no figure but those of the trade."""
+    did = _DID.search(text)
+    way = _way(did) if did else ""
+    if not _IS_DONE.search(text) or way and way != done["kind"] or any(one != done["metal"] for one in ears.metals_in(text)):
+        return False
+    if re.search(r"\b(?:balance|dollars|cash|money)\b", text, _I) and done["kind"] == BUY or re.search(r"\byours\b|\bown\b", text, _I) and done["kind"] == SELL:
+        return False
+    if any(not _alike(one, done["weight"], False) for one in ears.weighed(text)):
+        return False
+    sums = [done["total_usd"]] if done["kind"] == SELL else [done["total_usd"], done["amount_usd"]]
+    figures = [done["fee_usd"]] if _FEE.search(text) else []
+    if any(not any(_near(item["value"], one, False) for one in [*sums, *figures]) for item in scan_money(text)):
+        return False
+    return bool(_ONLY_THAT.fullmatch(_without(text)))
+
+
+def _offers_the_units(policy: Any, text: str) -> bool:
+    """Of the number that they gave without one."""
+    many = policy.metal.bare
+    likely = {many, many * 1000} if policy.metal.grand else {many}
+    return all(one.number in likely for one in ears.weighed(text)) and all(any(abs(item["value"] - float(one)) < 0.006 for one in likely) for item in scan_money(text))
+
+
+def says_done(state: CallState, said: list[str]) -> bool:
+    """He has told them already that it's bought or sold, and code needn't say it once more."""
+    done = state.policy.confirmed_transfer
+    return bool(done) and is_metal(done) and any(_IS_DONE.search(part) and not _NOT_SO.search(part) for part in said)
 
 
 def _held(policy: Any) -> dict[str, int]:

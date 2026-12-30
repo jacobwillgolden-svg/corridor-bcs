@@ -994,7 +994,7 @@ _SAYS_DONE = re.compile(
 def _and_its_done(session: CallSession, kept: list[str]) -> list[str]:
     """Money that has moved is told, whatever else he answers."""
     warned = sentences(session.state.warning[1])  # "You already sent Maria the same amount today" is about the next one.
-    if not kept or not _sent(session) or any(_SAYS_DONE.search(part) and part not in warned for part in kept):
+    if not kept or not _sent(session) or any(_SAYS_DONE.search(part) and part not in warned for part in kept) or metals.says_done(session.state, kept):
         return kept
     return [sentences(sent_plainly(session))[0], *kept]
 

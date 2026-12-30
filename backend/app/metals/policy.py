@@ -11,9 +11,9 @@ from fractions import Fraction
 from typing import Any
 from uuid import uuid4
 
-from app import coins, where
+from app import coins
 from app.metals import BUY, FACTS, KINDS, METALS, NAMES, TODAY, ears, is_metal, prices, vault, weights, words
-from app.metals.desk import Desk
+from app.metals.desk import Desk, about_something_else
 from app.policy import PolicyEngine, PolicyResult, PreparedTransfer, clear_yes
 
 NO_KIND = "say whether it is buy or sell"
@@ -71,8 +71,7 @@ class MetalPolicy(PolicyEngine):
 
     def _hear_what_is_sent(self, text: str, line: str, country: str) -> None:
         """"Put 500 dollars into gold" sends no dollars. While a trade is open, a sum belongs to it, unless they ask to send something."""
-        heard = self.metal.heard
-        if not where.asks_to_send(text) and (heard.of_metal or self._open_trade() and not (coins.talk(text) or country)):
+        if about_something_else(text) != "wants" and (self.metal.heard.of_metal or self.metal.at_hand or self._open_trade()):
             self.about = "metal"
         else:
             super()._hear_what_is_sent(text, line, country)
@@ -122,7 +121,7 @@ class MetalPolicy(PolicyEngine):
             "destination_name": "", "amount_usd": worth / 100, "send_currency": "USD", "receive_currency": "USD", "fee_usd": fee / 100,
             "receive_amount": worth / 100 if kind == BUY else total / 100, "eta_minutes": 0, "rate": price / 100,
             "rate_source": found["source"], "rate_as_of": found["as_of"], "created_at": now, "expires_at": now + self.quote_ttl_seconds,
-            **about, "price_usd": price / 100, "price_said": f"{words.dollars(price)} {weights.A_UNIT[unit]}", "total_usd": total / 100, "all_of_it": everything,
+            **about, "price_usd": price / 100, "price_said": f"{words.dollars(price)} {weights.A_UNIT[unit]}", "total_usd": total / 100, "all_of_it": everything, "in_dollars": cents is not None,
         }
         self.payments._quotes[quote["quote_id"]] = quote
         return self._quoted(dict(quote))
@@ -230,7 +229,8 @@ class MetalPolicy(PolicyEngine):
         assert self.customer is not None
         metal, weight = quote["metal"], quote["weight"]
         usual = vault.USUAL.get(str(self.customer["customer_id"]), {}).get(metal) or self.traded.get(metal)
-        if quote["all_of_it"] or not usual or usual[0] < weight * vault.FAR_LESS and weight < usual[0] * vault.FAR_MORE:
+        far_less = usual and not quote["in_dollars"] and weight * vault.FAR_LESS <= usual[0]  # Fifty dollars are fifty dollars, whatever they weigh.
+        if quote["all_of_it"] or not usual or not far_less and weight < usual[0] * vault.FAR_MORE:
             return ""
         in_grams = f", which is {weights.said(weight, 'g')}" if quote["unit"] != "g" else ""
         return f"Check the weight: this is {weights.said(weight, quote['unit'])}{in_grams}, and you mostly trade about {weights.said(*usual)} of {NAMES[metal]} at a time."

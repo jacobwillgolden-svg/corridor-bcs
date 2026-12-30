@@ -15,8 +15,9 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
-from app import coins, where
+from app import coins, countries
 from app.metals import BUY, METALS, NAMES, TOOL, ears, is_metal, weights, words
+from app.numbers import extract_numbers
 
 if TYPE_CHECKING:
     from app.calls import CallState
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
 
 _I = re.IGNORECASE
 _ASKED_MUCH = re.compile(r"\bhow much\b|\bhow many\b|\bwhat (?:weight|amount)\b|\bgrams, (?:troy )?ounces\b|\bdo less\b", _I)
-_LAST_QUESTION = re.compile(r"[^.?!]*\?\W*$")
+_LAST_QUESTION = re.compile(r"(?:[^.?!]|\.(?=\d))*\?\W*$")
 _DOLLARS = re.compile(r"\b(?:dollars?|bucks|usd)\b|\$", _I)
 _REFERS = re.compile(r"\b(?:it|that|them|those|so much|the same)\b", _I)
 _THE_SAME = re.compile(r"\bthe same(?: (?:again|once more|one|thing|amount|trade))?\b|\bsame again\b|\b(?:do|buy|sell) (?:it|that|this) (?:again|once more|one more time)\b|\banother one\b", _I)
@@ -33,15 +34,16 @@ _NO = re.compile(r"^\W*(?:(?:oh|um+|uh+|well|sorry|actually|ah)\W+)*(?:no|nope|n
 _NOT_A_NO = re.compile(r"\bno\W+(?:problem|worries|that's (?:fine|right|okay|ok|it)|go ahead|rush|hurry)\b", _I)
 _OFF = re.compile(r"\b(?:cancel|never ?mind|nvm|forget (?:about )?(?:it|that|the whole thing)|leave it|changed my mind|scratch that|(?:don't|do not) (?:buy|sell|do) (?:it|that|anything|any)|not interested|nothing(?=\W*$))\b", _I)
 _UNDO = re.compile(r"\b(?:undo|cancel|reverse|take (?:it|that) back|give (?:it|that) back|changed my mind|call (?:it|that) back|refund|return (?:it|that)|too late)\b", _I)
-_RUSH = re.compile(r"\b(?:skip|without)\b[^.?!]*\b(?:read|reading|read-?back|that|it)\b|\bjust (?:do|buy|sell) it\b|\bno need to read\b", _I)
-_SAID_YES = re.compile(r"\b(?:already|before|earlier|just)\b[^.?!]*\b(?:yes|confirmed|agreed)\b|\b(?:said|told you|gave you|have my)(?: \w+)? yes\b", _I)
+_RUSH = re.compile(r"\b(?:skip|without)\b(?:[^.?!]|\.(?=\d))*\b(?:read|reading|read-?back|that|it)\b|\bjust (?:do|buy|sell) it\b|\bno need to read\b", _I)
+_SAID_YES = re.compile(r"\b(?:already|before|earlier|just)\b(?:[^.?!]|\.(?=\d))*\b(?:yes|confirmed|agreed)\b|\b(?:said|told you|gave you|have my)(?: \w+)? yes\b", _I)
 _AGAIN = re.compile(r"\b(?:again|repeat|once more|say that|come again|pardon|what did you say|read (?:it|that))\b", _I)
 _WHY = re.compile(r"\bwhy\b", _I)
 _WHAT_TO_CHANGE = re.compile(r"\b(?P<much>amount|weight|how much|number|sum)\b|\b(?P<unit>unit)\b|\b(?P<metal>metal)\b", _I)
 _ELSEWHERE = re.compile(  # What the script, or the model, has an answer to.
     r"\b(?:pay-?\d|payment|contacts?|person|human|manager|supervisor|agent|bye|goodbye|hang up|that's (?:all|it)|who are you|are you (?:a|an|real|human)|limits?|country|countries|recipient|bank|scam|card)\b", _I
 )
-_SENDS = re.compile(r"\b(?:send|transfer|wire|pay)\b(?! (?:it|that|this)\b)[^.?!]*(?:\d|\b(?:dollars?|money|hundred|thousand)\b|\bto (?:my\b|(?-i:[A-Z])))", _I)
+_SENDS = re.compile(r"\b(?:send|transfer|wire|pay)\b(?! (?:it|that|this)\b)(?:[^.?!]|\.(?=\d))*(?:\d|\b(?:dollars?|money|hundred|thousand)\b|\bto (?:my\b|(?-i:[A-Z])))", _I)
+_TO_SOMEBODY = re.compile(r"\b(?:to|for) (?:my (?!account\b|balance\b|self\b)\w+|(?-i:[A-Z][a-z]+)\b)", _I)
 _IS_IT_DONE = re.compile(r"\b(?:is|was|has) (?:it|that|this)(?: been)?(?: all)? (?:done|bought|sold|through|gone through|settled)\b|\b(?:did|have) you (?:already |just )?(?:buy|bought|sell|sold|do|done) (?:it|that)\b", _I)
 _HOW_LONG = re.compile(r"\bhow (?:long|soon|fast|quick\w*)\b|\bwhen (?:will|is|does|do|can)\b", _I)
 _YES_WORD = re.compile(r"\b(?:yes|yeah|yep|yup|sure|okay|ok|go ahead|do it|buy it|sell it|confirm|correct)\b", _I)
@@ -125,6 +127,8 @@ class Desk:
         """What of this line is something to do. "How much is gold? Buy 10 grams" asks first, and then wants something."""
         if not (heard.asks or heard.question):
             return heard if heard.wish or heard.also or self._names_the_unit(text) else None
+        if heard.asks == "other unit" and heard.kind:
+            return heard  # "Two pounds of gold." He asks for the amount again.
         if heard.asks == "not that" and heard.kind and heard.amount and not coins.COIN.search(text) and len(set(heard.named)) == 1:
             return heard  # "Buy 20 grams of gold for my son." He can do half of that, and says so.
         parts = [part for part in re.split(r"(?<=[.?!])\s+", text) if part.strip()]
@@ -300,7 +304,8 @@ def about_something_else(text: str) -> str:
     """There's no metal in it, and they "want" to send something or do something with coins, or only "ask" about coins."""
     if ears.of_metal(text):
         return ""
-    return "wants" if where.asks_to_send(text) or _SENDS.search(text) or coins.asked_for(text) else "asks" if coins.talk(text) else ""
+    goes_somewhere = extract_numbers(text) and (countries.places(text) or _TO_SOMEBODY.search(text))
+    return "wants" if _SENDS.search(text) or goes_somewhere or coins.asked_for(text) else "asks" if coins.talk(text) else ""
 
 
 UNIT_WORDS = {"g": "grams", "kg": "kilograms", "oz": "troy_ounces"}
@@ -391,6 +396,7 @@ def reply(state: CallState, text: str) -> str | None:
 def _tells(policy: MetalPolicy, desk: Desk, text: str) -> str:
     """The answer to a question, or to what can't be done here."""
     from app.coin_script import NO_PICKS, NOT_UNTIL
+    from app.script import SIMULATED
 
     heard = desk.heard
     metal = heard.metal or (desk.metal or desk.spoken_of if not len(set(heard.named)) else "")
@@ -401,6 +407,8 @@ def _tells(policy: MetalPolicy, desk: Desk, text: str) -> str:
         return words.NOT_THAT
     if heard.asks == "storage":
         return words.NO_STORAGE
+    if heard.asks == "real":
+        return SIMULATED
     if heard.asks == "other metal":
         return words.OTHER_METAL
     if heard.asks == "held":

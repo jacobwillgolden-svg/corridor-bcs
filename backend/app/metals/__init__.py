@@ -172,6 +172,14 @@ def done_line(session: CallSession) -> str:
     return words.DONE[done["kind"]]
 
 
+def says_done(state: CallState, said: list[str]) -> bool:
+    if not ON:
+        return False
+    from app.metals import claims
+
+    return claims.says_done(state, said)
+
+
 def done_note(result: dict[str, Any]) -> str:
     """What the model is told of a trade that code has just made."""
     from app.metals import words

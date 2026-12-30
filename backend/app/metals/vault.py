@@ -19,7 +19,7 @@ HOLDINGS: dict[str, dict[str, int]] = {
 USUAL: dict[str, dict[str, tuple[int, str]]] = {  # What they mostly trade at a time. A weight far away from it is pointed out once.
     "CUST-1001": {GOLD: (5 * GRAM, "g"), SILVER: (2 * OUNCE, "oz")},
 }
-FAR_MORE, FAR_LESS = 5, 10  # Times. Grams said and ounces meant is thirty times.
+FAR_MORE, FAR_LESS = 5, 7  # Times. Grams said and ounces meant is thirty times.
 
 # Metal has limits of its own, and what is traded counts for the account's as well. The lower one stops it.
 MOST_A_TRADE = 250_000  # Cents.

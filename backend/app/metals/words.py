@@ -102,7 +102,7 @@ def done_note(result: dict[str, Any]) -> str:
 
 
 
-_ASKS = re.compile(r"\b(?:shall|should|can|may|do) (?:I|we)\b[^.?!]*\b(?:buy|sell|trade|weigh)\b[^.?!]*\?|\b(?:want|like|ready for|okay for|ok for) (?:me|us) to (?:buy|sell|trade)\b[^.?!]*\?|\bready to (?:buy|sell|trade)\b[^.?!]*\?|^\W*(?:so,? |then )?(?:buy|sell) (?:it|that|them)\b[^?.!]*\?", re.IGNORECASE)
+_ASKS = re.compile(r"\b(?:shall|should|can|may|do) (?:I|we)\b(?:[^.?!]|\.(?=\d))*\b(?:buy|sell|trade|weigh)\b(?:[^.?!]|\.(?=\d))*\?|\b(?:want|like|ready for|okay for|ok for) (?:me|us) to (?:buy|sell|trade)\b(?:[^.?!]|\.(?=\d))*\?|\bready to (?:buy|sell|trade)\b(?:[^.?!]|\.(?=\d))*\?|^\W*(?:so,? |then )?(?:buy|sell) (?:it|that|them)\b(?:[^?.!]|\.(?=\d))*\?", re.IGNORECASE)
 
 
 def asks_for_a_yes(line: str) -> bool:

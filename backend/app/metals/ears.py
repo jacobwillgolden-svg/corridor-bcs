@@ -23,7 +23,7 @@ _WORD = (
 _NUMBER = rf"(?:\d[\d,]*(?:\.\d+)?|{_WORD}(?:(?:[\s-]+(?:and[\s-]+)?|[\s-]+point[\s-]+){_WORD})*)"
 _G, _KG, _OZ = r"gram(?:me)?s?|grahams?|gr", r"kilogram(?:me)?s?|kilos?|kgs?", r"ounces?|ozs?|ozt"
 _UNIT = rf"(?:(?:troy|fine)[\s-]+)?(?:{_KG}|{_G}|{_OZ})\b(?: troy\b)?"
-_METAL = r"gold|silver"
+_METAL = r"(?:gold|silver)"
 
 # ---- What it may have been ----
 
@@ -37,15 +37,16 @@ _MISHEARD = tuple((re.compile(said, _I), meant) for said, meant in (
     (r"\bcold (?=prices?\b)", "gold "),
     (r"\b(of|my|into|much is|what's|what is|not|wait|actually|gold or|gold and|gold,|instead of) several\b(?=\W*(?:$|\b(?:please|now|today|for|at|worth|instead|and|or|then|is|price|thanks?)\b))", r"\1 silver"),
     (r"\b(buy|sell|cell|some|more|the|no) several\b(?=\W*(?:$|\b(?:please|now|today|for|at|instead|price)\b))", r"\1 silver"),
-    (rf"^(\W*(?:(?:i|i'd|i'll|want|need|like|would|to|please|can|could|you|and|then|let's|me|now|okay|ok|yes|no|wait|actually|so|well|hi|hello)\W+)*)cell(?= (?:my|all|half|some|the|it|that|\d|{_WORD}|an? |gold|silver|everything)\b)", r"\1sell"),
-    (rf"^(\W*(?:(?:i|i'd|i'll|want|need|like|would|to|please|can|could|you|and|then|let's|me|now|okay|ok|yes|no|wait|actually|so|well|hi|hello)\W+)*)(?:by|bye)(?= (?:me )?(?:some |more |half |an? |\d|{_WORD}\b|gold\b|silver\b)[^.?!]*\b(?:{_METAL}|{_G}|{_OZ}|{_KG})\b)", r"\1buy"),
+    (r"\b(yes|yeah|yep|sure|ok|okay|please|and|ahead)(\W+)(?:by|bye) (?=(?:it|that|them)\b)", r"\1\2buy "),
+    (rf"^(\W*(?:(?:i|i'd|i'll|want|need|like|would|to|please|can|could|you|and|then|let's|me|now|okay|ok|yes|no|wait|actually|so|well|hi|hello)\W+)*)cell(?= (?:(?:my|all|half|some|the|it|that|\$?\d[\d,.]*|{_WORD}|gold|silver|everything)\b|an? ))", r"\1sell"),
+    (rf"^(\W*(?:(?:i|i'd|i'll|want|need|like|would|to|please|can|could|you|and|then|let's|me|now|okay|ok|yes|no|wait|actually|so|well|hi|hello)\W+)*)(?:by|bye)(?= (?:me )?(?:some |more |half |an? |\d|{_WORD}\b|gold\b|silver\b)(?:[^.?!]|\.(?=\d))*\b(?:{_METAL}|{_G}|{_OZ}|{_KG})\b)", r"\1buy"),
 ))
 # No metal: "Send 100 dollars to Mark Silver", "my gold card", "Silver Spring".
 _NO_METAL = re.compile(
     rf"\b(?i:gold|silver)(?i: (?:cards?|members?|medals?|lining|wedding|rush|standard|plan|status|coast|spring|lake|street|road|smith|fish|jewell?ery|rings?|watch|screen|spoon)\b)|\b(?i:(?:heart|good) (?:of|as) gold)\b|"
     r"\b(?!(?:Buy|Sell|My|All|Of|The|Some|Is|And|Or|No|Not|How|Actually|Wait|What|Into|Then|Yes|For|In)\b)[A-Z][a-z]+ (?:Gold|Silver)\b|\b(?:Gold|Silver) (?!(?:I|Please|Is|And|For|At|Or|Now|Then|What|How|Yes|No|Buy|Sell)\b)[A-Z][a-z]+\b"
 )
-_NAME_OF_ONE = re.compile(rf"\b(?:send|transfer|wire|pay|give)\b[^.?!]*\b(?:to|for) (?!me\b|my\b|our\b|the\b|some\b|{_METAL})([a-z]+) (?:{_METAL})\b", _I)  # "send 100 to mark silver".
+_NAME_OF_ONE = re.compile(rf"\b(?:send|transfer|wire|pay|give)\b(?:[^.?!]|\.(?=\d))*\b(?:to|for) (?!me\b|my\b|our\b|the\b|some\b|{_METAL})([a-z]+) (?:{_METAL})\b", _I)  # "send 100 to mark silver".
 
 
 def mended(text: str) -> str:
@@ -90,7 +91,7 @@ def _plus(whole: str, part: str) -> str:
 def plain(text: str) -> str:
     """"An ounce and a half" and "half an ounce", with the number in front in figures."""
     for sign, written in _SIGNS.items():
-        text = re.sub(rf"(\d)?\s*{sign}", lambda m, written=written: f"{m[1]} {written}" if m[1] else written, text)
+        text = re.sub(rf"(\d)?\s*{sign}", lambda m, written=written: f"{m[1] or ''} {written}", text)
     for said, means in _FRACTIONS:
         text = said.sub(means, text)
     return text
@@ -132,12 +133,12 @@ _NOT_THIS = re.compile(
 _DONT = re.compile(r"\b(?:don't|do not|never|won't|wouldn't)(?: want to| wanna| you)? (?:buy|sell|trade)\b", _I)
 _CORRECTS = re.compile(r"\b(?:no|wait|actually|sorry|hold on|i mean|i meant|or rather|make (?:it|that)|change (?:it |that )?to|rather|instead|scratch that|correction)\b", _I)
 _BUYS = re.compile(
-    rf"\b(?:buy(?:ing)?|purchas\w+|invest(?:ing)?|get me|grab(?: me)?|pick up (?=some|an?\b|\d|{_WORD})|stock up)\b|\b(?:put|spend|place|stick|throw|move|turn|swap|change|convert|exchange)\b[^.?!]*\b(?:in|into|on|for|to) (?:some |more )?(?:{_METAL})\b|"
-    rf"\b(?:i want|i need|i'd like|i would like|i'll take|i'll have|give me|we want|can i (?:get|have))\b (?!to\b)[^.?!]*\b(?:{_METAL})\b", _I
+    rf"\b(?:buy(?:ing)?|purchas\w+|invest(?:ing)?|get me|grab(?: me)?|pick up (?=some|an?\b|\d|{_WORD})|stock up)\b|\b(?:put|spend|place|stick|throw|move|turn|swap|change|convert|exchange)\b(?:[^.?!]|\.(?=\d))*\b(?:in|into|on|for|to) (?:some |more )?(?:{_METAL})\b|"
+    rf"\b(?:i want|i need|i'd like|i would like|i'll take|i'll have|give me|we want|can i (?:get|have))\b (?!to\b)(?:[^.?!]|\.(?=\d))*\b(?:{_METAL})\b", _I
 )
 _SELLS = re.compile(
     rf"\b(?:sell(?:ing)?|sold|cash(?:ing)? (?:in|out)|get(?:ting)? rid of|liquidat\w+|off-?load(?:ing)?|unload|dump(?:ing)?)\b|"
-    rf"\b(?:turn|swap|change|convert|exchange|trade|make)\b[^.?!]*\b(?:{_METAL})\b[^.?!]*\b(?:in|into|for|to|back to) (?:us )?(?:dollars|cash|money)\b", _I
+    rf"\b(?:turn|swap|change|convert|exchange|trade|make)\b(?:[^.?!]|\.(?=\d))*\b(?:{_METAL})\b(?:[^.?!]|\.(?=\d))*\b(?:in|into|for|to|back to) (?:us )?(?:dollars|cash|money)\b", _I
 )
 _ALL = re.compile(
     rf"\b(?:all|every (?:last |single )?(?:bit|gram|ounce)|the whole lot|the lot|the rest)(?: (?:of|that))?(?: (?:my|the|it|them|that|this))?(?: (?:{_METAL}))?\b(?! (?:right|good|set|the (?:same|best|time)|i (?:want|need|know|care))\b)|\beverything\b(?! (?:is|looks|sounds|else)\b)", _I
@@ -147,8 +148,8 @@ _HALF = re.compile(rf"\bhalf(?: (?:of|my|the|it|that|them|this))*(?: (?:{_METAL}
 _PART_OF = re.compile(rf"\b(?:(?:a |one )?(third|quarter|fifth|tenth)|two (thirds)|three (quarters)) of (?:my|the|it|that|all my)\b", _I)
 _PERCENT = re.compile(rf"\b({_NUMBER}) ?(?:%|percent) of (?:my|the|it|that|all my)\b", _I)
 _SHARES = {"third": Fraction(1, 3), "quarter": Fraction(1, 4), "fifth": Fraction(1, 5), "tenth": Fraction(1, 10), "thirds": Fraction(2, 3), "quarters": Fraction(3, 4)}
-_ROUGH = re.compile(rf"\b(?:some|a few|few|a couple(?: of)?|a little|a bit(?: of)?|several|many|a lot of|lots of|a handful of|more|third of an?) (?={_UNIT})|\b(?:some|a little|a bit of|a lot of) (?:{_METAL})\b|\bbetween\b[^.?!]*\band\b", _I)
-_EITHER = re.compile(rf"\bbetween {_NUMBER}[^.?!]*?\band {_NUMBER}|{_NUMBER}(?: {_UNIT})? (?:or|to|maybe) (?:maybe )?{_NUMBER} {_UNIT}", _I)  # "10 or 20 grams."
+_ROUGH = re.compile(rf"\b(?:some|a few|few|a couple(?: of)?|a little|a bit(?: of)?|several|many|a lot of|lots of|a handful of|more|third of an?) (?={_UNIT})|\b(?:some|a little|a bit of|a lot of) (?:{_METAL})\b|\bbetween\b(?:[^.?!]|\.(?=\d))*\band\b", _I)
+_EITHER = re.compile(rf"\bbetween {_NUMBER}(?:[^.?!]|\.(?=\d))*?\band {_NUMBER}|{_NUMBER}(?: {_UNIT})? (?:or|to|maybe) (?:maybe )?{_NUMBER} {_UNIT}", _I)  # "10 or 20 grams."
 _YES_AND = re.compile(r"\W*(?:(?:yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|buy it|sell it|please)\W+)+(?:and(?: then| also)?|also|plus|then)\b(?! (?:that|it|make|change)\b)\W*", _I)
 _GRAND = re.compile(rf"\b({_NUMBER}|a) grands?\b(?! (?:total|piano|mother|father|son|daughter))", _I)
 _OF_METAL = re.compile(rf"(?<![\w.,$-])({_NUMBER})(?: (?:worth )?of)?(?: (?:my|the))? (?:{_METAL})\b", _I)
@@ -163,21 +164,22 @@ _OTHERS = re.compile(r"\b(?:platinum|palladium|copper|rhodium|diamonds?|bronze|n
 _ADVICE = re.compile(
     rf"\b(?:will|would|could|is|are|does|do you think|think) (?:it|they|{_METAL}|the price|prices)(?:'ll| will| is| are)?(?: \w+){{0,2}} (?:go(?:ing|es)? (?:up|down)|ris(?:e|ing)|fall(?:ing)?|drop(?:ping)?|climb(?:ing)?|crash(?:ing)?|doubl\w+|recover\w*|get (?:cheaper|better|worse|more expensive)|keep (?:going|rising|falling))\b|"
     r"\b(?:should (?:i|we)|would you|what would you|do you (?:recommend|advise)|(?:any|your) advice|your opinion|forecast|predict\w*|prediction|better off|is it (?:better|smart|wise|worth)|(?:good|bad|right|best|wrong|great) (?:time|moment|investment|idea|buy|bet|deal)|"
-    rf"safe (?:investment|bet|haven)|which (?:one )?(?:is|would be) (?:better|best)|worth (?:buying|selling|holding|it))\b|\bwhere(?:'s| is| are) (?:it|{_METAL}|the price|prices) (?:going|headed|heading)\b|\bhow (?:high|low|far) (?:will|can|could)\b|\bis (?:{_METAL}) (?:safe|a safe)\b", _I
+    rf"safe (?:investment|bet|haven)|which (?:one )?(?:is|would be) (?:better|best)|worth (?:buying|selling|holding|it))\b|\bwhere(?:'s| is| are) (?:it|(?:the )?(?:{_METAL} )?prices?|{_METAL}) (?:going|headed|heading)\b|\bhow (?:high|low|far) (?:will|can|could)\b|\bis (?:{_METAL}) (?:safe|a safe)\b", _I
 )
 _SENDS_IT = re.compile(
-    rf"\b(?:send|transfer|give|gift|pay|wire|mail|post|donate)\b(?! (?:me|us) (?:a|an|the|your|some|\d|{_WORD})\b)[^.?!]*\b(?:{_METAL}|{_UNIT})[^.?!]*\b(?:to|for)\b(?! (?:dollars|cash|money|me the price)\b)|\b(?:send|transfer|give|gift|pay)\b (?:\w+ ){{0,3}}(?:some |my |the )?(?:{_METAL})\b|"
-    rf"\b(?:{_METAL})\b[^.?!]*\b(?:to|for) (?:my (?:wife|husband|son|daughter|mother|father|mom|mum|dad|sister|brother|friend|cousin|uncle|aunt|grand\w+)|(?-i:[A-Z][a-z]+))\b(?=[^.?!]*$)", _I
+    rf"\b(?:send|transfer|give|gift|pay|wire|mail|post|donate)\b(?! (?:me|us) (?:a|an|the|your|some|\d|{_WORD})\b)(?:[^.?!]|\.(?=\d))*\b(?:{_METAL}|{_UNIT})(?:[^.?!]|\.(?=\d))*\b(?:to|for)\b(?! (?:dollars|cash|money|me the price)\b)|\b(?:send|transfer|give|gift|pay)\b (?:\w+ ){{0,3}}(?:some |my |the )?(?:{_METAL})\b|"
+    rf"\b(?:{_METAL})\b(?:[^.?!]|\.(?=\d))*\b(?:to|for) (?:my (?:wife|husband|son|daughter|mother|father|mom|mum|dad|sister|brother|friend|cousin|uncle|aunt|grand\w+)|(?-i:[A-Z][a-z]+))\b(?=(?:[^.?!]|\.(?=\d))*$)", _I
 )
 _DELIVERS = re.compile(
     rf"\b(?:deliver\w*|ship(?:ped|ping|ment)?|courier|physical(?:ly)?|by (?:mail|post)|take (?:it|them|the {_METAL}|my {_METAL}) (?:home|out|with me)|(?:pick|collect|come and get) (?:it|them|my {_METAL}|the {_METAL})(?: up)?|pick up my|hold (?:it|them) in my hands?|in my hands?|(?:gold|silver) (?:coins?|bars?|ingots?)|krugerrands?|bullion bars?|"
     rf"(?:bring|send|mail) (?:it|them|the {_METAL}|my {_METAL}) (?:to|home|here|over)|to my (?:house|home|door|address|place))\b", _I
 )
 _TRADES = re.compile(r"\b(?:swap|trade|convert|exchange|change|turn|for|into|with|using|against)\b", _I)
-_STORAGE = re.compile(rf"\b(?:storage|stored?|storing|vaults?|custody|insur\w+|safe ?box)\b|\bwhere (?:is|are|do you keep) (?:it|they|my {_METAL}|the {_METAL}|{_METAL})(?: kept| being kept)?\b(?=\W*$)|\bkeep(?:ing)?\b[^.?!]*\b(?:cost|charge|fee)s?\b|\b(?:cost|charge|fee)s?\b[^.?!]*\bkeep(?:ing)?\b", _I)
+_STORAGE = re.compile(rf"\b(?:storage|store|storing|keep(?:ing)?|custody)\b(?:[^.?!]|\.(?=\d))*\b(?:cost|charge|fee|pay|price|free)s?\b|\b(?:cost|charge|fee|pay|price)s?\b(?:[^.?!]|\.(?=\d))*\b(?:keep(?:ing)?|stor(?:e|ing|age)|custody)\b", _I)
+_IS_IT_REAL = re.compile(rf"\b(?:insur\w+|vaults?|safe ?box|real {_METAL}|backed)\b|\bwhere (?:is|are|do you keep) (?:it|they|my {_METAL}|the {_METAL}|{_METAL})(?: kept| stored| being kept)?\b(?=\W*$)|\b(?:is|are) (?:it|the {_METAL}|my {_METAL}|this) (?:real|safe)\b", _I)
 _PRICE = re.compile(
-    rf"\bhow much (?:is|are|for|does|would|do|did)\b|\bprices?\b|\bwhat(?:'s| is| are| does| do| would)\b[^.?!]*\b(?:worth|cost|at|going for|trading|today|now|rate)\b|\bwhat(?:'s| is) (?:an? |one |the )?(?:price|rate|spot|{_METAL}|{_UNIT})\b|\brate\b|\b(?:trading|going) (?:at|for)\b|\bworth\b(?=[^.!]*\?)|"
-    rf"\bhow(?:'s| is) (?:{_METAL})\b|\bhow (?:much|many) (?:{_METAL}|{_UNIT})\b[^.?!]*\b(?:can|could|would|do) (?:i|\$?\d[\d,]*|{_NUMBER})\b[^.?!]*\b(?:get|buy|for)\b|\bhow (?:much|many) (?:{_METAL}|{_UNIT})\b[^.?!]*\bfor\b", _I
+    rf"\bhow much (?:is|are|for|does|would|do|did)\b|\bprices?\b|\bwhat(?:'s| is| are| does| do| would)\b(?:[^.?!]|\.(?=\d))*\b(?:worth|cost|at|going for|trading|today|now|rate)\b|\bwhat(?:'s| is) (?:an? |one |the )?(?:price|rate|spot|{_METAL}|{_UNIT})\b|\brate\b|\b(?:trading|going) (?:at|for)\b|\bworth\b(?=[^.!]*\?)|"
+    rf"\bhow(?:'s| is) (?:{_METAL})\b|\bhow (?:much|many) (?:{_METAL}|{_UNIT})\b(?:[^.?!]|\.(?=\d))*\b(?:can|could|would|do) (?:i|\$?\d[\d,]*|{_NUMBER})\b(?:[^.?!]|\.(?=\d))*\b(?:get|buy|for)\b|\bhow (?:much|many) (?:{_METAL}|{_UNIT})\b(?:[^.?!]|\.(?=\d))*\bfor\b", _I
 )
 _FEE = re.compile(r"\b(?:fees?|commission|charges?|spread|what does it cost|costs? extra|on top)\b", _I)
 _QUESTION = re.compile(r"\?\W*$|^\W*(?:(?:so|and|but|oh|ok|okay|well|then|hi|hello|yes|no|sorry|wait)\W+)*(?:what|how|which|who|where|when|why|is|are|does|do i|do you|did|will|would|should|am i)\b", _I)
@@ -202,7 +204,7 @@ class Heard:
     rough: bool = False  # "A few grams", or two weights and no word on which.
     later: str = ""  # The second wish of two in one breath.
     also: bool = False  # And that is all there is in it, beside a yes.
-    asks: str = ""  # "advice", "not that", "storage", "held", "price", "fee", "other metal", "other unit".
+    asks: str = ""  # "advice", "not that", "storage", "real", "held", "price", "fee", "other metal", "other unit".
     question: bool = False
     named: tuple[str, ...] = ()  # Every metal in it, in order.
     of_metal: bool = False  # Gold, silver or a weight is in it.
@@ -373,6 +375,8 @@ def _asks(text: str, at_work: bool) -> str:
         return "not that"
     if _STORAGE.search(text):
         return "storage"
+    if _IS_IT_REAL.search(text):
+        return "real"
     if coins.BALANCE.search(text) and (named or not at_work or re.search(r"\b(?:what|how much) (?:do i have|have i got)\b", text, _I)):
         return "held"
     if _OTHERS.search(text) and not named:
@@ -442,7 +446,7 @@ def yes_words(turn: str, trade: Any) -> str:
 def changes(turn: str, trade: Any, theirs: frozenset[str] = frozenset()) -> bool:
     """They have named another metal, weight, unit, sum or the other way round. A question changes nothing."""
     heard = hear(turn, at_work=True, theirs=theirs)
-    if heard.question or heard.asks in ("price", "advice", "held", "storage", "fee"):
+    if heard.question or heard.asks in ("price", "advice", "held", "storage", "real", "fee"):
         return False
     if heard.metal and heard.metal != trade.metal or heard.kind and heard.kind != trade.kind or heard.later:
         return True  # In doubt a second wish is another one, and he reads the first out again.
