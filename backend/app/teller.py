@@ -4,6 +4,7 @@ Only what a caller hears and reads changes, and only at the very end, when a lin
 on with the words they have always had. So what counts as a yes can't change with it, nor what an answer is an answer to.
 
 What guards the money isn't in here, and stays word for word: the read-back, the question for a clear yes, refusals and limits.
+Only a sum is said in another way there, "two hundred and fifty dollars", and written as ever: `app/spoken.py`.
 `tools/teller_lines.py` writes all his fixed lines down in one table, and lists the ones to record.
 """
 

@@ -112,16 +112,32 @@ _NOTHING_NEW = re.compile(rf"{_LISTENING.pattern}|{_A_YES.pattern}|\W*(?:(?:u+m+
 _SOUNDS_LIKE = {"sure": "shall", "yeah": "yes", "yep": "yes", "yup": "yes"}  # "Sure, send it." is what may be written down for "Shall I send it?".
 
 
+_A_NUMBER = rf"(?:{'|'.join((*spoken._SMALL, *spoken._TENS))})\b"
+_AND_IN_A_SUM = re.compile(rf"\b(hundred|thousand|million|billion) and(?: (?={_A_NUMBER})|\W*$)", re.IGNORECASE)
+_AND_FIRST = re.compile(rf"\W*and (?={_A_NUMBER})", re.IGNORECASE)
+
+
 def _plain(text: str) -> list[str]:
-    return [_SOUNDS_LIKE.get(word, word) for word in re.findall(r"[a-z0-9]+", spoken.in_words(text).lower())]
+    """A sum always the same way: "two hundred and fifty" as it's said with `TELLER_WORDS` counts as many words as "two hundred fifty"."""
+    said = spoken.in_words(text, british=False)
+    if spoken.BRITISH:
+        said = _AND_IN_A_SUM.sub(r"\1 ", said)
+    return [_SOUNDS_LIKE.get(word, word) for word in re.findall(r"[a-z0-9]+", said.lower())]
+
+
+def _as_he_says_it(heard: str) -> list[str]:
+    """The ways it may stand in his line. The microphone can open in the middle of a sum: "and fifty dollars to Maria"."""
+    ways = [heard]
+    if spoken.BRITISH and (first := _AND_FIRST.match(spoken.in_words(heard))):
+        ways.append(spoken.in_words(heard)[first.end() :])
+    return [" ".join(_plain(way)) for way in ways]
 
 
 def _his_words(heard: str, line: str, least: int) -> int:
     """How many of the words heard, from the first one, are in the line he was saying, in that order. None under `least`."""
     his, spoken = f" {' '.join(_plain(line))} ", heard.split()
     for end in range(len(spoken), 0, -1):
-        start = _plain(" ".join(spoken[:end]))
-        if len(start) >= least and f" {' '.join(start)} " in his:
+        if any(len(way.split()) >= least and f" {way} " in his for way in _as_he_says_it(" ".join(spoken[:end]))):
             return end
     return 0
 
@@ -140,7 +156,7 @@ def _the_callers(heard: str, line: str, left: float) -> str:
     spoken = heard.split()
     if left <= NEARLY_DONE_SECONDS:  # What it took is how his line ends: "...send it? Yes, send it."
         for end in range(min(5, len(spoken) - 1), 0, -1):
-            if f" {' '.join(_plain(line))}".endswith(f" {' '.join(_plain(' '.join(spoken[:end])))}"):
+            if any(f" {' '.join(_plain(line))}".endswith(f" {way}") for way in _as_he_says_it(" ".join(spoken[:end]))):
                 rest = " ".join(spoken[end:])
                 return heard if _MANNERS.fullmatch(rest) else rest  # "Send it, please." Nobody says "please" alone.
     end = _his_words(heard, line, least=3)

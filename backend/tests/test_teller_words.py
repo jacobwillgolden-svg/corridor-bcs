@@ -31,7 +31,7 @@ READ = "Please confirm: send $200 to Priya Shah in India, the fee is $1.65, and 
 @pytest.fixture
 def words(monkeypatch):
     def switch(on):
-        for place in ("app.teller.ON", "app.hearing.TELLER_WORDS"):
+        for place in ("app.teller.ON", "app.hearing.TELLER_WORDS", "app.spoken.BRITISH"):
             monkeypatch.setattr(place, on)
 
     return switch
