@@ -69,3 +69,11 @@ test("the leaves of the ledger hold the whole example, and one after the other t
     assert.ok(right.angle > -90 && right.angle <= 0 && left.angle >= 0 && left.angle < 90, "no page is ever seen from behind");
   });
 });
+
+test("the page below shares no class with the hall or the call, or one would dress the other", async () => {
+  const src = join(import.meta.dirname, "../src"), files = (await readdir(src, { recursive: true })).filter((name) => name.endsWith(".css"));
+  const classes = async (names: string[]) => new Set((await Promise.all(names.map((name) => readFile(join(src, name), "utf8")))).join("\n").replace(/\/\*[\s\S]*?\*\/|url\([^)]*\)/g, "").match(/\.[a-z][\w-]*/g));
+  const isMine = (name: string) => name.startsWith("sections");
+  const others = await classes(files.filter((name) => !isMine(name)));
+  assert.deepEqual([...await classes(files.filter(isMine))].filter((name) => others.has(name) && name !== ".here"), []); // .here only ever comes with another.
+});

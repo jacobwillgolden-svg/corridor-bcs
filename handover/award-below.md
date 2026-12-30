@@ -48,7 +48,7 @@ New besides `sections/`: `tools/veins.py`, which draws the marble (13 kB, 5 on t
 
 ## Tests
 
-- **214 unit tests and 154 in the browser pass**, all of them in Chromium. New are `walk.test.ts` (6) and `page/below.test.ts` (16).
+- **215 unit tests and 154 in the browser pass**, all of them in Chromium. New are `walk.test.ts` (7) and `page/below.test.ts` (16).
 - **The words are held to the code.** `walk.test.ts` fails when a line behind a shutter is no longer in `policy.py`, when the server doesn't say what the page quotes, or when "53 callers" or "90 seconds" stop being true.
 - **Contrast** is measured against what is really painted, in the worst place of each of some 300 lines. The palest is 4.87 to 1 on a phone, and 5.89 on a computer.
 - **Stillness** with less motion and with the button in the hall: no movement runs, and everything is to be read.

@@ -64,8 +64,8 @@ export function Gates({ still }: { still: boolean }) {
           </p>
         </div>
         <div className="pier">
-          <div className="window brass">
-            <div className="brass-in">
+          <div className="window moulding">
+            <div className="moulding-in">
               <div className="window-inside">
                 {gates.map((gate, i) => (
                   <figure key={gate.name} className={i === now ? "here" : ""}>

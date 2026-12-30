@@ -63,7 +63,7 @@ export function Footer({ still }: { still: boolean }) {
     <>
       <section className="room balance-sheet" aria-labelledby="real-heading">
         <h2 id="real-heading">What’s real, and what’s made up</h2>
-        <div className="sheet">
+        <div className="account">
           <Side name="Real" lines={REAL} />
           <Side name="Made up" lines={MADE_UP} />
         </div>

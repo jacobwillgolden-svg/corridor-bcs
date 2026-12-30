@@ -108,20 +108,20 @@
 }
 
 /* A brass moulding: four rings, each lit from above left. Their corners meet as a joiner would cut them. */
-.brass {
+.moulding {
   border: 3px solid;
   border-color: #f2d08d #a37532 #6d4a1b #cfa159;
   border-radius: 3px;
   box-shadow: 0 1px 0 #2a1b08, 0 30px 60px -18px rgba(0, 0, 0, 0.85), 0 10px 18px rgba(0, 0, 0, 0.5);
 }
 
-.brass > .brass-in {
+.moulding > .moulding-in {
   position: relative;
   border: 13px solid;
   border-color: #b98a43 #86602a #c2924a #9b7033;
 }
 
-.brass > .brass-in::after {
+.moulding > .moulding-in::after {
   content: "";
   position: absolute;
   z-index: 3;
