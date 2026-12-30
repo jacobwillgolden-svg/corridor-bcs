@@ -97,12 +97,30 @@
   height: 27.5rem;
   z-index: calc(9 - var(--under));
   color: var(--ink);
-  background: linear-gradient(180deg, #e7dbbf, transparent 9%) no-repeat, linear-gradient(101deg, #f8f1e0, #eee2c8);
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.6), 0 20px 34px -8px rgba(0, 0, 0, 0.75);
   rotate: calc(var(--under) * 3.4deg - 3deg);
   translate: calc(var(--under) * 11px) calc(var(--under) * -10px);
   transition: rotate 0.7s var(--out), translate 0.7s var(--out);
+}
+
+.slip-sheet,
+.on-top .twice::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e7dbbf, transparent 9%) no-repeat, linear-gradient(101deg, #f8f1e0, #eee2c8);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.6), 0 20px 34px -8px rgba(0, 0, 0, 0.75);
+}
+
+/* The same slip once more: the first one, that has gone, under this one. */
+.on-top .twice::after {
+  z-index: -2;
+  background: linear-gradient(101deg, #efe5cd, #dccfb0);
+  outline: 1.5px solid rgba(12, 42, 34, 0.55);
+  outline-offset: -14px;
+  rotate: 5deg;
+  translate: 4.5% 6%;
 }
 
 /* Printed on it: a frame of fine lines, as on the money. */
@@ -141,9 +159,8 @@
 /* A hand lays it on top of the others. */
 @keyframes laid {
   from {
-    rotate: 7deg;
-    translate: 32% -12%;
-    box-shadow: 0 60px 70px -10px rgba(0, 0, 0, 0.6);
+    rotate: 8deg;
+    translate: 9% -34%;
   }
 }
 
@@ -182,30 +199,20 @@
   border: 0;
 }
 
-/* Cut by an engraver: an outline, and lines inside it. */
 .slip-paper .slip-sum dd {
   font-size: min(8.2rem, 27cqw);
   line-height: 1.12;
   letter-spacing: -0.01em;
   width: fit-content;
+}
+
+/* Cut by an engraver: an outline, and lines inside it. */
+.cut {
   color: transparent;
   -webkit-text-stroke: 1.5px var(--ink);
   background: repeating-linear-gradient(174deg, var(--ink) 0 2.1px, transparent 2.1px 3.5px);
   -webkit-background-clip: text;
   background-clip: text;
-}
-
-/* The same slip once more, under this one. */
-.slip-paper.twice::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: 2px;
-  background: linear-gradient(101deg, #eadfc6, #ddcfb0);
-  box-shadow: 0 18px 30px -8px rgba(0, 0, 0, 0.7);
-  rotate: 3.5deg;
-  translate: 5% 3%;
 }
 
 .ringed {
@@ -227,7 +234,6 @@
   stroke-width: 4.5px;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1;
   opacity: 0.88;
 }
 
@@ -238,7 +244,7 @@
 }
 
 .slip:not(.seen) .ringed path {
-  stroke-dashoffset: 1;
+  opacity: 0;
 }
 
 .slip.seen.on-top .ringed path {
@@ -247,7 +253,13 @@
 
 @keyframes ringed {
   from {
-    stroke-dashoffset: 1;
+    stroke-dasharray: 1100;
+    stroke-dashoffset: 1100;
+  }
+
+  to {
+    stroke-dasharray: 1100;
+    stroke-dashoffset: 0;
   }
 }
 
@@ -342,7 +354,7 @@
 
   .slip-paper::before,
   .slip-waves,
-  .slip-paper.twice::after {
+  .on-top .twice::after {
     display: none;
   }
 
@@ -372,6 +384,9 @@
   .slip-paper .slip-sum.wrong dd {
     font-size: min(4.4rem, 17.5vw);
     white-space: nowrap;
+  }
+
+  .cut {
     -webkit-text-stroke-width: 1.2px;
   }
 
@@ -401,7 +416,7 @@
 }
 
 @media (forced-colors: active) {
-  .slip-sum dd {
+  .cut {
     color: CanvasText;
     background: none;
   }

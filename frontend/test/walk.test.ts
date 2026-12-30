@@ -44,7 +44,7 @@ test("every country he sends to has a drawer", () => {
 
 test("a shutter goes up for its gate and is down when the next one comes, and the last stays up", () => {
   assert.deepEqual(shutter(-1, 5), { gate: 0, up: 0 });
-  for (let gate = 0; gate < 5; gate++) assert.deepEqual(shutter(gate + 0.6, 5), { gate, up: 1 });
+  for (let gate = 0; gate < 5; gate++) assert.deepEqual(shutter(gate + 0.7, 5), { gate, up: 1 });
   for (let gate = 1; gate < 5; gate++) {
     assert.equal(shutter(gate, 5).up, 0);
     assert.ok(shutter(gate - 0.001, 5).up < 0.01, "it's down before the plate gets its next name");

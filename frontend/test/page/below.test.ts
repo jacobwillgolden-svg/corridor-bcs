@@ -19,9 +19,9 @@ const scrolls = (page: Page, what: string, share = 0, height = 0) => page.evalua
 inBrowser("each shutter goes up on its own lines of code, and is down in between", async (open) => {
   for (const size of ["wide screen", "phone"] as Size[]) {
     const page = await below(open, { size });
-    const line = size === "phone" ? 0.8 : 0.66;
+    const line = size === "phone" ? 0.8 : 0.57;
     for (const [gate, words] of ["_money_gates", "_limit_gate", "_quote_expired", "readback_played", "_clear_yes"].entries()) {
-      await scrolls(page, ".gate-list", (gate + 0.6) / 5, line);
+      await scrolls(page, ".gate-list", (gate + 0.7) / 5, line);
       await settles(page, ({ gate, words }) => {
         const here = document.querySelector(".window figure.here"), roller = document.querySelector(".roller")!.getBoundingClientRect(), inside = document.querySelector(".window-inside")!.getBoundingClientRect();
         if (!here?.textContent?.includes(words)) return `gate ${gate + 1} shows ${here?.textContent}`;

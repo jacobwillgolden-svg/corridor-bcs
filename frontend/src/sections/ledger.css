@@ -138,7 +138,7 @@
   display: grid;
   align-content: start;
   height: calc(18 * var(--rule));
-  margin-top: 4px;
+  margin-top: calc(var(--rule) * 0.22);
   padding: 0;
   list-style: none;
   background: repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), var(--feint) calc(var(--rule) - 1px) var(--rule)) 0 calc(var(--rule) * -0.19);
@@ -215,7 +215,7 @@
 
 .step {
   display: grid;
-  grid-template-columns: 1.7em minmax(0, 1fr) 4.4em;
+  grid-template-columns: 1.7em minmax(0, 1fr) 5.1em;
 }
 
 .step-number {
@@ -227,7 +227,7 @@
 }
 
 .step-kind {
-  padding-left: 0.6em;
+  padding-left: 1.05em;
   color: #1d5a43;
 }
 

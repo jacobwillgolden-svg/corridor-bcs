@@ -1,6 +1,18 @@
 /* What's real and what isn't, set as an account: two sides under one line. */
 .balance-sheet {
-  background: var(--ground);
+  isolation: isolate;
+  background: linear-gradient(var(--ground), #0e1914 40%, #0f1b15);
+}
+
+.balance-sheet::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("./marble.svg") 100% 0 / cover;
+  opacity: 0.42;
+  -webkit-mask: linear-gradient(transparent, #000 45%, #000 70%, transparent);
+  mask: linear-gradient(transparent, #000 45%, #000 70%, transparent);
 }
 
 .sheet {
@@ -69,7 +81,7 @@
   height: 100vh;
   height: 100svh;
   overflow: hidden;
-  background: linear-gradient(var(--ground), transparent 30%), url("./marble.svg") 40% 60% / cover, linear-gradient(100deg, #101c16, #1a2d24 50%, #0f1a15);
+  background: linear-gradient(#0f1b15, transparent 34%), url("./marble.svg") 40% 60% / cover, linear-gradient(100deg, #101c16, #1a2d24 50%, #0f1a15);
 }
 
 /* The floor of the hall, up to the sill. */

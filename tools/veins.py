@@ -45,13 +45,15 @@ def simple(points, off):
     return points[sorted(keep)]
 
 
-def veins(seed, size, twist, widths, cover, off, shortest, flat=1.0, rough=0.62):
-    """One path for each of `widths`. A line goes from one to the next where it swells or thins."""
+def veins(seed, size, widths, cover, off, shortest, long=3.2, turn=28, bent=0.35, rough=0.5):
+    """One path for each of `widths`. A line goes from one to the next where it swells or thins. They run `turn` degrees uphill, `long` times
+    as far along their way as across it, and are `bent` out of it."""
     rng = np.random.default_rng(seed)
     x, y = np.meshgrid(np.arange(-CELL, WIDTH + 2 * CELL, CELL, dtype=float), np.arange(-CELL, HEIGHT + 2 * CELL, CELL, dtype=float))
-    a, b = noise(rng, x, y, size * 0.8, 3), noise(rng, x, y, size * 0.8, 3)
-    u, v = x * 0.92 + y * 0.38, (y * 0.92 - x * 0.38) * flat  # They run a little uphill.
-    hills = noise(rng, u + 400 + a * twist, v + 700 + b * twist, size, 5, rough)
+    a, b = noise(rng, x, y, size * 1.6, 4), noise(rng, x, y, size * 1.6, 4)
+    c, d = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+    along, across = x * c - y * d + 900, x * d + y * c + 300
+    hills = noise(rng, along / long + a * size * bent, across + b * size * bent, size, 5, rough)
     swell = noise(rng, x, y, size * 0.55, 3)
     paths = [[] for _ in widths]
     for line in contour_generator(x=x, y=y, z=hills).lines(0.0):
@@ -80,12 +82,13 @@ def veins(seed, size, twist, widths, cover, off, shortest, flat=1.0, rough=0.62)
     )
 
 
-gold = veins(29, 400, 260, (0.5, 0.8, 1.3, 2.1), -0.5, 0.8, 150, 1.5)
-fine = veins(41, 260, 190, (0.4, 0.7), 0.4, 0.9, 110, 1.6)
-grey = veins(8, 480, 300, (2, 4, 8, 14), -0.4, 1.8, 200, 1.6)
+gold = veins(12, 300, (0.4, 0.7, 1.2, 2.0), -0.35, 0.7, 260)
+fine = veins(17, 210, (0.35, 0.6), 0.3, 0.8, 160, turn=-38, long=2.4)
+more = veins(27, 260, (0.35, 0.6, 1.0, 1.5), -0.2, 0.7, 220, turn=22)
+grey = veins(21, 380, (2, 5, 10, 18), -0.5, 1.8, 300, turn=30, long=4)
 OUT.write_text(
     f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="xMidYMid slice" fill="none" stroke-linecap="round" stroke-linejoin="round">'
     f'<filter id="soft"><feGaussianBlur stdDeviation="3.5"/></filter><g stroke="#6d8f7d" opacity=".34" filter="url(#soft)">{grey}</g>'
-    f'<g stroke="#c48b40" opacity=".7">{gold}{fine}</g></svg>'
+    f'<g stroke="#c48b40" opacity=".7">{gold}{more}{fine}</g></svg>'
 )
-print(len(gold), len(fine), len(grey), OUT.stat().st_size)
+print(len(gold), len(more), len(fine), len(grey), OUT.stat().st_size)

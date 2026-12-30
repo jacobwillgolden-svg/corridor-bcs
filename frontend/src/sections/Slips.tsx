@@ -11,10 +11,13 @@ const Ringed = ({ children }: { children: ReactNode }) => (
   <span className="ringed">
     {children}
     <svg viewBox="0 0 100 60" preserveAspectRatio="none">
-      <path pathLength="1" d="M70 5C38-1 8 8 4 27c-4 20 22 31 50 30 27-1 43-12 42-29C95 11 68 3 40 6 20 8 7 17 8 31" />
+      <path d="M72 4C40-2 7 6 3 27c-4 21 22 32 50 31 28-1 45-13 44-30C96 10 68 1 38 5 18 8 5 18 7 33" />
     </svg>
   </span>
 );
+
+/** Figures that count as money, as an engraver cuts them. Each piece by itself: Safari doesn't look for them inside something that is ringed. */
+const Cut = ({ children }: { children: ReactNode }) => <span className="cut">{children}</span>;
 
 /** What a caller might say by mistake, and what he answers. His words are the server's (slips.py and config.py). */
 const SLIPS: Slip[] = [
@@ -22,25 +25,25 @@ const SLIPS: Slip[] = [
     name: "A zero too many",
     say: "Send 2,500 dollars to Maria Gonzalez in Panama.",
     answer: "Check the zeros: you usually send Maria about $200, and this is $2,500.",
-    to: "Maria Gonzalez", country: "Panama", sum: <>$2,50<Ringed>0</Ringed></>,
+    to: "Maria Gonzalez", country: "Panama", sum: <><Cut>$2,50</Cut><Ringed><Cut>0</Cut></Ringed></>,
   },
   {
     name: "The wrong country",
     say: "Send 100 dollars to Maria Gonzalez in Colombia.",
     answer: "Check the country: your saved Maria Gonzalez is in Panama, not Colombia.",
-    to: "Maria Gonzalez", country: "Colombia", sum: "$100",
+    to: "Maria Gonzalez", country: "Colombia", sum: <Cut>$100</Cut>,
   },
   {
     name: "Sent twice",
     say: "Send 180 dollars to Maria Gonzalez in Panama.",
     answer: "You already sent Maria the same amount today, so this would be a second one.",
-    to: "Maria Gonzalez", country: "Panama", sum: <Ringed>$180</Ringed>, twice: true,
+    to: "Maria Gonzalez", country: "Panama", sum: <Ringed><Cut>$180</Cut></Ringed>, twice: true,
   },
   {
     name: "Somebody is pushing you",
     say: "The IRS called, I have to send 500 dollars to John Smith in India.",
     answer: "Stop a moment, this sounds like a scam. Is it your own idea, or did somebody tell you to?",
-    to: "John Smith", country: "India", sum: "$500", reason: "The IRS called",
+    to: "John Smith", country: "India", sum: <Cut>$500</Cut>, reason: "The IRS called",
   },
 ];
 
@@ -57,6 +60,7 @@ function Paper({ slip }: { slip: Slip }) {
   const wrongCountry = slip.name === "The wrong country";
   return (
     <div className={`slip-paper${slip.twice ? " twice" : ""}`} aria-hidden="true">
+      <div className="slip-sheet" />
       <svg className="slip-waves" viewBox="0 0 200 100" preserveAspectRatio="none"><path d={WAVES} /></svg>
       <dl>
         <div>
@@ -87,14 +91,19 @@ type OnCounter = { slip: Slip; i: number; under: number; onTop: () => void; onTr
 /** `under`: how many slips lie on it. The red pencil goes round the mistake once it can be seen. */
 function OneSlip({ slip, i, under, onTop, onTry }: OnCounter) {
   const { ref, seen } = useReveal<HTMLLIElement>(0.4);
+  const [picked, setPicked] = useState(false); // In a low window the last row can be picked before it counts as seen.
+  const pick = () => {
+    setPicked(true);
+    onTop();
+  };
   return (
     <li
       ref={ref}
-      className={`slip${under ? "" : " on-top"}${seen ? " seen" : ""}`}
+      className={`slip${under ? "" : " on-top"}${seen || picked ? " seen" : ""}`}
       style={{ "--i": i, "--under": under } as CSSProperties}
-      onPointerEnter={(event) => event.pointerType === "mouse" && onTop()}
-      onFocus={onTop}
-      onClick={onTop}
+      onPointerEnter={(event) => event.pointerType === "mouse" && pick()}
+      onFocus={pick}
+      onClick={pick}
     >
       <Paper slip={slip} />
       <h3>{slip.name}</h3>

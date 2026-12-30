@@ -14,7 +14,7 @@ export const File = ({ path, children }: { path: string; children?: ReactNode })
   </a>
 );
 
-const isDim = /("[^"]*")|\b(if|not|or|return|def|None|False)\b/;
+const isDim = /("[^"]*")|\b(if|not|or|is|return|def|None|False)\b/;
 
 /** One line as it stands in the file, a little coloured: what is refused is what counts. */
 function Line({ line }: { line: string }) {
@@ -40,7 +40,7 @@ export function Gates({ still }: { still: boolean }) {
 
   useWay(
     list,
-    ({ top, height }) => ((window.innerHeight * (window.innerWidth < 900 && window.innerHeight > 500 ? 0.8 : 0.66) - top) / height) * gates.length,
+    ({ top, height }) => ((window.innerHeight * (window.innerWidth < 900 && window.innerHeight > 500 ? 0.8 : 0.57) - top) / height) * gates.length,
     (at) => {
       const { gate, up } = shutter(at, gates.length);
       setNow(gate);
@@ -120,30 +120,35 @@ export function Gates({ still }: { still: boolean }) {
         </p>
         <dl>
           <div>
-            <dt>Your words</dt>
-            <dd>
-              We keep them apart from what the model says you said. A yes is checked against them. <File path="backend/app/calls.py" />
-            </dd>
+            <dt>Your words <File path="backend/app/calls.py" /></dt>
+            <dd>We keep them apart from what the model says you said. A yes is checked against them.</dd>
           </div>
           <div>
-            <dt>The tools</dt>
+            <dt>The tools <File path="backend/app/tools.py" /></dt>
             <dd>
               The model can ask for nothing else: check the caller, quote, prepare, send or swap, look up a payment, hand over to a person. Each
-              can say no. <File path="backend/app/tools.py" />
+              can say no.
             </dd>
           </div>
           <div>
-            <dt>The guard</dt>
+            <dt>The guard <File path="backend/app/guard.py" /></dt>
             <dd>
               It reads every sentence before he says it, and stops a fee, price, time, balance or status that no tool gave. It goes by wording it
-              knows, so it misses some. What stops money is the tools’ own rules. <File path="backend/app/guard.py" />
+              knows, so it misses some. What stops money is the tools’ own rules.
             </dd>
           </div>
+          <div>
+            <dt>The tests <File path="evals/README.md">evals</File></dt>
+            <dd>
+              53 made-up callers ring him: some in a hurry, some changing their minds, some trying to trick him. Code checks whether the money was
+              right, and whether anything was told before the ID.
+            </dd>
+          </div>
+          <div>
+            <dt>Without Gemini <File path="backend/app/script.py" /></dt>
+            <dd>A plain script takes the model’s place. It uses the same tools and the same rules, and its replies appear as text.</dd>
+          </div>
         </dl>
-        <p className="works-more">
-          53 made-up callers ring him in the <File path="evals/README.md">tests of his conversations</File>: some in a hurry, some changing their
-          minds, some trying to trick him. If Gemini can’t be reached, a plain script takes the model’s place, with the same tools and rules.
-        </p>
       </div>
     </section>
   );

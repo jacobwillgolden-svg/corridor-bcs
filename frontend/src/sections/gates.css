@@ -280,45 +280,43 @@
   color: var(--muted);
 }
 
+/* An index: the name and its file on the left, what it does on the right. */
 .works dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--gap) calc(var(--gap) * 2);
-  margin: 4rem 0 0;
+  margin: 3.4rem 0 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .works dl > div {
-  padding-top: 1rem;
-  border-top: 1px solid var(--line-strong);
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  column-gap: var(--gap);
+  align-items: baseline;
+  padding: 1.15rem 0 1.25rem;
+  border-top: 1px solid var(--line);
 }
 
 .works dt {
-  font-size: var(--s1);
+  display: flex;
+  align-items: baseline;
+  gap: 1.2rem;
+  font-size: var(--s2);
   font-weight: 500;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+}
+
+.works dt .file {
+  font-size: var(--s-1);
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 .works dd {
-  margin: 0.35rem 0 0;
+  max-width: 38rem;
+  margin: 0;
   color: var(--muted);
-}
-
-.works-more {
-  margin-top: 3rem !important;
-  color: var(--muted);
-}
-
-.works-more .file {
-  font: inherit;
-  white-space: normal;
 }
 
 @media (max-width: 1099px) {
-  .works dl {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: var(--measure);
-  }
-
   .walk .works-way {
     font-size: var(--s3);
   }
@@ -417,6 +415,16 @@
   .walk .works-way {
     font-size: var(--s2);
     line-height: 1.4;
+  }
+
+  .works dl > div {
+    display: block;
+  }
+
+  .works dt {
+    justify-content: space-between;
+    margin-bottom: 0.3rem;
+    font-size: var(--s1);
   }
 }
 
