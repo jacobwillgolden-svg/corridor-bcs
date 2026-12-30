@@ -44,7 +44,7 @@ export function Hall({ onCall, gates, on }: { onCall: boolean; gates: Gates; on:
     if (!onCall || !box) return;
     const place = () => {
       const seen = box.getBoundingClientRect(), phone = window.matchMedia(PHONES).matches;
-      const { scale, x, y } = crop(seen, free(seen), phone);
+      const { scale, x, y } = crop(seen, free(seen), phone, document.querySelector(".folded") ? 0 : undefined); // The whole tube, while the capsule goes.
       if (picture.current) picture.current.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
       box.style.setProperty("--scale", `${scale}`);
       box.style.setProperty("--ends", `${y + PICTURE.height * scale}px`);

@@ -11,6 +11,7 @@ export type Gates = {
   known: boolean; // The caller is verified, and nobody has to look at the account.
   priced: boolean;
   allowed: boolean; // It may be read back: the amount is within the limits and the quote still holds.
+  heard: boolean; // The read-back, to its end.
   ranOut: boolean;
   yes: boolean; // The caller has said something like a yes, and the server hasn't answered.
   sent: boolean;
@@ -18,7 +19,7 @@ export type Gates = {
   stopped: { at: number; why: string } | null; // The gate that the last step didn't pass.
 };
 
-export const SHUT: Gates = { known: false, priced: false, allowed: false, ranOut: false, yes: false, sent: false, held: false, stopped: null };
+export const SHUT: Gates = { known: false, priced: false, allowed: false, heard: false, ranOut: false, yes: false, sent: false, held: false, stopped: null };
 
 /** Which gate a refusal belongs to, by the sentence that backend/app/shown.py sends with it, and what to write under it. A refusal that is
  *  about none of the five, such as a country he hasn't been told yet, stands only among the decisions. */
@@ -45,7 +46,7 @@ export const STOPS: Record<string, [gate: number, why: string]> = {
   "Somebody else is behind this one, so nothing is sent.": [4, "not your idea"],
 };
 
-const noPrice = { priced: false, allowed: false, ranOut: false, yes: false, sent: false, stopped: null };
+const noPrice = { priced: false, allowed: false, heard: false, ranOut: false, yes: false, sent: false, stopped: null };
 
 export function afterTool(now: Gates, event: Record<string, unknown>): Gates {
   const name = String(event.name ?? "");
@@ -64,7 +65,7 @@ export function afterTool(now: Gates, event: Record<string, unknown>): Gates {
     case "get_quote":
       return { ...now, ...noPrice, priced: true };
     case "prepare_transfer":
-      return { ...now, allowed: true, ranOut: false, yes: false, sent: false, held: false, stopped: null };
+      return { ...now, allowed: true, heard: false, ranOut: false, yes: false, sent: false, held: false, stopped: null };
     case "confirm_transfer": // Not one that was sent before, and is named again.
       return result.idempotent ? now : { ...now, sent: true, yes: false, held: false, stopped: null };
     default:
@@ -77,6 +78,9 @@ const LIKE_A_YES = /^\W*(?:yes|yeah|yep|yup|sure|go ahead|send it|do it|confirm(
 /** What the caller said. Something like a yes takes the light to the rate, where it waits for the server. */
 export const afterWords = (now: Gates, text: string): Gates =>
   now.allowed && !now.ranOut && !now.sent && !now.held ? { ...now, yes: LIKE_A_YES.test(text), stopped: null } : now;
+
+/** The server says when they have heard it all, and when that doesn't count any more. Once the money is sent, it says so too. */
+export const afterReadOut = (now: Gates, heard: boolean): Gates => (now.sent ? now : { ...now, heard });
 
 /** He has answered. If it hasn't been sent by then, that was no yes. */
 export const afterHisTurn = (now: Gates): Gates => (now.yes ? { ...now, yes: false } : now);
@@ -91,7 +95,7 @@ export const afterTakingBack = (now: Gates): Gates => ({ ...now, ...noPrice });
 export const afterStage = (now: Gates, stage: string): Gates => (isStranger(stage) ? SHUT : now);
 
 export function seals(now: Gates): Seal[] {
-  const passed = now.sent ? 5 : !now.known ? 0 : now.allowed ? 3 : 1;
+  const passed = now.sent ? 5 : !now.known ? 0 : !now.allowed ? 1 : now.heard ? 4 : 3;
   const stopped = now.stopped?.at ?? (now.ranOut ? 2 : -1);
   return Array.from({ length: 5 }, (_, at) => (at === stopped ? "no" : at < passed && (stopped < 0 || at < stopped) ? "yes" : "pale"));
 }
@@ -108,7 +112,7 @@ export function gateWords(now: Gates): string {
   if (now.held) return "A person has to look first";
   if (now.stopped) return `Stopped at gate ${now.stopped.at + 1}: ${now.stopped.why}`;
   if (now.ranOut) return "Stopped at gate 3: the price ran out";
-  if (now.allowed) return "3 of 5 gates passed. Next: your clear yes";
+  if (now.allowed) return now.heard ? "4 of 5 gates passed. Next: your clear yes" : "3 of 5 gates passed. Next: the read-back";
   if (now.known) return "1 of 5 gates passed. Next: the amount";
   return "5 gates before money moves. First: who's calling";
 }

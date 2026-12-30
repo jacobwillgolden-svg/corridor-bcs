@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { afterHisTurn, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, light, seals, SHUT, STOPS, type Gates } from "../src/hall/gates.ts";
+import { afterHisTurn, afterReadOut, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, light, seals, SHUT, STOPS, type Gates } from "../src/hall/gates.ts";
 
 const tool = (name: string, result: Record<string, unknown> = {}, reason = "") => (now: Gates) => afterTool(now, { name, reason, result: { allowed: true, ...result } });
 const no = (name: string, reason: string, more = {}) => tool(name, { allowed: false, ...more }, reason);
@@ -11,23 +11,32 @@ const after = (...steps: ((now: Gates) => Gates)[]) => steps.reduce((now, step) 
 const seen = (now: Gates) => `${seals(now).map((one) => ({ yes: "Y", no: "N", pale: "-" })[one]).join("")} ${light(now)}`;
 
 const KNOWN = tool("verify_caller"), QUOTE = tool("get_quote"), READ = tool("prepare_transfer"), SENT = tool("confirm_transfer");
+const HEARD = (now: Gates) => afterReadOut(now, true), NOT_ANY_MORE = (now: Gates) => afterReadOut(now, false);
 
 test("the seals and the light go with what the server has let through", () => {
   const steps: [string, (now: Gates) => Gates][] = [
-    ["----- off", (now) => now], ["Y---- off", KNOWN], ["Y---- dollars", QUOTE], ["YYY-- dollars", READ], ["YYY-- rate", says("Yes, send it.")], ["YYYYY other", SENT],
-    ["YYYYY other", afterHisTurn], ["Y---- dollars", QUOTE], // The next one begins anew.
+    ["----- off", (now) => now], ["Y---- off", KNOWN], ["Y---- dollars", QUOTE], ["YYY-- dollars", READ], ["YYYY- dollars", HEARD], ["YYYY- rate", says("Yes, send it.")], ["YYYYY other", SENT],
+    ["YYYYY other", NOT_ANY_MORE], ["YYYYY other", afterHisTurn], ["Y---- dollars", QUOTE], // The next one begins anew.
   ];
   let now = SHUT;
   for (const [want, step] of steps) assert.equal(seen((now = step(now))), want);
 });
 
-test("the last two seals come together, and only from a transfer that was sent just now", () => {
-  const ready = after(KNOWN, QUOTE, READ, says("Yes."));
+test("the last seal comes only from a transfer that was sent just now", () => {
+  const ready = after(KNOWN, QUOTE, READ, HEARD, says("Yes."));
   for (const step of [tool("confirm_transfer", { idempotent: true }), no("confirm_transfer", "The caller hasn't heard the whole read-back."), afterHisTurn, afterTheQuote, tool("look_at_account")]) {
     const now = step(ready);
-    assert.ok(seals(now)[3] !== "yes" && seals(now)[4] !== "yes" && light(now) !== "other", seen(now));
+    assert.ok(seals(now)[4] !== "yes" && light(now) !== "other", seen(now));
   }
   assert.equal(seen(SENT(ready)), "YYYYY other");
+});
+
+test("the read-back counts once it was heard to its end, and as long as the server says so", () => {
+  const ready = after(KNOWN, QUOTE, READ, HEARD);
+  assert.match(gateWords(ready), /^4 of 5 .* your clear yes$/);
+  assert.match(gateWords(after(KNOWN, QUOTE, READ)), /^3 of 5 .* the read-back$/);
+  for (const [want, step] of [["YYY--", NOT_ANY_MORE], ["YYY--", READ], ["Y----", QUOTE], ["Y----", afterTakingBack], ["Y-N--", afterTheQuote]] as const) assert.equal(seen(step(ready)).split(" ")[0], want);
+  assert.equal(seen(no("confirm_transfer", "The caller hasn't given a clear yes.")(ready)), "YYYYN dollars");
 });
 
 test("a refusal turns its own seal red until the next step, and the light goes back", () => {

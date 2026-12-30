@@ -849,6 +849,27 @@
     line-height: 1.15rem;
   }
 
+  /* While the capsule goes, the slip is one line, and the hall is open (hall/Folded.tsx). */
+  .paper.folded {
+    position: relative;
+    height: 44px;
+    overflow: clip;
+  }
+
+  .paper .fold-line {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 0 12px;
+    border-radius: inherit;
+    background: linear-gradient(97deg, #f7f2e5, #efe8d6);
+    font-size: 0.92rem;
+    font-weight: 450;
+    text-align: left;
+    white-space: nowrap;
+    color: inherit;
+  }
+
   .gate-line {
     padding-bottom: 3px;
     font-size: 0.8rem;

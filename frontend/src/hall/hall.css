@@ -217,18 +217,20 @@
   letter-spacing: 0.012em;
   white-space: nowrap;
   color: #f0cc90;
-  text-shadow: 0 -1px 1px #000, 0 0 5px rgba(5, 12, 9, 0.95), 0 0 14px rgba(5, 12, 9, 0.9), 0 0 30px rgba(5, 12, 9, 0.85), 0 0 46px rgba(5, 12, 9, 0.8);
+  /* Cut in and filled with gold: the upper edge throws a shadow, the lower one catches the light. */
+  text-shadow: 0 -2px 1px #050a07, 0 1.5px 0.5px rgba(214, 235, 218, 0.24), 0 0 4px rgba(5, 12, 9, 0.9), 0 0 9px rgba(5, 12, 9, 0.6);
   transform: translate(-50%, -50%) perspective(1900px) rotateX(38deg);
   transition: color 0.8s var(--ease);
 }
 
-/* The veins of the marble rest here, or a golden one runs through the golden letters. */
+/* As if a pillar stood in the light: the stone is darker around the letters and its veins go on, without an edge. */
 .stone-rate::before {
   content: "";
   position: absolute;
-  inset: -0.35em -1.1em;
+  inset: -1.5em -4em;
   z-index: -1;
-  background: radial-gradient(closest-side, rgba(6, 16, 11, 0.86) 80%, rgba(6, 16, 11, 0.45) 91%, transparent);
+  background: radial-gradient(closest-side, rgba(14, 25, 19, 0.96), rgba(14, 25, 19, 0.93) 45%, rgba(14, 25, 19, 0.76) 62%, rgba(14, 25, 19, 0.42) 78%, rgba(14, 25, 19, 0.13) 91%, transparent);
+  mix-blend-mode: multiply;
 }
 
 .stone-rate.lit {
@@ -282,7 +284,7 @@
 
 @media (min-width: 900px) {
   .in-call .hero-shade {
-    background: linear-gradient(90deg, rgba(8, 10, 10, 0.95) 0, rgba(8, 10, 10, 0.9) 26%, rgba(8, 10, 10, 0.78) 33%, rgba(8, 10, 10, 0.3) 38%, transparent 43%);
+    background: linear-gradient(90deg, rgba(8, 10, 10, 0.98) 0, rgba(8, 10, 10, 0.97) 24%, rgba(8, 10, 10, 0.92) 31%, rgba(8, 10, 10, 0.7) 36%, rgba(8, 10, 10, 0.34) 41%, rgba(8, 10, 10, 0.1) 46%, transparent 50%);
   }
 
   .hero.in-call > .hall {
@@ -336,6 +338,18 @@
   /* The longer line doesn't fit beside "Your turn". */
   .simulated.with-notes {
     top: calc(max(8px, env(safe-area-inset-top)) + 1.2rem);
+  }
+
+  /* While the capsule goes, nothing covers the gates on the right. */
+  .in-call:has(.folded) .simulated {
+    top: calc(max(8px, env(safe-area-inset-top)) + 1.35rem);
+    right: auto;
+    left: 11px;
+  }
+
+  .in-call:has(.folded) .hero-shade {
+    -webkit-mask: linear-gradient(90deg, #000 62%, transparent 82%);
+    mask: linear-gradient(90deg, #000 62%, transparent 82%);
   }
 }
 

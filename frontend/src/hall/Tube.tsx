@@ -24,7 +24,7 @@ function Capsule({ name, share }: { name: string; share: number }) {
     const way = Math.abs(share - from);
     const moving = box.current.animate(
       between(from, share).map((point) => ({ transform: place(point), offset: Math.abs(point[4] - from) / way, opacity: gone && point[4] > 0.9 ? 0 : 1 })),
-      { duration: gone ? 1500 : 500 + 900 * way, delay: gone ? 250 : 0, fill: "backwards", easing: gone ? "cubic-bezier(0.6, 0, 0.8, 0.6)" : "cubic-bezier(0.4, 0, 0.2, 1)" },
+      { duration: gone ? 1300 : 500 + 900 * way, delay: gone ? 850 : 0, fill: "backwards", easing: gone ? "cubic-bezier(0.6, 0, 0.8, 0.6)" : "cubic-bezier(0.4, 0, 0.2, 1)" },
     );
     return () => moving.cancel();
   }, [share, gone]);

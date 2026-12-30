@@ -14,7 +14,7 @@ import {
   type Balances, type Decision, type QuoteView, type ReadyView,
 } from "./decisions";
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
-import { afterHisTurn, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
+import { afterHisTurn, afterReadOut, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
 import { Below } from "./sections/Below";
@@ -394,6 +394,7 @@ export default function App() {
             setClosedAt(count.current);
           },
           tool: (event) => {
+            if (event.type === "read_out") return setGates((now) => afterReadOut(now, event.heard === true));
             const name = String(event.name ?? "");
             const result = (event.result ?? {}) as Record<string, unknown>;
             if (name === "verify_caller" && result.allowed) {
@@ -560,7 +561,8 @@ export default function App() {
   const onCounter = useMemo(() => quote && {
     kind: quote.kind, dollars: quote.amount, country: countryFromName(quote.destination), receives: quote.receiveAmount,
     rate: quote.rate, coin: quote.coin, fromCoin: quote.fromCoin, state: quoteState,
-  }, [quote, quoteState]);
+    to: ready?.to ?? "", eta: quote.etaMinutes, fromBank: quote.fromBank,
+  }, [quote, quoteState, ready]);
   const wallet = known && balances ? <Wallet balances={balances} bank={bank} /> : null;
 
   return (

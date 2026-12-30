@@ -6,6 +6,7 @@ import { Balance } from "./Balance";
 import { PICTURE } from "./crop";
 import { matrixTo } from "./flat";
 import { light as lightOf, type Gates, type Light } from "./gates";
+import { Folded } from "./Folded";
 import { dollarName, fan, OTHERS, PAPER } from "./notes";
 import { Piece } from "./Piece";
 import { DARK, LIT, LIT_TOP, SUN } from "./pictures";
@@ -17,6 +18,7 @@ export type OnCounter = {
   kind: string; dollars: number; country: Country | null; receives: number; rate: number;
   coin: string; fromCoin: string; // Without a kind it's dollars to another country, and there's no coin.
   state: "open" | "ready" | "sent" | "expired" | "held";
+  to: string; eta: number; fromBank: boolean; // For the line that a phone's slip folds to.
 };
 
 /** One layer of the picture, on its place. A phone's file holds only the part that a phone can see. */
@@ -118,6 +120,7 @@ export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates:
         <>
           {on ? <Money on={on} /> : null}
           <Sun light={light} on={on} />
+          <Folded on={on} />
           <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} />
           {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
           {notes ? (

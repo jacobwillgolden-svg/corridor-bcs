@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import bridge from "../../../design/break/bridge.webp?url";
+import bridge from "../../../design/break/bridge-amber.webp?url";
 import { NAME } from "../brand";
 import small from "../stills/bridge.webp";
 import { isStill, useNear } from "../ui/motion";

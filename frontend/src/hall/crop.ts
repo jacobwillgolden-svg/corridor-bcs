@@ -18,12 +18,12 @@ export type Room = { left: number; right: number; top: number; bottom: number };
 export type Placed = { scale: number; x: number; y: number };
 
 /** `free`: the part of the window that no words cover. The picture reaches from edge to edge and never leaves a gap above. Only behind words
- *  on the left, where it's dark, it may begin a little further in. */
-export function crop(window: { width: number; height: number }, free: Room, phone: boolean): Placed {
+ *  on the left, where it's dark, it may begin a little further in. `top`: the first line of the picture that has to be seen. */
+export function crop(window: { width: number; height: number }, free: Room, phone: boolean, top = SEEN.top): Placed {
   const has = phone ? PHONE : ALL;
   const width = phone ? free.right : window.width; // Beside the words on a phone on its side nothing is seen of it.
   const least = width / (has.to - has.from);
-  const fits = Math.min((free.right - free.left) / (SEEN.right - SEEN.left), (free.bottom - free.top) / (SEEN.bottom - SEEN.top));
+  const fits = Math.min((free.right - free.left) / (SEEN.right - SEEN.left), (free.bottom - free.top) / (SEEN.bottom - top));
   const most = (width * (phone ? LONGEST.phone : LONGEST.wide)) / NOTE;
   const scale = Math.max(least, Math.min(fits, most));
   const middle = (free.left + free.right) / 2 - ((SEEN.left + SEEN.right) / 2) * scale;

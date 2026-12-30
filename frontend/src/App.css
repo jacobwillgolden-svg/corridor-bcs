@@ -625,7 +625,7 @@ select {
   aspect-ratio: 1;
   translate: calc(-50% + var(--shift-x, 0px)) calc(-50% + var(--shift-y, 0px));
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(214, 234, 255, 0.95), rgba(58, 142, 255, 0.55) 30%, rgba(40, 120, 255, 0.14) 62%, transparent);
+  background: radial-gradient(closest-side, rgba(255, 240, 214, 0.95), rgba(255, 164, 58, 0.5) 30%, rgba(255, 140, 40, 0.13) 62%, transparent);
   mix-blend-mode: screen;
   opacity: 0;
 }

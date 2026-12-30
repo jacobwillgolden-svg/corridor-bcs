@@ -1,5 +1,5 @@
 import * as T from "three";
-// Made from bridge.webp by design/break/layers.py. The depth map holds two: above, what is behind the bridge; below, the bridge.
+// Made from bridge.webp by design/break/layers.py. The picture itself is the one with amber light (tools/stills.py). The depth map holds two: above, what is behind the bridge; below, the bridge.
 import backUrl from "../../../design/break/bridge-back.webp?url";
 import depthUrl from "../../../design/break/bridge-depth.webp?url";
 import maskUrl from "../../../design/break/bridge-mask.webp?url";
