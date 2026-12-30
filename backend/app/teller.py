@@ -153,6 +153,20 @@ def heard(line: str) -> str:
     return line if said == parts else " ".join(said)
 
 
+def together(parts: list[str]) -> list[str]:
+    """Without a voice his sentences go out one by one. Those that are exchanged together stay together, or none of them would be."""
+    if not ON:
+        return parts
+    out, at = [], 0
+    while at < len(parts):
+        if "Please confirm" in parts[at]:
+            return [*out, *parts[at:]]
+        many = next((many for many in range(min(_LONGEST, len(parts) - at), 1, -1) if _instead(" ".join(parts[at : at + many]))), 1)
+        out.append(" ".join(parts[at : at + many]))
+        at += many
+    return out
+
+
 def _instead(line: str) -> str:
     if line in WORDS:
         return WORDS[line]

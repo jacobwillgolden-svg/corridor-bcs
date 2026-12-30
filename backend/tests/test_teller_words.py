@@ -13,7 +13,7 @@ import pytest
 
 from app import hearing, lead, teller
 from app.config import CLEAR_YES
-from app.script import ONLY_NOW, RIGHT_AGAIN
+from app.script import ONLY_NOW, RIGHT_AGAIN, SCAM_STOPPED
 from app.guard import SpokenClaimsGuard, sentences
 from app.policy import clear_yes
 from tests.test_corrections import _call
@@ -221,6 +221,30 @@ async def test_a_call_from_hello_to_goodbye(words, on):
 
 async def _true():
     return True
+
+
+def test_sentence_by_sentence_it_is_the_same(words):
+    """Without a voice he goes a sentence at a time. A caller reads the same words then, and what guards the money stays word for word there too."""
+    words(True)
+    for line in (*_all_there_is(), *(f"You're welcome. {line}" for line in teller.WORDS), READ, f"Got that. {READ}"):
+        assert " ".join(teller.heard(one) for one in teller.together(sentences(line))) == " ".join(sentences(teller.heard(line))), line
+    words(False)
+    parts = sentences(lead.HELLO)
+    assert teller.together(parts) is parts
+
+
+@BOTH
+@pytest.mark.parametrize("line", [lead.HELLO, lead.LOST, SCAM_STOPPED])
+async def test_a_call_without_a_voice(words, on, line):
+    from app.session import CallSession
+
+    words(on)
+    session = CallSession(MemoryTransport(), call_seconds=5)
+    session.turn_index += 1
+    await session._speak_checked(line)
+    seen = [event["text"] for event in session.transport.events if event["type"] == "agent"]
+    assert not session.google_voice and " ".join(seen) == teller.heard(line) and session.line == line
+    assert on or seen == sentences(line), "one by one, as always"
 
 
 # ---- In a server of its own, because the setting is read when it starts ----

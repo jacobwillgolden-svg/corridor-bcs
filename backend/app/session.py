@@ -1511,7 +1511,7 @@ class CallSession:
                 asks -= 1
             passed = [*passed[: max(1, MOST_SENTENCES - len(passed) + asks)], *passed[asks:]]
         passed = passed or [FAIL_LINE]
-        for line in [" ".join(passed)] if self.google_voice else passed:
+        for line in [" ".join(passed)] if self.google_voice else teller.together(passed):
             if self.muted:
                 break
             await self._say_line(line, fixed=bool(wrong))
