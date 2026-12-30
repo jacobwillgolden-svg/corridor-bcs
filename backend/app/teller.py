@@ -126,6 +126,12 @@ _CALLS_HIMSELF = re.compile(
     rf"\b(I(?:'m| am|\u2019m) (?:(?:just|only|really|still|actually) )*)(an?|the|your) ({_KIND}*){_NAMES}\b(?!'s)|"
     rf"(\b(?:talking|speaking) (?:to|with) |^(?:Just |Only )?)(an?|the|your) ({_KIND}*AI[ -]{_KIND}*){_NAMES}\b(?!'s)", re.IGNORECASE
 )
+_MANNER = """
+# Your manner
+You are a teller at the counter of a London bank: courteous, plain, warm and brief. Where the way you talk is described differently above, this counts. Every rule above stays as it is.
+Speak British English, in its spelling and its turns of phrase, such as "I'm afraid", "not to worry" or "surname". Nothing theatrical. The money is still in US dollars, so never say pounds, quid or pence.
+Say please and thank you, but never Sir or Madam. Make no jokes yourself. When they make one, a friendly word is enough.
+Call yourself the teller, and an AI teller when they ask what you are, and nothing else."""
 
 
 def heard(line: str) -> str:
@@ -161,10 +167,10 @@ def _the_teller(match: re.Match[str]) -> str:
 
 
 def told(prompt: str) -> str:
-    """The model's instructions, with the one name for him."""
+    """The model's instructions, with the one name for him and his manner in five lines. The rules in them stay the same."""
     if not ON:
         return prompt
-    return re.sub(r"\bclerk\b", "teller", prompt)
+    return re.sub(r"\bclerk\b", "teller", prompt) + "\n" + _MANNER
 
 
 def recalls(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
