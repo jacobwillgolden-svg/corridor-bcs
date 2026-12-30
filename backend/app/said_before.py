@@ -8,7 +8,8 @@ import os
 import re
 from pathlib import Path
 
-from app.config import SAID_DIR, STT_VOCABULARY, TTS_MODEL, TTS_STYLE, PREBUILT_VOICE
+from app import spoken
+from app.config import SAID_DIR, STT_VOCABULARY, TELLER_WORDS, TTS_MODEL, TTS_STYLE, PREBUILT_VOICE
 from app.seed import COINS, CONTACTS
 
 log = logging.getLogger("corridor.said")
@@ -20,7 +21,7 @@ _OURS = {
     for text in (*STT_VOCABULARY, str(COINS), *(one["name"] for saved in CONTACTS.values() for one in saved))
     for word in re.findall(r"[^\W\d_]+", text)
 } | {"i", "us", "usd", "btc", "eth", "id", "ai", "english", "corridor"}
-_OPENERS = {"sure", "okay", "ok", "yes", "no", "thanks", "well", "right", "so", "then", "sorry", "hmm"}
+_OPENERS = {"sure", "okay", "ok", "yes", "no", "thanks", "well", "right", "so", "then", "sorry", "hmm", *(["hello"] if TELLER_WORDS else [])}  # "Hello, this is Corridor."
 
 
 def _file(line: str, model: str) -> Path | None:
@@ -28,6 +29,9 @@ def _file(line: str, model: str) -> Path | None:
         return None
     made_by = "" if model == TTS_MODEL else f"\n{model}"  # The first one's folder is from before there was a second.
     voice = hashlib.sha256(f"{PREBUILT_VOICE}\n{TTS_STYLE}{made_by}".encode()).hexdigest()[:12]
+    said = spoken.in_words(line)
+    if said != spoken.in_words(line, british=False):  # One from before says the sum the American way.
+        line = f"{line}\n{said}"
     return _ROOT / voice / f"{hashlib.sha256(line.encode()).hexdigest()[:32]}.pcm"
 
 

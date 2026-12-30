@@ -19,7 +19,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from weakref import WeakValueDictionary
 
-from app import backup, lead, limits, said_before, spoken, tls, whole_voice
+from app import backup, lead, limits, said_before, spoken, teller, tls, whole_voice
 from app.twice import first_good
 from app.config import (
     FAIL_LINE,
@@ -268,14 +268,15 @@ def _refused(model: str, exc: Exception) -> bool:
 
 def warm_up(others: tuple[str, ...] = ()) -> None:
     """The greeting, ready before the first call. And of the `others` those that are kept, so that nobody waits for a cold disk in the middle of a call."""
+    hello, *others = (teller.heard(line) for line in (lead.HELLO if lead.ON else HELLO, *others))
     try:
-        for _ in speak_stream(lead.HELLO if lead.ON else HELLO, True, greeting=True, late=LATE_VOICE_SECONDS):  # Somebody may be calling already.
+        for _ in speak_stream(hello, True, greeting=True, late=LATE_VOICE_SECONDS):  # Somebody may be calling already.
             pass
     except Exception as exc:
         log.warning("the greeting isn't ready: %s", type(exc).__name__)
     if use_fake_for(True):
         return
-    for line in (lead.HELLO if lead.ON else HELLO, *others):
+    for line in (hello, *others):
         if sound := _cached(line):
             with _VOICES:
                 _spoken[_key(line, TTS_MODEL)] = sound
@@ -350,6 +351,9 @@ def _synthesize(line: str, greeting: bool, model: str, late: float) -> Iterator[
         if whole_voice.as_good_as_whole(as_read(line), audio):
             return
         raise RuntimeError("voice broke off")
+    if not whole_voice.has_its_last(as_read(line), audio):  # It may be all there, so he doesn't say it again. But nobody after them hears this one.
+        log.warning("not kept, its last sentence may be missing: %.1f s for %d letters, %s", whole_voice.seconds(audio), len(line), whole_voice.how_it_ends(audio))
+        return
     said_before.keep(line, audio, model)
     _not_ours.discard(model)
     with _VOICES:

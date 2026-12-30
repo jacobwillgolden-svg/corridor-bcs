@@ -24,9 +24,12 @@ _EXACT = re.compile(  # Also what is left of a read-back that he takes up again:
     r"\bplease confirm\b|\bshall i (?:send|swap) it\b|\bcan't be called back\b|\bfrom your (?:bank|balance)\b|\b(?:dollars?|cents?|percent|hundred|thousand|million|point|minutes?|hours?|days?)\b", re.IGNORECASE
 )
 QUIET = 0.1  # Of how loud he is at most, 20 decibels less.
-FRAME = 480  # Samples: 50 looks a second.
+FRAME = 480  # Samples.
+LOOKS = 24_000 / FRAME  # A second.
 PAUSE = 6  # Looks. The "t" in the middle of a word is shorter.
 BARELY = 0.4  # Seconds. As good as nothing.
+STOP = 0.24  # Seconds. In 22 recordings of his he paused for 0.5 or more at a full stop. A comma can be as long, so what comes after it is measured too.
+LAST_PACE = (7.0, 50.0)  # Letters a second in a last sentence, at least and at most. "Who's calling?" took 0.3 s.
 PIECE = BYTES_A_SECOND // 5  # A line that was made before is here in one piece of 300 KB. Nobody waits for the whole of it, and no pong waits behind it.
 FIRST_SOUND_SECONDS = 4.0  # For a new line, at most. By then two requests for it have been late, and what he says is on the screen.
 
@@ -50,15 +53,34 @@ def as_good_as_whole(read: str, sound: bytes) -> bool:
     Figures are long once they're spoken, so it may be as quick as a short line. But then there's none in its last part, which is all that could be missing."""
     ends, pauses = _to_its_end(sound)
     pace = QUICK if _EXACT.search(read[len(read) * 5 // 8 :]) else IN_A_HURRY
-    return seconds(sound) >= len(read) / pace and ends and pauses >= len(re.findall(r"[.?!] ", read)) and not _READ_BACK.search(read)
+    return seconds(sound) >= len(read) / pace and ends and pauses >= len(re.findall(r"[.?!] ", read)) and has_its_last(read, sound) and not _READ_BACK.search(read)
+
+
+def has_its_last(read: str, sound: bytes) -> bool:
+    """Whether the last sentence can be heard: a stretch of sound of its own, about as long as it takes to say, behind a pause,
+    and one more pause for each full stop before. The length of a line doesn't tell. He mostly reads 15 letters a second, so "Anything else?" can be
+    missing from one that is long enough for `whole`."""
+    *before, last = re.split(r"(?<=[.?!]) ", read)
+    if not before:
+        return True
+    heard = _shape(sound).strip(".")
+    slow, fast = LAST_PACE
+    stops = [pause.span() for pause in re.finditer(rf"\.{{{round(STOP * LOOKS)},}}", heard)]
+    rests = [(len(heard) - end) / LOOKS for start, end in stops if start / LOOKS >= len(" ".join(before)) / fast]
+    return len(stops) >= len(before) and any(len(last) / fast <= rest <= len(last) / slow + 1 for rest in rests)
+
+
+def _shape(sound: bytes) -> str:
+    """An "x" for each look at which he speaks, and a "." for each at which it's quiet."""
+    samples = array.array("h", sound[: len(sound) // 2 * 2])
+    levels = [sum(map(abs, samples[at : at + FRAME : 8])) for at in range(0, len(samples) - FRAME + 1, FRAME)]
+    loud = max(levels, default=0) * QUIET
+    return "".join("x" if level > loud else "." for level in levels)
 
 
 def _to_its_end(sound: bytes) -> tuple[bool, int]:
     """Whether it ends in silence, and how many pauses are in it."""
-    samples = array.array("h", sound[: len(sound) // 2 * 2])
-    levels = [sum(map(abs, samples[at : at + FRAME : 8])) for at in range(0, len(samples) - FRAME + 1, FRAME)]
-    loud = max(levels, default=0) * QUIET
-    heard = "".join("x" if level > loud else "." for level in levels)
+    heard = _shape(sound)
     return heard.endswith("..."), len(re.findall(rf"(?<=x)\.{{{PAUSE},}}(?=x)", heard))
 
 

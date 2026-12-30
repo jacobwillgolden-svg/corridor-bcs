@@ -16,9 +16,9 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from app import backup, coins, countries, explainers, lead_guard
+from app import backup, coins, countries, explainers, lead_guard, teller
 from app.guard import sentences
-from app.lead_prompt import PROMPT
+from app.lead_prompt import PROMPT as TODAY
 from app.numbers import extract_numbers
 from app.policy import AGREES, without_how_often
 from app.seed import COINS, UNSUPPORTED
@@ -29,6 +29,8 @@ if TYPE_CHECKING:
     from app.session import CallSession
 
 log = logging.getLogger("corridor.lead")
+
+PROMPT = teller.told(TODAY)
 
 ON = os.getenv("AGENT_LEADS", "").strip().lower() in {"1", "true", "yes", "on"}
 MODEL = os.getenv("AGENT_MODEL", "").strip()  # Empty: the same one as always.

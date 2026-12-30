@@ -16,7 +16,7 @@ import logging
 import math
 from typing import TYPE_CHECKING
 
-from app import backup, gemini, lead
+from app import backup, gemini, lead, teller
 
 if TYPE_CHECKING:
     from app.session import CallSession
@@ -95,7 +95,7 @@ async def kept_moment(session: CallSession, most: int = 99) -> tuple[str, bytes]
     """One of his "one moment", if any is kept, and each in its turn. `most` letters: the longer ones are left out."""
     for _ in lead.BRIDGES:
         line = lead.bridge(session)
-        if len(line) <= most and (sound := await _kept(session, line)):
+        if len(teller.heard(line)) <= most and (sound := await _kept(session, line)):
             return line, sound
     return "", b""
 
@@ -119,4 +119,4 @@ async def read_it(session: CallSession) -> bytes:
 async def _kept(session: CallSession, line: str) -> bytes:
     if not (session.google_voice and session.live and session.sound):
         return b""
-    return await asyncio.to_thread(gemini.kept, line, session.voice_model) or b""
+    return await asyncio.to_thread(gemini.kept, teller.heard(line), session.voice_model) or b""

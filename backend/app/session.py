@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from app import backup, explainers, handover, heard, hearing, in_time, lead, lead_guard, limits, loud, shown, spoken, tracing, whole_voice
+from app import backup, explainers, handover, heard, hearing, in_time, lead, lead_guard, limits, loud, shown, spoken, teller, tracing, whole_voice
 from app.calls import SETTLE_SECONDS, Ending, drop_call, register_call, replace_agent
 from app.config import (
     CALL_SECONDS,
@@ -112,16 +112,32 @@ _NOTHING_NEW = re.compile(rf"{_LISTENING.pattern}|{_A_YES.pattern}|\W*(?:(?:u+m+
 _SOUNDS_LIKE = {"sure": "shall", "yeah": "yes", "yep": "yes", "yup": "yes"}  # "Sure, send it." is what may be written down for "Shall I send it?".
 
 
+_A_NUMBER = rf"(?:{'|'.join((*spoken._SMALL, *spoken._TENS))})\b"
+_AND_IN_A_SUM = re.compile(rf"\b(hundred|thousand|million|billion) and(?: (?={_A_NUMBER})|\W*$)", re.IGNORECASE)
+_AND_FIRST = re.compile(rf"\W*and (?={_A_NUMBER})", re.IGNORECASE)
+
+
 def _plain(text: str) -> list[str]:
-    return [_SOUNDS_LIKE.get(word, word) for word in re.findall(r"[a-z0-9]+", spoken.in_words(text).lower())]
+    """A sum always the same way: "two hundred and fifty" as it's said with `TELLER_WORDS` counts as many words as "two hundred fifty"."""
+    said = spoken.in_words(text, british=False)
+    if spoken.BRITISH:
+        said = _AND_IN_A_SUM.sub(r"\1 ", said)
+    return [_SOUNDS_LIKE.get(word, word) for word in re.findall(r"[a-z0-9]+", said.lower())]
+
+
+def _as_he_says_it(heard: str) -> list[str]:
+    """The ways it may stand in his line. The microphone can open in the middle of a sum: "and fifty dollars to Maria"."""
+    ways = [heard]
+    if spoken.BRITISH and (first := _AND_FIRST.match(spoken.in_words(heard))):
+        ways.append(spoken.in_words(heard)[first.end() :])
+    return [" ".join(_plain(way)) for way in ways]
 
 
 def _his_words(heard: str, line: str, least: int) -> int:
     """How many of the words heard, from the first one, are in the line he was saying, in that order. None under `least`."""
     his, spoken = f" {' '.join(_plain(line))} ", heard.split()
     for end in range(len(spoken), 0, -1):
-        start = _plain(" ".join(spoken[:end]))
-        if len(start) >= least and f" {' '.join(start)} " in his:
+        if any(len(way.split()) >= least and f" {way} " in his for way in _as_he_says_it(" ".join(spoken[:end]))):
             return end
     return 0
 
@@ -140,11 +156,31 @@ def _the_callers(heard: str, line: str, left: float) -> str:
     spoken = heard.split()
     if left <= NEARLY_DONE_SECONDS:  # What it took is how his line ends: "...send it? Yes, send it."
         for end in range(min(5, len(spoken) - 1), 0, -1):
-            if f" {' '.join(_plain(line))}".endswith(f" {' '.join(_plain(' '.join(spoken[:end])))}"):
+            if any(f" {' '.join(_plain(line))}".endswith(f" {way}") for way in _as_he_says_it(" ".join(spoken[:end]))):
                 rest = " ".join(spoken[end:])
                 return heard if _MANNERS.fullmatch(rest) else rest  # "Send it, please." Nobody says "please" alone.
     end = _his_words(heard, line, least=3)
     return heard if end < len(spoken) and len(_plain(" ".join(spoken[:end]))) > 5 else " ".join(spoken[end:])
+
+
+_NUMBER = rf"(?:\d[\d.,]*|\b(?:{'|'.join((*spoken._SMALL, *spoken._TENS))}|nought|hundred|thousand|million|billion|grand|half|quarters?|point)\b)"
+_IN_A_SUM = re.compile(rf"(?:{_NUMBER}|{_NUMBER} (?:and|a|and a))[\s,-]*$", re.IGNORECASE)
+_NOT_IN_ONE = re.compile(r"(?:\blast (?:four|4)|\b(?:this|that|new|other|another|which|first|saved) one)[\s,-]*$|[.?!]\s*$", re.IGNORECASE)
+_GOES_ON = re.compile(rf"\W*(?:(?:and )?(?:a )?(?<!\$){_NUMBER}|(?:dollars?|bucks|cents?|percent|usd[tc]?|btc|eth|bitcoins?|ether|coins?)\b)", re.IGNORECASE)
+_A_SCALE_FIRST = re.compile(r"\W*(?:hundred|thousand|million|billion|grand|k)\b", re.IGNORECASE)
+_CENTS_NEXT = re.compile(rf"\W*(?:and )?{_NUMBER}(?:[ -]{_NUMBER})?(?: cents?\b|\W*$)", re.IGNORECASE)
+
+
+def _cuts_a_sum(whole: str, theirs: str) -> bool:
+    """Whether what was taken off as his own ends inside a sum that goes on in theirs. Then nobody knows whose words it's made of."""
+    if not theirs or theirs == whole or not whole.endswith(theirs):
+        return False
+    his = whole[: len(whole) - len(theirs)]
+    if _NOT_IN_ONE.search(his):
+        return False
+    if _A_SCALE_FIRST.match(theirs) or _IN_A_SUM.search(his) and _GOES_ON.match(theirs):
+        return True
+    return bool(re.search(r"\bdollars?(?: and)?[\s,]*$", his, re.IGNORECASE) and _CENTS_NEXT.match(theirs))
 
 
 def _words_or_none(task: asyncio.Task) -> str | None:
@@ -215,7 +251,8 @@ class CallSession:
         self.unheard = loud.Lost()
         self.how = loud.How()  # How it was around them when they spoke last.
         self.second_ear = asyncio.Lock()
-        self.line = ""  # All he is saying in this turn, or said in the last one.
+        self.line = ""  # All he is saying in this turn, or said in the last one. As the rules read it,
+        self._voiced = ""  # and in the words that were heard, with `TELLER_WORDS`.
         self.line_turn = 0
         self.line_at = 0.0  # When he began the last piece of it. His "one moment" is one, and his answer the next.
         self.unsaid = ""  # What would have to be shown of his line if his voice failed now.
@@ -225,6 +262,7 @@ class CallSession:
         self.catching_up = False  # The page is back after a gap, and what they said in it is still coming.
         self.taking = False  # A message from the page is being taken in just now.
         self.heard_out_at = self.read_out_at = 0.0  # When they had heard his last line to its end, and the last read-back.
+        self.told_read_out = False  # What the page knows of that.
         self.sound_from = 0.0  # When the sound that is in `pcm_buf` began to come in.
         self.typed_at = 0.0  # When the line he is answering was typed or tapped. 0 if it was spoken.
         self.has_a_yes = False  # He is acting on one. Until he speaks, one more takes nothing back.
@@ -367,6 +405,11 @@ class CallSession:
     def leads(self) -> bool:
         """The model leads this call. Without it, the script does."""
         return lead.ON and self.live
+
+    @property
+    def voiced(self) -> str:
+        """His line in the words that were heard: what the microphone may bring back."""
+        return self._voiced if teller.ON else self.line
 
     def _start(self, work) -> None:
         task = asyncio.create_task(self._or_misheard(work))
@@ -804,11 +847,16 @@ class CallSession:
             await self._after(before)
         if over:
             left = float(left) if turn == self.turn_index and since >= self._he_begins() else MORE_TO_COME  # By now he may be saying the next line, and this is no answer to it.
-            whole, text = text, _the_callers(text, self.line, left)
+            whole, text = text, _the_callers(text, self.voiced, left)
             if await self._still_his_turn(text, left, how, whole, since):
                 return
             await self._barge_in()
             if how.aside and not self._room_for_a_turn():
+                return
+            if _cuts_a_sum(whole, text):
+                self._not_read_out()  # It may have been another amount, so no yes counts before he has read it out again.
+                self.unwritten.discard(writing)
+                await self._ask_again(MISHEARD, "some of a sum said over him may have been his own voice", how.noisy)
                 return
         elif text and (self.speaking or self.answering) and await self._still_his_turn(text, MORE_TO_COME, how):
             return  # Said while he was still thinking, and he has begun since. An "okay" doesn't cut him off.
@@ -900,7 +948,7 @@ class CallSession:
         line, sound = await in_time.kept_moment(self)
         if sound:
             self.moment_at = self.clock()
-            self.trace.note("say", line=line)
+            self.trace.note("say", line=teller.heard(line))
             await self.transport.send_audio(sound)
             self.sounds_until = max(self.sounds_until, self.clock()) + whole_voice.seconds(sound)
 
@@ -965,7 +1013,7 @@ class CallSession:
         # With a transfer waiting, no word of his own is the caller's yes, or his "Shall I send it?" would send it.
         # A "no" or "wait" always stops him, even if he has just said the word himself. Not in a scrap of sound: that may be he.
         sure = not how.aside and (not self.policy.prepared or _TURNS_DOWN.search(text))
-        own = text if sure else " ".join(text.split()[_his_words(text, _just_said(self.line, left), least=1):])
+        own = text if sure else " ".join(text.split()[_his_words(text, _just_said(self.voiced, left), least=1):])
         at_the_end = left <= NEARLY_DONE_SECONDS
         # "That's right." But "250 balboas, that's right" says that of the balboas, and those are taken off as his.
         clear = not (how.aside or how.noisy) and own == (whole or text) and self.policy._clear_yes(hearing.clean(own))
@@ -1054,7 +1102,7 @@ class CallSession:
                 await self._tell_no_voice()  # Before he starts, or only his first words are heard and nobody knows why.
 
     async def _greeting_sound(self) -> bytes:
-        greeting = speak_stream(self.hello, True, greeting=not self._may_ask, model=self.voice_model, late=LATE_VOICE_SECONDS)
+        greeting = speak_stream(teller.heard(self.hello), True, greeting=not self._may_ask, model=self.voice_model, late=LATE_VOICE_SECONDS)
         try:
             return await asyncio.wait_for(asyncio.to_thread(b"".join, greeting), VOICE_TIMEOUT_SECONDS)
         except Refused:
@@ -1410,7 +1458,7 @@ class CallSession:
         self.agent.ephemeral_system_prompt = f"{SYSTEM_PROMPT}\n\n{notes}" if notes else SYSTEM_PROMPT
         if leads:
             self.agent.ephemeral_system_prompt = lead.prompt(self, caller_text, news)
-        result = dict(self.agent.run_conversation(caller_text, conversation_history=list(self.history) or None))
+        result = dict(self.agent.run_conversation(caller_text, conversation_history=(teller.recalls(self.history) if live else list(self.history)) or None))
         if ending and ending.line:
             messages = list(result.get("messages") or [])
             if leads:
@@ -1478,7 +1526,7 @@ class CallSession:
         self._replaced("The guard", why, was, line)
         if self.history and self.history[-1].get("role") == "assistant":
             self.history[-1] = {"role": "assistant", "content": line}  # So he doesn't think he said it.
-        await self.transport.send_event({"type": "stopped", "text": shown.words(line), "why": shown.stop(why)})
+        await self.transport.send_event({"type": "stopped", "text": shown.words(teller.heard(line)), "why": shown.stop(why)})
 
     def _checked(self, text: str) -> tuple[list[str], tuple[str, str] | None]:
         if self.leads:
@@ -1505,7 +1553,7 @@ class CallSession:
                 asks -= 1
             passed = [*passed[: max(1, MOST_SENTENCES - len(passed) + asks)], *passed[asks:]]
         passed = passed or [FAIL_LINE]
-        for line in [" ".join(passed)] if self.google_voice else passed:
+        for line in [" ".join(passed)] if self.google_voice else teller.together(passed):
             if self.muted:
                 break
             await self._say_line(line, fixed=bool(wrong))
@@ -1519,10 +1567,13 @@ class CallSession:
             sentence, only_heard = await in_time.kept_like(self, sentence)
         self.answering = self.leads and not self.thinking
         self.line_at = self.clock()
-        self.line = f"{self.line} {sentence}" if self.line_turn == self.turn_index else sentence
+        goes_on = self.line_turn == self.turn_index
+        self.line = f"{self.line} {sentence}" if goes_on else sentence
         self.line_turn = self.turn_index
-        self.unsaid = sentence
         self.policy.record_agent_speech(sentence)
+        sentence = teller.heard(sentence)  # From here on it's only heard and read. The rules have what they know.
+        self._voiced = f"{self._voiced} {sentence}" if goes_on else sentence
+        self.unsaid = sentence
         self.trace.note("say", line=sentence)
         self.log.add(self.call_id, "turn", {"role": "agent", "text": redact(sentence)})
         if not only_heard:  # The page takes a line on the screen for an answer, and no longer tells whoever said yes and hangs up that it may have been sent.
@@ -1571,7 +1622,7 @@ class CallSession:
         self.silent_yet = True
         try:
             greeting, self._greeting = self._greeting, b""
-            if greeting and sentence == self.hello:
+            if greeting and sentence == teller.heard(self.hello):
                 pieces = whole_voice.Voice([sentence], lambda _: iter([greeting]), VOICE_TIMEOUT_SECONDS)
             else:
                 pieces = self._new_line(sentence)
@@ -1693,4 +1744,8 @@ class CallSession:
         await self._state("thinking" if self.thinking else "listening")
 
     async def _state(self, state: str) -> None:
+        read_out = bool(self.policy.prepared and self.policy.readback_played)
+        if read_out != self.told_read_out:  # The page can't know it: he is silent as well after a read-back that was cut off.
+            self.told_read_out = read_out
+            await self.transport.send_event({"type": "read_out", "heard": read_out})
         await self.transport.send_event({"type": "state", "state": state})

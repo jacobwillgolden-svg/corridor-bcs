@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from app.config import TELLER_WORDS
 from app.numbers import extract_numbers
 
 _STUTTER = re.compile(r"\b([a-z])-(?=\1)", re.IGNORECASE)  # "I w-want to s-send s-sixty."
@@ -130,6 +131,32 @@ _WITH_CENTS = re.compile(
     rf"(?<![\w.,-])\$?((?:an? )?(?:\d[\d,]*|{_WORDS})|an?) (?:dollars?|bucks?)(?:,?(?: and)? (\d\d?|{_WORDS}) cents?\b"  # "Forty dollars fifty cents".
     rf"| (\d\d|(?:{'|'.join(_UNITS[10:])}|{'|'.join(_TENS)})(?:[\s-](?:{_DIGIT}))?){_NOTHING_COUNTED}(?!\s*(?:dollar|buck)))", re.IGNORECASE,  # "40 dollars 50".
 )
+
+
+# As they are said in London. Read only with `TELLER_WORDS`.
+_AND_A_QUARTER = re.compile(rf"(?<![\w.,$-])(\d+|{'|'.join(_UNITS[1:13])}) and (a|three)[ -]quarters? (?:of an? )?({_SCALES})\b", re.IGNORECASE)  # "Two and a quarter thousand" was 250.
+_MONTHS = "January|February|April|June|July|August|September|October|November|December"
+_MONTH = rf"(?:{_MONTHS}|(?-i:March|May))\b"  # "The second may go to Ada."
+_NTH = (
+    r"(?:(?:twenty|thirty)[ -])?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|"
+    r"(?:[12]\d|3[01]|[1-9])(?:st|nd|rd|th)"
+)
+_DATE = (  # "On 3 January", but in "send 20 April Jones wants" the 20 is an amount.
+    rf"(?:(?:the )?(?:{_NTH}) (?:of (?:{_MONTHS}|March|May)\b|{_MONTH})|{_MONTH} (?:the )?(?:{_NTH})(?![\w-])|(?:(?<=\bon )|(?<=\bby )|(?<=\bfor )|(?<=\bfrom )|(?<=\buntil ))(?:[12]\d|3[01]|[1-9]) {_MONTH})"
+)
+_A_DATE = re.compile(rf"\b(?:(?:on|for|by|before|until|till|from) )?{_DATE}(?:,? 20\d\d\b)?", re.IGNORECASE)
+_ON_A_DATE = re.compile(  # "Send it on the third of January". Not "it's due on the third of January".
+    rf"\b(?:send|sending|transfer|wire|pay|do|go|buy|sell|swap)\b(?:(?!\b(?:due|needs?|birthday|arrives?|there|because|rent|bill|moves?|starts?)\b)[^.?!])*\b(?:on|for) {_DATE}|^\W*(?:(?:ok|okay|then|maybe|how about|what about|so|well|no|yes)\W+)*(?:on|for) {_DATE}\W*$", re.IGNORECASE
+)
+
+
+def without_dates(text: str) -> str:
+    """"A hundred and fifty to Priya on the twenty-first of March" was 20 dollars. Only for what they want. The rules for a yes hear every word."""
+    return _A_DATE.sub(lambda said: " " * len(said[0]), text) if TELLER_WORDS else text
+
+
+def on_a_date(text: str) -> bool:
+    return TELLER_WORDS and bool(_ON_A_DATE.search(text))
 
 
 def _written(number: float) -> str:
@@ -271,6 +298,8 @@ def _in_one_number(text: str) -> str:
     text = _POINT_FOR_COMMA.sub(lambda match: match[1] + match[2].replace(".", ","), text)
     text = _IN_GROUPS.sub(lambda match: match[1] + match[2].replace(" ", ","), text)
     text = _FRACTION.sub(lambda match: f"{int(match[1] or 0) + int(match[2]) / int(match[3]):.4f}".rstrip("0"), text)
+    if TELLER_WORDS:
+        text = _AND_A_QUARTER.sub(lambda match: f"{_written((_worth(match[1]) + (0.25 if match[2].lower() == 'a' else 0.75)) * _SCALE[match[3].lower()])}{' dollars' if match[3].lower() == 'grand' else ''}", text)
     text = _AND_THE_REST.sub(lambda match: _written(int(match[1]) * 1000 + int(match[2])), _PARTS_OF.sub(part, text))
     text = _FIGURE_TENS.sub(lambda match: f"{_UNITS[int(match[1])]} ", _FIGURE_SCALE.sub(scaled, text))
     text = _HAS_A_SCALE.sub(_in_figures, _AND_A_FIGURE.sub(and_a_figure, _THOUSAND_FIRST.sub(lambda match: match[0] if match[1].lower() == match[2].lower() else f"{match[1]} thousand {match[2]} hundred", text)))
