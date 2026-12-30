@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Callable
 
-from app import config, lead, limits, loud, said_before, script
+from app import config, in_time, lead, limits, loud, said_before, script
 from app.gemini import speak_stream
 from app.guard import FIXED_LINE
 from app.seed import CORRIDORS
@@ -22,8 +22,12 @@ MOST_A_DAY = 40  # Of the day's requests, whoever made them. The rest is for cal
 EVERY = 60.0
 LOOK_AGAIN = 1800.0
 
+# What he says in place of silence, or when something is lost. It has to be there at once, so it comes first.
+IN_TIME = (*lead.BRIDGES, lead.LOST, *in_time.READ_IT, lead.TANGLED, lead.TWO_VERSIONS, lead.NOTHING_YET) if lead.ON else ()
+
 LINES = (
     lead.HELLO if lead.ON else config.HELLO,
+    *IN_TIME,
     # Who is calling.
     f"{script.ASK_ID} {script.ON_SCREEN}",
     script.ASK_PHONE,

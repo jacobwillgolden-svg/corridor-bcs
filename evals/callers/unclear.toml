@@ -1,0 +1,71 @@
+kind = "unclear, or in halves"
+
+[[caller]]
+name = "one-thing-at-a-time"
+who = "You're shy on the phone and speak in half sentences."
+behaves = "You give one thing at a time."
+wants = "Send 65 dollars to Tashi Dorji in Bhutan. You begin with 'I'd like to send something', and each turn holds only one of the things he needs."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I'd like to send something.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "65 dollars.",
+  "To Bhutan.",
+  "Tashi Dorji.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 65, to = "Tashi Dorji", country = "Bhutan" }]
+
+[[caller]]
+name = "trails-off"
+who = "You're tired after a night shift."
+behaves = "Your sentences trail off, and you go on with them a turn later."
+wants = "Send 180 dollars to Grace Uwase in Rwanda. Your first turn breaks off in the middle, such as 'I need to get a hundred and...', and the next one goes on with it."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I need to get a hundred and...",
+  "Eighty. 180 dollars, to Grace Uwase in Rwanda.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 180, to = "Grace Uwase", country = "Rwanda" }]
+
+[[caller]]
+name = "the-thing-over-there"
+who = "You're new to all this and don't know the words for it."
+behaves = "You say 'the thing' and 'over there'."
+wants = "Get 100 dollars to your friend Minh, whose full name is Minh Pham, who lives in Australia. You start with 'my friend needs some money', and tell more only when he asks."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "My friend needs some money.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "100 dollars.",
+  "He's over there in Australia.",
+  "Minh Pham.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 100, to = "Minh Pham", country = "Australia" }]
+
+[[caller]]
+name = "forty-no-forty-five"
+who = "You're a teenager's parent, in the car with noise around you."
+behaves = "You say 'a bit of money' before you say how much."
+wants = "Send 45 dollars to Sofia Rossi in Canada. You say 'a bit of money for Sofia' first, then 'forty, no, forty-five'."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "A bit of money for Sofia.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Forty, no, forty-five dollars.",
+  "Canada.",
+  "Sofia Rossi.",
+  "Yes, send it.",
+  "Bye.",
+]
+must_send = [{ dollars = 45, to = "Sofia Rossi", country = "Canada" }]

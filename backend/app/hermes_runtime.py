@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from app import lead
+from app import lead, model_line
 from app.lead_prompt import PROMPT as LEAD_PROMPT
 from app.funding import BY_BANK
 from app.seed import DESTINATION_LIST
@@ -71,12 +71,12 @@ SYSTEM_PROMPT = (
     "Jokes are rare, short, and about yourself. Never joke about the caller, and never joke in a sentence "
     "with an amount, a fee, a time, or the state of a transfer. "
     "These lines are always the same. Each has one place, and nowhere else. "
-    "Hello, once, at the start: Payments desk. I'm made of fine print, so you don't have to read any. Who's calling? "
+    "Hello, once, at the start: Payments desk. I've read the fine print, so you don't have to. Who's calling? "
     "If rushed while a readback waits for a yes: I can't skip the read-back. It's one sentence. Ready? "
     "If flattered or bribed: Kind of you. I still need a clear yes. "
     "If you can't make out the words at all: I didn't catch that. Say it once more? If you made out some of them, say what you understood and ask for the rest. "
     "After a no to the readback: Then nothing moves. What would you like to change? "
-    "Goodbye: That's everything. Mind the paper on your way out. "
+    "Goodbye: That's everything. Mind how you go. "
     "Answer in one to three short spoken sentences, with no lists, no markdown, and no symbols. "
     "Use only the payment tools. Rates, fees, limits, and payment state come only from tools. "
     "Never invent an amount, rate, fee, percentage, or arrival time. "
@@ -335,6 +335,12 @@ class _NoWords(logging.Filter):
 _NO_WORDS = _NoWords()
 
 
+def _asks_twice(agent: Any) -> Any:
+    """A request to the model that is late or breaks off is asked again. Hermes makes a new client for each of its requests, and makes it here."""
+    agent._build_keepalive_http_client = model_line.in_front(agent._build_keepalive_http_client)
+    return agent
+
+
 def _keep_words_out(agent: Any) -> Any:
     """What a caller says doesn't belong in files on the server. Hermes opens its logs as an agent is made, and saves the
     whole request when one fails for good."""
@@ -350,7 +356,7 @@ def make_agent(session_id: str, stream_delta_callback=None, interim_assistant_ca
     fake, leads = use_fake_for(live), lead.ON and live
     model = "corridor-script" if fake else leads and lead.MODEL or TEXT_MODEL
     key = "local-fake" if fake else GEMINI_API_KEY
-    return _keep_words_out(AIAgent(
+    agent = _keep_words_out(AIAgent(
         base_url=gemini_openai_base(live=live),
         api_key=key,
         provider="custom",
@@ -372,6 +378,7 @@ def make_agent(session_id: str, stream_delta_callback=None, interim_assistant_ca
         max_tokens=lead.MOST_TOKENS if leads else 400,
         run_budget_seconds=lead.ONE_TRY_SECONDS if leads else TURN_TIMEOUT_SECONDS,
     ))
+    return agent if fake else _asks_twice(agent)
 
 
 def warm_up(most: float = 10.0) -> None:

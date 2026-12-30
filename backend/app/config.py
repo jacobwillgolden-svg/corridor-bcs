@@ -112,7 +112,7 @@ EARS_SECONDS = 1.5
 FAKE_MODEL_HOST = os.getenv("FAKE_MODEL_HOST", "127.0.0.1")
 FAKE_MODEL_PORT = _int("FAKE_MODEL_PORT", 18766)
 
-HELLO = "Payments desk. I'm made of fine print, so you don't have to read any. Who's calling?"
+HELLO = "Payments desk. I've read the fine print, so you don't have to. Who's calling?"
 RUSHED = "I can't skip the read-back. It's one sentence. Ready?"
 LIMITS = "I don't read limits out, but tell me an amount and I'll say if it's over."
 LIMITS_FIRST = "Limits go by customer, so I need to know who you are first."  # Before the ID, when no amount can be over anything.
@@ -121,7 +121,7 @@ FLATTERED = "Kind of you. I still need a clear yes."
 MISHEARD = "I didn't catch that. Say it once more?"
 AFTER_NO = "Then nothing moves. What would you like to change?"
 WHICH_COUNTRY = "Which country are you sending the money to?"
-GOODBYE = "That's everything. Mind the paper on your way out."
+GOODBYE = "That's everything. Mind how you go."
 FAIL_LINE = MISHEARD
 CANT_HEAR = "I can't hear you well just now. Type it, and I'll carry on."
 OUT_OF_TIME = "That's all the time I have for one call. Nothing more will be sent. Call again whenever you like."

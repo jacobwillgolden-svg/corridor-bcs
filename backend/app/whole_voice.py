@@ -28,7 +28,7 @@ FRAME = 480  # Samples: 50 looks a second.
 PAUSE = 6  # Looks. The "t" in the middle of a word is shorter.
 BARELY = 0.4  # Seconds. As good as nothing.
 PIECE = BYTES_A_SECOND // 5  # A line that was made before is here in one piece of 300 KB. Nobody waits for the whole of it, and no pong waits behind it.
-FIRST_SOUND_SECONDS = 6.0  # For a new line. His words are on the screen meanwhile, and without a sound they would be all there is.
+FIRST_SOUND_SECONDS = 4.0  # For a new line, at most. By then two requests for it have been late, and what he says is on the screen.
 
 
 def seconds(sound: bytes | int) -> float:
@@ -102,12 +102,12 @@ class _Pieces:
 
 class Voice:
     """One line, piece by piece while it's being made. `ask` gives the pieces for a text. If they break off in the middle, it's asked
-    once more for the rest. `patience`: so many seconds he waits for a piece at most, once he speaks."""
+    once more for the rest. `patience`: so many seconds he waits for a piece at most, once he speaks, and `first` for his first sound."""
 
-    def __init__(self, sentences: list[str], ask: Callable[[str], Iterator[bytes]], patience: float) -> None:
+    def __init__(self, sentences: list[str], ask: Callable[[str], Iterator[bytes]], patience: float, first: float = FIRST_SOUND_SECONDS) -> None:
         self._sentences = sentences  # What he still has to say.
         self._ask = ask
-        self._patience = patience
+        self._patience, self._first = patience, first
         self.broke_off = 0.0  # Seconds he had said by then.
         self._begin()
 
@@ -124,7 +124,7 @@ class Voice:
     def _waits(self) -> float:
         """The next piece may take as long as there's something left to play, and a second more."""
         if not self._came:
-            return FIRST_SOUND_SECONDS
+            return self._first
         return min(self._patience, max(1.5, seconds(self._came) - (time.monotonic() - self._since) + 1.0))
 
     async def next(self) -> bytes | None:

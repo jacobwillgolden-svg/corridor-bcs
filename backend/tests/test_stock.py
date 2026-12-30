@@ -18,12 +18,19 @@ def shelf(google, monkeypatch, tmp_path):  # noqa: F811
 
 
 def test_each_is_made_once(shelf):
-    waits = []
-    stock.fill(waits.append)
+    days = []
+
+    def wait(seconds):
+        if seconds == stock.LOOK_AGAIN:  # The day has had its share. The next one begins.
+            days.append(shelf.hits)
+            assert len(days) < 5, "it never ends"
+            limits.tts._entry(TTS_MODEL)["total"] = 0
+
+    stock.fill(wait)
     assert all(said_before.find(line) for line in stock.LINES), [line for line in stock.LINES if not said_before.find(line)]
-    assert shelf.hits == len(stock.LINES) == len(set(stock.LINES)) < stock.MOST_A_DAY
-    assert set(waits) == {stock.EVERY}
-    stock.fill(waits.append)
+    assert shelf.hits == len(stock.LINES) == len(set(stock.LINES))
+    assert days == list(range(stock.MOST_A_DAY, len(stock.LINES), stock.MOST_A_DAY)), "never more in a day than its share"
+    stock.fill(wait)
     assert shelf.hits == len(stock.LINES), "a new start of the server makes none again"
 
 

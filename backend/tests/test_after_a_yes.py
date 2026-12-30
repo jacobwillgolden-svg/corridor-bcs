@@ -95,6 +95,59 @@ async def test_a_no_that_is_cut_in_two_when_the_sound_is_given_up(google, hears)
     await caller.hang_up()
 
 
+def _reads_slowly(caller, seconds):
+    """A busy moment: what the page has sent lies in the queue, and is read one by one."""
+    receive = caller.transport.receive
+
+    async def slowly():
+        await asyncio.sleep(seconds)
+        return await receive()
+
+    caller.transport.receive = slowly
+
+
+@pytest.mark.parametrize("behind", [
+    (*(SCRAP,) * 3, {"type": "no_sound"}),
+    (SCRAP, {"type": "no_sound"}),
+    ({"type": "text", "text": "No, wait."},),
+])
+async def test_what_waits_behind_a_yes_is_read_before_it_counts(google, hears, behind):  # noqa: F811
+    caller = await _at_the_read_back()
+    await _read_out_and_heard(caller)
+    _reads_slowly(caller, 0.1)
+    for message in ({"type": "text", "text": "Yes, send it."}, *behind):
+        await caller.transport.inbox.put(message)
+    await asyncio.sleep(3.5)
+    assert not caller.session.state.transfers()
+    await caller.hang_up()
+
+
+async def test_a_word_that_has_only_begun_behind_a_yes_is_waited_for(google, hears):  # noqa: F811
+    """Too little sound for a word yet, and the rest of it comes a moment later."""
+    caller = await _at_the_read_back()
+    await _read_out_and_heard(caller)
+    hears["text"] = "No, don't."
+    for message in ({"type": "text", "text": "Yes, send it."}, SCRAP):
+        await caller.transport.inbox.put(message)
+    await asyncio.sleep(0.3)
+    for message in (SCRAP, {"type": "speech_end"}):
+        await caller.transport.inbox.put(message)
+    await asyncio.sleep(3.5)
+    assert not caller.session.state.transfers()
+    await caller.hang_up()
+
+
+async def test_a_yes_with_nothing_but_a_ping_behind_it_still_counts(google):  # noqa: F811
+    caller = await _at_the_read_back()
+    await _read_out_and_heard(caller)
+    _reads_slowly(caller, 0.1)
+    for message in ({"type": "text", "text": "Yes, send it."}, {"type": "ping"}):
+        await caller.transport.inbox.put(message)
+    await _until(lambda: caller.session.state.transfers())
+    assert len(caller.session.state.transfers()) == 1
+    await caller.hang_up()
+
+
 async def test_and_so_do_words_that_nobody_wrote_down(google, hears, monkeypatch):  # noqa: F811
     caller = await _at_the_read_back()
     await _over_his_last_words(caller, hears, "Yes, send it.", 1.6)

@@ -197,7 +197,7 @@ _ARRIVES = re.compile(
 # the sentence's shape: the money or its recipient, with something that has already happened to them.
 _SOFTLY = r"(?: (?:already|now|just|safely|currently|all|officially|successfully|finally|well))*"
 _MONEY_IT = (
-    r"(?i:\b(?:it|that one|this one|that payment|PAY-?\d+|(?:money|payment|transfer|deposit|funds|cash|dollars|balboas|pesos|naira|rupees|\$?[\d,.]+|hundred|fifty|thousand)))"
+    r"(?i:\b(?:it|that one|this one|that payment|PAY-?\d+|(?:money|payment|transfer|deposit|funds|cash|dollars|balboas|pesos|naira|rupees|\$?\d[\d,.]*|hundred|fifty|thousand)))"  # "Maria, in Panama" is no sum of ",".
 )
 _SOMEONE = (
     r"(?:\b(?i:she|he|they|recipient|family|mother|mom|father|dad|sister|brother|wife|husband|friend|cousin|aunt|uncle|son|daughter)|"

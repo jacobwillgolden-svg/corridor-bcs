@@ -442,6 +442,11 @@ class PolicyEngine:
             self.readback_spoken = True
             self.readback_played = False
 
+    def _asked_something_else(self, at: int) -> bool:
+        """The last question they heard before their yes wasn't the one at the end of the read-back."""
+        questions = re.findall(r"[^.?!]*\?", self.asked.get(at, ""))
+        return bool(questions and self.prepared) and questions[-1].strip().lower() not in self.prepared.readback.lower()
+
     def mark_readback_played(self, cut: bool = False) -> None:
         """He finished speaking, or was cut off. Only the read-back itself counts, not the lines he says after it."""
         if not self.prepared or self.readback_played:
@@ -1063,6 +1068,8 @@ class PolicyEngine:
         if not all(self._clear_yes(turn) for turn in later_turns):
             # A yes that follows a no, a question or a change may be a yes to something else.
             self.stage = "readback"
+            return PolicyResult(False, "something else was said since the read-back; prepare it again", stage=self.stage)
+        if self._asked_something_else(self.readback_played_at):  # "Still there?" "Yes."
             return PolicyResult(False, "something else was said since the read-back; prepare it again", stage=self.stage)
         limit_gate = self._limit_gate(self.prepared.amount_usd, self.prepared.kind) or self._balance_gate(quote)
         if limit_gate:

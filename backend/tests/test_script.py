@@ -149,7 +149,7 @@ CALLS = [
         ("my customer number is 1001 and the last four of my phone are 4412", "send $150 to Rosa Martinez in Colombia"),
         ("yes please", SENT),
         ("thank you so much!", "welcome"),
-        ("bye", "Mind the paper"),
+        ("bye", "Mind how you go"),
     ], sent=[(150, "Rosa Martinez")]),
     Call("a friendly caller, a bit at a time", [
         ("hey", ASKS_ID),
@@ -241,7 +241,7 @@ CALLS = [
         ("send 10 to India for Priya Shah", READ_BACK), ("yes", SENT),
         ("send 10 to Nigeria for Ada Obi", READ_BACK), ("yes", SENT),
         ("send 10 to Colombia for Ana Diaz", READ_BACK), ("yes", SENT),
-        ("bye", "Mind the paper"),
+        ("bye", "Mind how you go"),
     ], sent=[(10, "Maria Gonzalez"), (10, "Juan Perez"), (10, "Priya Shah"), (10, "Ada Obi"), (10, "Ana Diaz")]),
     # Who is calling: IDs and phone digits however they come, wrong tries, accounts a person must see, switching.
     Call("phone digits before the ID", [
@@ -1156,7 +1156,7 @@ CALLS = [
         (ID,),
         ("send 250 to Panama for Maria Gonzalez", READ_BACK),
         ("yes", SENT),
-        ("wait", "!Mind the paper"),
+        ("wait", "!Mind how you go"),
     ], sent=[(250, "Maria Gonzalez")]),
     # Payments: status by number, in words, in pairs, and in the middle of a transfer.
     Call("a payment number given before the ID", [
@@ -1409,7 +1409,7 @@ CALLS = [
     ]),
     # Goodbye.
     Call("bye at once", [
-        ("bye", "Mind the paper"),
+        ("bye", "Mind how you go"),
     ]),
     Call("bye at the read-back", [
         (ID,),
@@ -1420,12 +1420,12 @@ CALLS = [
         (ID,),
         ("send 250 to Panama for Maria Gonzalez", READ_BACK),
         ("yes", SENT),
-        ("that's all", "Mind the paper"),
+        ("that's all", "Mind how you go"),
     ], sent=[(250, "Maria Gonzalez")]),
     Call("never mind, goodbye", [
         (ID,),
         ("send 250 to Panama", ASKS_NAME),
-        ("never mind, goodbye", "Mind the paper"),
+        ("never mind, goodbye", "Mind how you go"),
     ]),
     # From 400 calls that Grok wrote without seeing the code.
     Call("country, amount and name with nothing between", [

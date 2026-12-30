@@ -97,6 +97,9 @@ class BrowserAudioTransport:
             said["pcm"] = unfold(said["pcm"])
         return said
 
+    def unread(self) -> bool:
+        return not self._inbox.empty()
+
     async def send_audio(self, pcm: bytes) -> None:
         for start in range(0, 0 if self._no_sound else len(pcm), PIECE):
             self._send("pcm", pcm[start : start + PIECE])

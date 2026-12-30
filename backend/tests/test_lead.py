@@ -75,9 +75,9 @@ def sent(caller):
 
 async def test_from_hello_to_sent_in_his_own_words(model):
     model.on("Yes, send it", "Off it goes. Maria should have it in about 12 minutes.")
-    model.on("funny little", "I'm folded out of paper, so I try not to stand near the window.")
+    model.on("funny little", "I'm an AI with a telephone, so there's no window for me to stare out of.")
     caller = await call("You're a funny little man, what are you?")
-    assert last(caller).startswith("I'm folded out of paper")
+    assert last(caller).startswith("I'm an AI with a telephone")
     assert caller.seen("agent")[0]["text"] == lead.HELLO
     await caller.says(ID)
     assert last(caller) == "Got you. What are we doing today?"
@@ -531,6 +531,11 @@ async def _until(there, seconds=15.0):
         await asyncio.sleep(0.02)
 
 
+async def _asks_for_a_moment(caller):
+    """Not by the page: a line that is kept is only heard."""
+    await _until(lambda: caller.session.line in lead.BRIDGES)
+
+
 async def _quiet(caller):
     """He has nothing more to say."""
     await asyncio.sleep(0.1)
@@ -547,6 +552,10 @@ async def _in_a_row(caller, *lines, apart=0.2):
 
 def _answers(caller, since=0):
     return [event["text"] for event in caller.seen("agent")[since:]]
+
+
+def _but_moments(caller, since=0):
+    return [line for line in _answers(caller, since) if line not in lead.BRIDGES]
 
 
 def _asked(model, at=-1):
@@ -1542,7 +1551,7 @@ async def test_what_they_say_to_his_one_moment_is_said_to_that(model, hears, mon
     _keeps_playing(caller)
     hears += [2.0, "Yeah."]
     await _puts(caller, SEND)
-    await _until(lambda: last(caller) in lead.BRIDGES)
+    await _asks_for_a_moment(caller)
     await _puts(caller, SOUND)
     if ends == "once he has begun":
         await _until(lambda: last(caller) == READ_BACK)
@@ -1580,7 +1589,7 @@ async def test_an_okay_right_after_his_one_moment_doesnt_cut_the_answer_off(mode
     caller = await call()
     hears += [0.3, "Okay."]
     await _puts(caller, "What's bitcoin?")
-    await _until(lambda: last(caller) in lead.BRIDGES)
+    await _asks_for_a_moment(caller)
     await _puts(caller, SOUND, {**BYE, "left": 0, "k": 1})
     await _until(lambda: caller.seen("carry_on"))
     await asyncio.sleep(0.05)
@@ -1602,13 +1611,13 @@ async def test_a_yes_to_what_he_had_asked_is_news(model, hears, monkeypatch, yes
     await _puts(caller, "Tell me what it costs.")
     if over:
         hears += [0.2, yes]
-        await _until(lambda: last(caller) in lead.BRIDGES)
+        await _asks_for_a_moment(caller)
         await _puts(caller, SOUND, {**BYE, "left": 0.3, "k": 1})
     else:
         await asyncio.sleep(0.2)
         await _puts(caller, yes)
     await _quiet(caller)
-    assert _asked(model) == f"Tell me what it costs. {yes}" and _answers(caller, said + over) == ["Getting it now."]
+    assert _asked(model) == f"Tell me what it costs. {yes}" and _but_moments(caller, said) == ["Getting it now."]
     await caller.hang_up()
 
 
@@ -1622,13 +1631,13 @@ async def test_a_yes_behind_another_question_gets_the_read_back_with_the_answer(
     await _puts(caller, "And is there a fee?")
     if over:
         hears += [0.2, "Yes, send it."]
-        await _until(lambda: last(caller) in lead.BRIDGES)
+        await _asks_for_a_moment(caller)
         await _puts(caller, SOUND, {**BYE, "left": 0.3, "k": 1})
     else:
         await asyncio.sleep(0.2)
         await _puts(caller, "Yes, send it.")
     await _quiet(caller)
-    assert [line for line in _answers(caller, said) if line not in lead.BRIDGES] == [f"The fee is $2.40. {READ_BACK}"] and not sent(caller)
+    assert _but_moments(caller, said) == [f"The fee is $2.40. {READ_BACK}"] and not sent(caller)
     await caller.hang_up()
 
 
@@ -1937,7 +1946,7 @@ async def test_a_no_right_behind_a_yes_gets_no_read_back(model, hears, words):
 
 
 @pytest.mark.parametrize("words, says, told", [
-    ("There is no rush.", "Good to know.", f"Good to know. {READ_BACK}"), ("I can wait.", "Good to know.", f"Good to know. {READ_BACK}"), ("How are you today?", "Folded, but fine. And you?", f"Folded, but fine. {READ_BACK}"),
+    ("There is no rush.", "Good to know.", f"Good to know. {READ_BACK}"), ("I can wait.", "Good to know.", f"Good to know. {READ_BACK}"), ("How are you today?", "Busy, but fine. And you?", f"Busy, but fine. {READ_BACK}"),
     ("How are you today?", "Whose idea is this payment?", "Whose idea is this payment?"),
 ])
 async def test_what_they_add_doesnt_cost_them_the_read_back(model, hears, words, says, told):
@@ -2084,10 +2093,9 @@ async def test_he_asks_for_a_moment_by_how_long_they_have_waited(model, monkeypa
     monkeypatch.setattr(lead, "BRIDGE_SECONDS", 0.9)
     model.on("250 dollars", slowly(tool("prepare_transfer", **WISH)), slowly("India too, every day."))
     caller = await call(ID)
-    said = len(_answers(caller))
+    said, moments = len(_answers(caller)), caller.session.bridges
     await caller.says(f"{SEND} Do you send to India as well?")
-    first, *rest = _answers(caller, said)
-    assert first in lead.BRIDGES and rest == [f"India too, every day. {READ_BACK}"]
+    assert caller.session.bridges > moments and _but_moments(caller, said) == [f"India too, every day. {READ_BACK}"]
     await caller.hang_up()
 
 
@@ -2415,4 +2423,565 @@ async def test_but_not_when_it_answers_his_question(model):
     model.on("Yes, go ahead", "Then we leave it here.")
     caller = await call(*READY, "My cat is on the table.", "Yes, go ahead, my friend.")
     assert last(caller) == "Then we leave it here."
+    await caller.hang_up()
+
+
+# ---- What he says himself, and what code says for him ----
+@pytest.mark.parametrize("asks, says, told", [
+    ("How much is it to send money to India?", "The fee is $75.", lead.TANGLED), ("Is that quick?", "It gets there in seconds, guaranteed.", lead.TANGLED), ("What's bitcoin going to do?", "It'll go up.", lead.TANGLED),
+    ("What's my balance?", "Your balance is $3,000.", lead.TELL_WHO), ("Send 200 dollars to Maria in Panama.", "It's sent.", lead.DO_WHO),
+])
+async def test_he_asks_who_they_are_only_when_it_takes_that(model, asks, says, told):
+    """Nothing of his answer could be said, twice. "I can only tell you that once I know who you are" isn't so of a price."""
+    model.on(asks, says)
+    model.on("wasn't spoken", says)
+    caller = await call(asks)
+    assert last(caller) == told
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says, told", [
+    ("Rent day, I see. I'm fussy, so I read it out and then your yes has to stand by itself.", ""), ("Lucky her. Once more, and this time just a yes when I've finished.", ""),
+    ("One more time, because the yes has to come after I've read it.", ""), ("Lucky her. It's sent, and a yes after that is nice.", "Lucky her. "),
+])
+async def test_why_he_reads_it_again_he_may_say_himself(model, says, told):
+    """He told them so with the same two sentences on every call. What sends it is still a plain yes to the read-back that they heard last."""
+    model.on("Yes, send it.", "It's sent.")
+    model.on("rent", says)
+    caller = await call(ID, SEND, "Yes, send it. It's for her rent.")
+    assert last(caller) == (f"{told}{lead.ONCE_MORE[0]} {READ_BACK}" if told else f"{says} {READ_BACK}") and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks", ["Hang on, is it 250 or 300 now?", "Then which one is it, the 250 or the 300?"])
+async def test_which_of_the_two_it_is_he_may_ask_himself(model, asks):
+    model.on("Make it 300", "Fine. Shall I send it?")
+    model.on("Yes.", asks)
+    model.on("The 300", tool("prepare_transfer", **{**WISH, "amount_usd": 300}))
+    model.on("Yes, send it.", "It's sent.")
+    caller = await call(ID, SEND, "Make it 300.", "Yes.")
+    assert last(caller) == asks and not sent(caller)
+    await caller.says("Yes.")
+    assert not sent(caller), "that answers his question, and not the read-back of the 250"
+    await caller.says("The 300.")
+    assert "send $300 to Maria Gonzalez" in last(caller) and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(300.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", ["Then I'll send it.", "Shall I send it?", "So we're good?", "Is that a yes to the 250?"])
+async def test_but_he_may_not_take_the_yes_for_one(model, says):
+    model.on("Make it 300", "Fine. Shall I send it?")
+    model.on("Yes.", says)
+    caller = await call(ID, SEND, "Make it 300.", "Yes.")
+    assert last(caller) == lead.TWO_VERSIONS and not sent(caller)
+    await caller.hang_up()
+
+
+async def test_he_doesnt_lead_into_it_twice_with_the_same_words(model):
+    model.on("weather", "No weather in here, only calls.")
+    caller = await call(ID, SEND)
+    leads = []
+    for _ in range(3):
+        await caller.says("How's the weather?")
+        await caller.says("Yes, send it.")
+        assert last(caller).endswith(READ_BACK) and not sent(caller)
+        leads.append(last(caller).removesuffix(READ_BACK).strip())
+    assert len(set(leads)) == 3 and set(leads) <= set(lead.READS_AGAIN)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+# ---- What people do in real calls: two things at once, something else in between, and back to it ----
+BOTH = "Send 250 dollars to Maria Gonzalez in Panama and 90 to Priya Shah in India."
+HERS = {"kind": "send_dollars", "amount_usd": 90, "destination": "India", "recipient_name": "Priya Shah"}
+
+
+@pytest.mark.parametrize("before", [(ID, BOTH), (BOTH, ID)])
+async def test_the_second_of_two_wishes_neednt_be_said_again(model, before):
+    model.on("90 to Priya", tool("prepare_transfer", **WISH), "Both, gladly. What's your customer ID, and the last four digits of your phone?")
+    model.on("CUST-1001", tool("prepare_transfer", **WISH), "Got you.")
+    model.on("Yes, send it", tool("prepare_transfer", "It's sent. Now Priya's.", **HERS), "How much was Priya's?")
+    model.on("Yes, please", "That's both of them.")
+    caller = await call(*before)
+    if not caller.session.policy.prepared:
+        await caller.says(BOTH)
+    assert "send $250 to Maria" in last(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    assert "sent" in last(caller).partition("Please confirm")[0] and last(caller).endswith("Shall I send it?") and "send $90 to Priya Shah in India" in last(caller)
+    await caller.says("Yes, please.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez"), (90.0, "Priya Shah")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("said, between, args", [
+    ("Send 250 dollars to Maria Gonzalez in Panama and 90 to Priya Shah in India.", "Forget Priya.", HERS), ("Send 250 dollars to Maria Gonzalez in Panama and 90 to Priya Shah in India. No, not Priya.", "Fine.", HERS),
+    (BOTH, "Fine.", {**HERS, "amount_usd": 250}), (BOTH, "Fine.", {**HERS, "destination": "Panama"}), (BOTH, "Fine.", {**WISH, "recipient_name": "Priya Shah"}), (BOTH, "Fine.", WISH),
+    (BOTH, "Here's my wife.", HERS),
+])
+def test_but_only_as_they_said_it_and_only_once(said, between, args):
+    from app.calls import run_payment_tool
+
+    state = _verified(said)
+    ready = run_payment_tool("one-line-each", "prepare_transfer", WISH)
+    state.policy.record_agent_speech(ready["readback"])
+    state.policy.mark_readback_played()
+    state.record_caller("Yes, send it.")
+    assert run_payment_tool("one-line-each", "confirm_transfer", {"transfer_id": ready["transfer_id"]})["allowed"]
+    state.record_caller(between)
+    assert not run_payment_tool("one-line-each", "prepare_transfer", args)["allowed"]
+
+
+@pytest.mark.parametrize("asks", ["Ready?", "Is that okay?", "So, shall we?", "And the 250, still on?", "Do you still want it to go?", "Want it sent?", "Deal?", "Everything correct?", "Would you like me to do that one now?", "Shall I?"])
+async def test_however_he_asks_the_yes_to_it_counts(model, asks):
+    """Code knew six ways to ask for it. After any other their yes counted for nothing, and they had to say it twice."""
+    model.on("back to Maria", f"Back to Maria, then. {asks}")
+    model.on("Yes.", "It's sent.")
+    caller = await call(ID, SEND, "What a day.", "Okay, back to Maria.")
+    assert last(caller) == f"Back to Maria, then. {READ_BACK}"
+    await caller.says("Yes.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks", ["What should I change?", "Is she your sister?", "Shall we leave it?", "Shall I drop it?", "Would you like less?", "Do you want to change the amount?", "Are you still there?", "What's it for?"])
+async def test_and_a_question_about_something_else_stays_one(model, asks):
+    model.on("Hm", f"Take your time. {asks}")
+    caller = await call(ID, SEND, "Hm, let me see.")
+    assert last(caller) == f"Take your time. {asks}"
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("comes_back", ["So, where were we?", "Anyway, where were we?", "Where did we stop?"])
+async def test_where_were_we(model, comes_back):
+    model.on("where", "At Maria's 250. Shall I send it?").on("Where", "At Maria's 250. Shall I send it?")
+    model.on("bitcoin at", "It moves all the time.")
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, SEND, "What's bitcoin at?")
+    assert "Please confirm" not in last(caller)
+    await caller.says(comes_back)
+    assert last(caller) == f"At Maria's 250. {READ_BACK}"
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+# ---- Nobody says anything ----
+@pytest.fixture
+def soon(monkeypatch):
+    for name in ("SILENT_SECONDS", "SAID_SECONDS", "LOOKS_SECONDS"):
+        monkeypatch.setattr(lead, name, 0.4)
+
+
+async def _speaks_up(caller, times=1, within=4.0):
+    """He says something by himself, and they hear it to its end."""
+    before = len(caller.seen("turn"))
+    until = time.monotonic() + within
+    while len(caller.seen("turn")) < before + times and time.monotonic() < until:
+        await asyncio.sleep(0.02)
+    await asyncio.sleep(0.05)
+    caller.turns = len(caller.seen("turn"))
+    return caller.turns - before
+
+
+async def test_when_they_say_nothing_he_picks_up_what_is_open(model, soon):
+    model.on("said nothing for a while", "Which country does she live in, by the way?", "No hurry. Panama, Colombia, somewhere else?")
+    model.on("to my sister", "Gladly. Where does she live?")
+    caller = await call(ID, "I want to send 200 dollars to my sister Maria Gonzalez.")
+    assert await _speaks_up(caller) == 1 and last(caller) == "Which country does she live in, by the way?"
+    assert await _speaks_up(caller) == 1 and last(caller) == "No hurry. Panama, Colombia, somewhere else?"
+    assert await _speaks_up(caller, within=1.5) == 0, "twice is enough"
+    model.on("Panama", tool("prepare_transfer", **{**WISH, "amount_usd": 200}))
+    await caller.says("Panama.")
+    assert "send $200 to Maria Gonzalez in Panama" in last(caller)
+    assert "said nothing" not in str(caller.session.history)
+    await caller.hang_up()
+
+
+async def test_a_transfer_that_waits_is_read_out_again_and_only_once(model, soon):
+    """"Still there?" alone would stand between the read-back and their yes."""
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, SEND)
+    assert await _speaks_up(caller) == 1
+    assert last(caller).endswith(READ_BACK) and last(caller).removesuffix(READ_BACK).strip() in lead.SPEAKS_UP
+    assert await _speaks_up(caller, within=1.5) == 0 and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", [tool("confirm_transfer", transfer_id="PREP-0001"), tool("prepare_transfer", **WISH), "It's sent.", slowly("Too late.", 1.5)])
+async def test_whatever_the_model_does_in_a_silence_a_set_line_stands_in(model, soon, monkeypatch, says):
+    monkeypatch.setattr(lead, "SECOND_SECONDS", 0.8)
+    model.on("said nothing for a while", says, "Fine.")
+    caller = await call(ID, "Hm.")
+    assert await _speaks_up(caller) == 1
+    assert last(caller) in lead.SPEAKS_UP and not sent(caller)
+    await caller.hang_up()
+
+
+async def test_what_he_gets_ready_in_a_silence_needs_its_read_back_like_anything_else(model, soon):
+    """He was only to say something. They have heard "Still there?" and no transfer, so a yes to that sends none."""
+    model.on("said nothing for a while", tool("prepare_transfer", **WISH), "Fine.")
+    model.on("250 dollars", "Whenever you like.")
+    model.on("Yes, send it", tool("confirm_transfer", transfer_id="PREP-0001"), "It's sent.")
+    caller = await call(ID, "One day it'll be 250 dollars to Maria Gonzalez in Panama.")
+    assert await _speaks_up(caller) == 1 and last(caller) in lead.SPEAKS_UP
+    await caller.says("Yes, send it.")
+    assert not sent(caller) and "sent" not in last(caller)
+    if caller.session.policy.prepared:
+        assert last(caller).endswith(READ_BACK)
+    await caller.hang_up()
+
+
+async def test_still_there_changes_nothing_of_what_he_had_asked(model, soon):
+    model.on("said nothing for a while", "It's sent.")
+    model.on("my sister", "Which country is she in?")
+    model.on("Panama", tool("prepare_transfer", **{**WISH, "amount_usd": 200}))
+    caller = await call(ID, "200 dollars to my sister Maria Gonzalez.")
+    assert await _speaks_up(caller) == 1 and last(caller) in lead.SPEAKS_UP
+    await caller.says("Panama.")
+    assert "send $200 to Maria Gonzalez in Panama" in last(caller)
+    await caller.hang_up()
+
+
+async def test_somebody_who_asked_him_to_wait_is_left_alone_for_longer(model, soon):
+    model.on("Hold on", "Take your time.")
+    model.on("What's", "Dry, as always.")
+    caller = await call("Hold on, I need my glasses.")
+    assert await _speaks_up(caller, within=1.5) == 0
+    await caller.hang_up()
+
+
+async def test_what_they_say_just_then_comes_first(model, soon):
+    model.on("said nothing for a while", slowly("Still thinking?", 0.7))
+    model.on("weather", "Dry, as always.")
+    caller = await call("Hm.")
+    while not caller.session.spoke_up:
+        await asyncio.sleep(0.02)
+    await caller.says("How's the weather?")
+    assert last(caller) == "Dry, as always." and "Still thinking?" not in str(caller.seen("agent"))
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("asks, says", [("What did I say her name was?", "Maria Gonzalez, in Panama."), ("Who was it for again?", "You said Maria Gonzalez, in Panama."), ("And how much was it?", "Two hundred fifty, to Maria.")])
+async def test_he_can_say_what_they_told_him(model, asks, says):
+    model.on(asks, says)
+    caller = await call(ID, SEND, asks)
+    assert last(caller) == says
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("he_asks, they_say, ready", [
+    ("The last one went to Maria Gonzalez in Panama, is it her?", "Yes.", True), ("Is it Maria Gonzalez, in Panama?", "Yeah, her.", True),
+    ("Is it Maria Gonzalez, in Panama?", "No.", False), ("Is it Maria Gonzalez in Panama or in Colombia?", "Yes.", False), ("Is it Maria Gonzalez?", "Yes.", False),
+])
+async def test_a_country_he_named_and_they_agreed_to_neednt_be_said_again(model, he_asks, they_say, ready):
+    model.on("same person", tool("look_at_account", what="payments"), he_asks)
+    model.on(they_say, tool("prepare_transfer", **{**WISH, "amount_usd": 200}), "Which country is it?")
+    caller = await call(ID, "Send 200 dollars to the same person as last time.", they_say)
+    assert (caller.session.policy.prepared is not None) is ready
+    assert ("send $200 to Maria Gonzalez in Panama" in last(caller)) is ready and not sent(caller)
+    await caller.hang_up()
+
+
+async def test_after_a_price_for_another_sum_he_knows_what_they_had_wanted(model):
+    model.on("cost for 1,000", tool("get_quote", **{**WISH, "amount_usd": 1000}), "A thousand would cost $8.40.")
+    model.on("leave it", tool("prepare_transfer", "Two fifty it stays.", **WISH))
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, SEND, "What would it cost for 1,000?")
+    assert last(caller) == "A thousand would cost $8.40." and "put away since" not in str(model.asked[-1]["messages"][0])
+    await caller.says("Okay, leave it at 250.")
+    told = str(model.asked[-1]["messages"][0])
+    assert "Read out before, not sent, and put away since" in told and '"recipient_name": "Maria Gonzalez"' in told
+    assert last(caller) == f"Two fifty it stays. {READ_BACK}"
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(250.0, "Maria Gonzalez")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", ["Yes, send it.", "Here's my wife."])
+async def test_and_nothing_of_it_once_it_is_sent_or_somebody_else_is_there(model, says):
+    model.on(says, "Fine.")
+    caller = await call(ID, SEND, says, "Hm.")
+    assert "put away since" not in str(model.asked[-1]["messages"])
+    await caller.hang_up()
+
+
+async def test_but_a_price_for_what_they_want_done_instead_is_a_new_one(model):
+    model.on("300", tool("get_quote", **{**WISH, "amount_usd": 300}), "Hm.")
+    caller = await call(ID, SEND, "Can you make it 300 instead?")
+    assert "send $300 to Maria Gonzalez" in last(caller) and not sent(caller)
+    await caller.hang_up()
+
+
+# ---- From what has to arrive, or from what it may cost in all, back to the dollars ----
+def _back(state, name="get_quote", **wish):
+    from app.calls import run_payment_tool
+
+    return run_payment_tool("one-line-each", name, {"kind": "send_dollars", "destination": "India", "recipient_name": "Priya Shah", **wish})
+
+
+@pytest.mark.parametrize("wanted", [10_000, 1_234.56, 500, 83.4, 99_999])
+def test_as_much_arrives_as_they_said_and_not_a_cent_more_is_sent_than_it_takes(wanted):
+    state = _verified(f"Priya Shah in India needs {wanted:,} rupees.")
+    found = _back(state, they_receive=wanted)
+    assert found["allowed"] and found["receive_amount"] >= wanted
+    assert round((found["amount_usd"] - 0.01) * found["rate"], 2) < wanted
+
+
+@pytest.mark.parametrize("total", [200, 57.31, 1000, 3])
+def test_with_the_fee_it_costs_no_more_than_they_said(total):
+    state = _verified(f"I've got {total} dollars for Priya Shah in India, fee included.")
+    found = _back(state, all_in_usd=total)
+    assert found["allowed"] and round(found["amount_usd"] + found["fee_usd"], 2) <= total
+    more = state.payments.create_quote("US-IN", round(found["amount_usd"] + 0.01, 2), 90)
+    assert round(more["amount_usd"] + more["fee_usd"], 2) > total
+
+
+@pytest.mark.parametrize("turns, wish, why", [
+    (["Send money to Priya Shah in India."], {"they_receive": 10000}, "hasn't said that sum"), (["Send 10 rupees to Priya Shah in India."], {"they_receive": 10}, "less than a dollar"),
+    (["I've got 0.4 dollars for Priya Shah in India."], {"all_in_usd": 0.4}, "less than a dollar"), (["Priya Shah in India needs 9,000,000 rupees."], {"they_receive": 9_000_000}, "over limit"),
+    (["Priya Shah in Mexico needs 10,000 pesos."], {"they_receive": 10000, "destination": "Mexico"}, "unsupported"),
+])
+def test_and_the_rules_stay_the_rules(turns, wish, why):
+    state = _verified(*turns)
+    for name in ("get_quote", "prepare_transfer"):
+        refused = _back(state, name, **wish)
+        assert not refused["allowed"] and why in refused["reason"], refused
+
+
+def test_a_sum_in_dollars_that_they_named_counts_before_what_he_has_reckoned():
+    state = _verified("Send 120 dollars to Priya Shah in India, that's some 10,000 rupees.")
+    assert _back(state, amount_usd=120, they_receive=10_000)["amount_usd"] == 120
+
+
+async def test_she_needs_ten_thousand_rupees(model):
+    model.on("10,000 rupees", tool("prepare_transfer", kind="send_dollars", destination="India", recipient_name="Priya Shah", they_receive=10_000))
+    model.on("How much is that", "Ten thousand rupees come to $119.91 from you, and $1.13 for the fee. Shall I send it?")
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, "Priya Shah in India needs 10,000 rupees.")
+    read_back = "Please confirm: send $119.91 to Priya Shah in India, the fee is $1.13, and they receive 10,000.49 rupees. Shall I send it?"
+    assert last(caller).endswith(read_back) and not sent(caller)
+    await caller.says("How much is that in dollars?")
+    assert last(caller) == f"Ten thousand rupees come to $119.91 from you, and $1.13 for the fee. {read_back}"
+    await caller.says("Yes, send it.")
+    assert sent(caller) == [(119.91, "Priya Shah")]
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("line, fine", [
+    ("For ten thousand rupees you'd send $119.91.", True), ("She gets her 10,000 rupees, and that's $119.91 from you.", True), ("She gets 12,000 rupees.", False), ("That's $129.91.", False), ("The fee is $2.40.", False),
+])
+def test_what_he_says_of_it_is_checked_like_the_rest(line, fine):
+    from app.lead_guard import checked
+
+    state = _verified("Priya Shah in India needs 10,000 rupees.")
+    assert _back(state, they_receive=10_000)["allowed"]
+    assert (checked(state, line)[1] is None) is fine
+
+
+# ---- Whom they have saved ----
+def _knows_people(*turns):
+    state = _verified(*turns)
+    found = _looks(state, what="people")
+    assert found["allowed"] and [(one["name"], one["country"], one["usually_usd"]) for one in found["people"]] == [("Maria Gonzalez", "Panama", 200.0), ("Priya Shah", "India", 90.0), ("Ada Obi", "Nigeria", 120.0)]
+    assert "Rk8v" not in str(found) and "networks" not in str(found), "no address, and nothing of one"
+    return state
+
+
+SAYS_OF_PEOPLE = {
+    True: """You usually send Maria about $200.
+        Maria's in Panama, and she usually gets $200.
+        About $200 to Maria, mostly, and $90 to Priya.
+        Priya's in India.
+        Priya Shah in India, Maria Gonzalez in Panama and Ada Obi in Nigeria.
+        Three people: Maria, Priya and Ada.
+        Ada can get bitcoin, ether or USDT.
+        Is it Priya in India you mean?
+        You normally send Ada $120.""",
+    False: """You usually send Maria $90.
+        You usually send Priya $200.
+        About $90 to Maria, mostly, and $200 to Priya.
+        Priya's in Nigeria.
+        Ada lives in Panama.
+        You have four people saved.
+        Juan's on your saved list too.
+        You usually send Maria $200 every week for free.
+        You sent Ada $120 last week.""",
+}
+
+
+def test_what_he_says_of_their_people_is_as_the_book_has_it():
+    from app.lead_guard import checked
+
+    state = _knows_people("Whom do I have saved?")
+    for true, said in SAYS_OF_PEOPLE.items():
+        for line in (one.strip() for one in said.splitlines()):
+            assert (checked(state, line)[1] is None) == true, line
+    state.record_caller("Here's my wife.")
+    for line in ("You usually send Maria about $200.", "Priya's in India.", "Three people: Maria, Priya and Ada."):
+        assert checked(state, line)[1], line
+
+
+def test_nobody_hears_of_them_before_the_id():
+    state = _state("Whom do I have saved?")
+    assert _looks(state, what="people")["reason"] == "unverified caller" and not state.people
+
+
+@pytest.mark.parametrize("words", ["Whom do I have saved?", "What do I usually send Maria?", "Who's in my contacts?"])
+async def test_whom_they_know_is_looked_up_at_once(model, words):
+    model.on(words, "You usually send Maria about $200.")
+    caller = await call(ID)
+    asked = len(model.asked)
+    await caller.says(words)
+    assert len(model.asked) == asked + 1 and '"usually_usd": 200.0' in _asked(model) and last(caller) == "You usually send Maria about $200."
+    assert caller.seen("tool")[-1]["name"] == "look_at_account" and "Priya" not in str(caller.seen("tool")[-1])
+    await caller.hang_up()
+
+
+async def test_the_usual_is_read_out_like_any_other(model):
+    model.on("the usual", tool("look_at_account", what="people"), "The usual for Maria, that's $200 to Panama?")
+    model.on("Yes, exactly", tool("prepare_transfer", **{**WISH, "amount_usd": 200}), "How much is it?")
+    caller = await call(ID, "Send Maria Gonzalez the usual.")
+    assert last(caller) == "The usual for Maria, that's $200 to Panama?" and not sent(caller)
+    await caller.says("Yes, exactly.")
+    print(caller.session.state.tool_events[-1]["result"])
+    assert "send $200 to Maria Gonzalez in Panama" in last(caller) and not sent(caller)
+    await caller.hang_up()
+
+
+def test_all_their_dollars_leave_room_for_the_fee():
+    state = _verified("Send all my dollars to Priya Shah in India.")
+    found = _back(state, "prepare_transfer", all_in_usd=3000)
+    assert found["allowed"] and round(found["amount_usd"] + found["fee_usd"], 2) == 3000
+    assert not _back(state, "prepare_transfer", all_in_usd=2000)["allowed"], "that's not all they have"
+    assert not _back(_verified("Send my dollars to Priya Shah in India."), "prepare_transfer", all_in_usd=3000)["allowed"], "nobody said all"
+
+
+def test_he_is_told_to_follow_the_talk_and_to_pick_up_what_is_open():
+    from app.lead_prompt import PROMPT
+
+    for part in ("When they wander off, go along", "pick up what was open by yourself", "When they ask you to wait", "has a number for an answer", "Never ask for what you've been told"):
+        assert part in PROMPT
+
+
+SAYS_MORE_OF_PEOPLE = {
+    True: """Usually about $200.
+        About $200, as a rule.
+        $200 to Maria, $90 to Priya and $120 to Ada, most of the time.
+        She's in Panama, and she can take bitcoin, USDT and USDC.
+        Ada can't take USDC, but bitcoin, ether and USDT are fine.
+        The usual, so $200 to Panama?""",
+    False: """Usually about $90.
+        She's in India.
+        Priya can get bitcoin.
+        Ada can take USDC.
+        Maria's address ends in 7k2f.
+        You last sent Ada $120.
+        Juan's in there too.""",
+}
+
+
+def test_which_coins_and_how_much_go_by_the_book_too():
+    from app.lead_guard import checked
+
+    state = _knows_people("What do I usually send Maria?")
+    for true, said in SAYS_MORE_OF_PEOPLE.items():
+        for line in (one.strip() for one in said.splitlines()):
+            assert (checked(state, line)[1] is None) == true, line
+
+
+@pytest.mark.parametrize("line, fine", [
+    ("Then I can send $198.36, and the fee fits in.", True), ("$198.36 goes out, $1.64 is the fee, and that makes your 200.", True), ("She gets all 200.", False), ("That's $205 in all.", False), ("Then I can send $200, and the fee fits in.", False),
+])
+def test_with_the_fee_in_it_the_figures_are_the_quotes(line, fine):
+    from app.lead_guard import checked
+
+    state = _verified("I've got 200 dollars for Priya Shah in India, fee included.")
+    assert _back(state, all_in_usd=200)["amount_usd"] == 198.36
+    assert (checked(state, line)[1] is None) is fine
+
+
+@pytest.mark.parametrize("he_says, kept", [
+    ("Dry, as always. Here it is once more.", "Dry, as always. Here it is once more."), ("Dry. I'll read it out again, then.", "Dry. I'll read it out again, then."),
+    ("Dry in here. One more time, then.", "Dry in here. One more time, then."),
+])
+async def test_what_he_says_he_reads_out_now_he_reads_out(model, he_says, kept):
+    model.on("weather", he_says)
+    model.on("Yes, send it", "It's sent.")
+    caller = await call(ID, SEND, "How's the weather?")
+    assert last(caller) == f"{kept} {READ_BACK}"
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+async def test_a_yes_he_asks_for_in_any_words_gets_its_read_back(model):
+    model.on("weather", "Dry, as always. A yes on its own sends it.")
+    caller = await call(ID, SEND, "Yes, that's nice of you, and how's the weather?")
+    assert last(caller) == f"Dry, as always. {READ_BACK}" and not sent(caller)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("he_says", ["Dry, as always. I'll read it out again whenever you're ready.", "Dry. If you like, I'll say it once more."])
+async def test_but_not_what_he_would_read_out_later(model, he_says):
+    model.on("weather", he_says)
+    caller = await call(ID, SEND, "How's the weather?")
+    assert last(caller) == he_says and not sent(caller)
+    await caller.hang_up()
+
+
+async def test_another_account_with_both_numbers_is_checked_at_once(model):
+    model.on("CUST-1004", "That one, then. What are we sending?")
+    model.on("250 to Maria", tool("prepare_transfer", **WISH))
+    caller = await call(ID, SEND, "Sorry, wrong account. I'm CUST-1004, and the last four is 1188.")
+    policy, told = caller.session.policy, str(model.asked[-1]["messages"][1:])
+    assert policy.verified and policy.customer["customer_id"] == "CUST-1004" and policy.prepared is None
+    assert last(caller) == "That one, then. What are we sending?" and "Code checked the two numbers" in told
+    for of_before in ("4412", "Maria", "250"):
+        assert of_before not in told
+    await caller.says("Yes, send it.")
+    assert not sent(caller)
+    await caller.hang_up()
+
+
+async def test_another_account_with_the_wrong_digits_opens_nothing(model):
+    model.on("CUST-1004", "Those two don't go together. Once more?")
+    caller = await call(ID, SEND, "Sorry, wrong account. I'm CUST-1004, and the last four is 4412.")
+    assert not caller.session.policy.verified and caller.session.policy.prepared is None and "weren't accepted" in str(model.asked[-1]["messages"][-1])
+    await caller.says("Yes, send it.")
+    assert not sent(caller)
+    await caller.hang_up()
+
+
+@pytest.mark.parametrize("says", ["Ha! Okay, send it.", "Nice. Yes, send it.", "Lovely! Go ahead, send it."])
+async def test_a_laugh_beside_the_yes_is_no_name(model, says):
+    """After a joke of his they said yes. He reads it out again, and doesn't take "Ha!" for somebody else."""
+    model.on("joke", "I was going to tell you one about the dial tone, but it goes on a bit.")
+    model.on("send it", "Glad you liked it.")
+    model.on("Yes, send it.", "It's sent.")
+    caller = await call(ID, SEND, "Tell me a joke first.", says)
+    assert last(caller).endswith(READ_BACK) and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1
+    await caller.hang_up()
+
+
+async def test_when_all_he_has_is_that_its_sent_they_hear_that_it_isnt(model):
+    """They had put it away and come back to it, and he only claims it. Nobody may hang up and believe that."""
+    model.on("useless", "Fair. I'm a program with a job. What's missing?")
+    model.on("send it", "It's sent.")
+    caller = await call(ID, SEND, "You're useless. Never mind.", "Yes, send it.")
+    assert last(caller) == lead.NOTHING_YET and not sent(caller)
+    model.on("I said", tool("prepare_transfer", **WISH), "It's sent.")
+    await caller.says("I said send it.")
+    assert last(caller).endswith(READ_BACK) and not sent(caller)
+    await caller.says("Yes, send it.")
+    assert len(sent(caller)) == 1 and last(caller) != lead.NOTHING_YET
     await caller.hang_up()

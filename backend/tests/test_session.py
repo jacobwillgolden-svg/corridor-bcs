@@ -19,6 +19,9 @@ class MemoryTransport:
     async def receive(self):
         return await self.inbox.get()
 
+    def unread(self) -> bool:
+        return not self.inbox.empty()
+
     async def send_audio(self, pcm: bytes) -> None:
         self.audio.append(pcm)
 

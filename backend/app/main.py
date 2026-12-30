@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
 from starlette.requests import HTTPConnection
 
-from app import stock, tracing
+from app import stock, tls, tracing
 from app.config import CALL_SECONDS, FRONTEND_DIST, STILL_THERE_SECONDS, use_fake_model
 from app.backup import gemini_out
 from app.built_page import BuiltPage, plain
@@ -49,7 +49,7 @@ app = FastAPI(title="Corridor", docs_url=None, redoc_url=None, openapi_url=None,
 
 
 def _make_his_lines() -> None:
-    warm_up()
+    warm_up(stock.IN_TIME)
     stock.fill()
 
 
@@ -64,6 +64,7 @@ def _boot() -> None:
         ours.propagate = os.getenv("PYTEST_VERSION") is not None
     ours.info(old_files)
     if not use_fake_model():
+        tls.warm_up()
         warm_hermes()  # Before the threads below, which import as well.
         threading.Thread(target=_make_his_lines, daemon=True).start()
 

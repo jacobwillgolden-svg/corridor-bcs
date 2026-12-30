@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 from datetime import datetime, timezone
@@ -18,6 +19,11 @@ class EventLog:
         self.path = Path(path or DATABASE_PATH)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.path, check_same_thread=False)
+        # Written while people talk, on the same thread that sends them his voice. So nothing waits here until the disk has it for good: after a
+        # power cut the last few notes of a call may be missing, and nothing else is.
+        with contextlib.suppress(sqlite3.OperationalError):  # Another call is writing just now. The next one asks for it again.
+            self._conn.execute("PRAGMA journal_mode = WAL")
+        self._conn.execute("PRAGMA synchronous = NORMAL")
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS calls (

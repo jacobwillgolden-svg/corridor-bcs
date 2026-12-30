@@ -12,6 +12,7 @@ import time
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.protocol import State
 
+from app import tls
 from app.config import EARS_SECONDS, EARS_URL, GEMINI_API_KEY, LISTEN_MODEL, STT_VOCABULARY
 
 log = logging.getLogger("corridor.ears")
@@ -211,7 +212,7 @@ class Ears:
     async def _open(self, steps: list[tuple[str, float]]) -> ClientConnection:
         _at(steps, "connecting")
         line = await connect(
-            EARS_URL, additional_headers={"x-goog-api-key": GEMINI_API_KEY}, open_timeout=3, close_timeout=1, max_size=2**20
+            EARS_URL, ssl=tls.for_url(EARS_URL), additional_headers={"x-goog-api-key": GEMINI_API_KEY}, open_timeout=3, close_timeout=1, max_size=2**20
         )
         self._lines.add(line)
         setup = {

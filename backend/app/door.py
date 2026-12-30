@@ -7,6 +7,7 @@ import asyncio
 import importlib
 import os
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 
 from starlette.requests import Request
 
@@ -32,8 +33,14 @@ async def app(scope, receive, send) -> None:
     await _desk(scope, receive, send)
 
 
+# Each request to Google is waited for in a thread. One that hangs keeps its thread for seconds, and a small server has six of them by itself: the
+# next answer, of any call, then waited for one that was free.
+THREADS = 64
+
+
 async def _from_start_to_end(receive, send) -> None:
     await receive()
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(THREADS, thread_name_prefix="desk"))
     closing = asyncio.Event()
     desk = asyncio.create_task(_keep_the_desk(closing))
     await send({"type": "lifespan.startup.complete"})

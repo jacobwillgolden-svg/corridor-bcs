@@ -38,7 +38,7 @@ def test_no_other_figure_gets_through_with_it(line):
 @pytest.mark.parametrize("asked, says", [
     ("What can you do?", WHAT_HE_DOES[0]),
     ("Tell me what you can do. What abilities do you have?", WHAT_HE_DOES[1]),
-    ("Who are you?", "I'm the clerk here, made of paper. I send dollars from the US to twenty-seven countries."),
+    ("Who are you?", "I'm the clerk here, and an AI. I send dollars from the US to twenty-seven countries."),
     ("How does it work?", "You tell me who and where, and I read it back before anything moves."),
 ])
 async def test_what_he_does_is_answered_without_an_id(model, asked, says):  # noqa: F811

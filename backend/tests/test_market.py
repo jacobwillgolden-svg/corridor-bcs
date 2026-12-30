@@ -584,3 +584,26 @@ def test_what_is_refused_is_made_up_and_not_asked_for_again_and_again():
         assert item["source"] == item["series_source"] == "simulated"
         assert len(item["series"]) == MONTH_DAYS + 1
     assert calls == [",".join(COIN_CODES), "BTC"], "the price, then its year"
+
+
+def test_a_caller_doesnt_wait_for_rates_that_hang():
+    """A quote asks for fresh ones once an hour, first the currencies and then the coins, and each could take four seconds."""
+    clock, asked, there = FakeClock(_ts(2026, 12, 21)), [], threading.Event()
+
+    def hangs(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        there.wait(5)
+        return httpx.Response(200, json=_coin_payload() if _asks_coins(request) else _fx_payload(overrides={"INR": 99.5}))
+
+    ticker = Ticker(clock=clock, market=MarketRates(clock=clock, transport=httpx.MockTransport(hangs), enabled=True))
+    began = time.monotonic()
+    ticker.refresh()
+    before = ticker.quote("INR")
+    assert time.monotonic() - began < 2 and before["source"] == "simulated"
+    ticker.refresh()
+    assert len({request.url.params["quotes"] for request in asked}) == len(asked), "and nobody asks for the same twice"
+    there.set()
+    until = time.monotonic() + 5
+    while ticker.quote("INR")["source"] == "simulated" and time.monotonic() < until:
+        time.sleep(0.02)
+    assert ticker.quote("INR")["mid"] == pytest.approx(99.5, rel=0.05), "the next quote has them"

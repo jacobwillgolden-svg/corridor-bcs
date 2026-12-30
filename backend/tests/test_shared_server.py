@@ -76,6 +76,9 @@ class Browser:
             return self.messages.pop(0)
         await asyncio.Event().wait()
 
+    def unread(self) -> bool:
+        return bool(self.messages)
+
     async def send_event(self, event) -> None:
         self.sent.append(event)
 

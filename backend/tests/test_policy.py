@@ -207,3 +207,20 @@ def test_the_same_wrong_numbers_count_once_until_they_say_others():
     assert not policy.verify_caller("CUST-1001", "9999").allowed and policy.verify_failures == 2
     policy.record_caller_turn("8888, then.")
     assert not policy.verify_caller("CUST-1001", "8888").allowed and policy.verify_locked
+
+
+@pytest.mark.parametrize("he_says, sends", [
+    ("Still there?", False), ("Is it for her birthday?", False), ("One question. Do you want the short answer?", False), ("Take your time.", True), ("One moment.", True), ("", True),
+])
+def test_a_yes_counts_only_for_the_question_of_the_read_back(he_says, sends):
+    """The code around the rules reads it out again after any word of his. The rules don't rely on that."""
+    from tests.lead_states import do, waits
+
+    state = waits()
+    if he_says:
+        state.policy.record_agent_speech(he_says)
+        state.policy.mark_readback_played()
+    state.record_caller("Yes.")
+    result = do(state, "confirm_transfer", transfer_id=state.policy.prepared.transfer_id)
+    assert result["allowed"] is sends
+    assert sends or result["reason"].startswith("something else was said")

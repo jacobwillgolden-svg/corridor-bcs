@@ -13,6 +13,7 @@ from app.seed import COINS, CORRIDORS, SWAP_FEE_BPS
 
 STEP_SECONDS = 20.0
 DEFAULT_SEED = 20261221
+RATES_SECONDS = 1.0  # So long a quote waits for fresh rates, once an hour.
 MAX_CATCHUP_STEPS = 5000
 
 _STABLECOINS = frozenset({"USDT", "USDC"})
@@ -223,9 +224,12 @@ class Ticker:
         }
 
     def refresh(self) -> None:
-        """Fetch what is due now, so that a quote made right after this asks nobody."""
+        """Fetch what is due now, so that a quote made right after this asks nobody. A caller is waiting for that quote: if the rates are slow, it's
+        made with the last ones, and the fresh ones are there for the next. They took up to eight seconds."""
         if self._market is not None:
-            self._market.refresh_if_due()
+            fetching = threading.Thread(target=self._market.refresh_if_due, name="rates", daemon=True)
+            fetching.start()
+            fetching.join(RATES_SECONDS)
 
     def step(self, count: int = 1) -> None:
         if count < 0:

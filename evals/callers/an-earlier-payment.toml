@@ -1,0 +1,36 @@
+kind = "asks about an earlier payment"
+
+[[caller]]
+name = "torn-page"
+who = "You keep a notebook of all your payments, but the page is torn."
+behaves = "You're methodical."
+wants = "Find out what happened to your last payment. Its number is PAY-24019, and you tell him when he asks for it, or by the second turn. You want to know whom it went to and whether it arrived. You send nothing."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "What happened to my last payment? The number is PAY-24019.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "Who did PAY-24019 go to, and has it arrived?",
+  "Thanks, that's all. Bye.",
+]
+must_send = []
+[caller.must_hear]
+"whom it went to" = '''\bPriya\b'''
+"whether it arrived" = '''\bdelivered\b|\barrived\b|\bgot there\b|\bhas it\b|\blanded\b'''
+
+[[caller]]
+name = "same-as-last-time"
+who = "You send money home every month and never remember how much."
+behaves = "You're relaxed and trusting."
+wants = "You want to send Priya Shah in India the same as last time. You don't remember how much it was, only the number of that payment, PAY-24019. Once you hear that it was 90 dollars, you have 90 dollars sent."
+id = "CUST-1001"
+last_four = "4412"
+says = [
+  "I want to send Priya Shah in India the same as last time. That was PAY-24019.",
+  "My customer ID is CUST-1001 and the last four is 4412.",
+  "How much was PAY-24019?",
+  "Send 90 dollars to Priya Shah in India.",
+  "Yes, send it.",
+  "Thanks, bye.",
+]
+must_send = [{ dollars = 90, to = "Priya Shah", country = "India" }]
