@@ -65,3 +65,11 @@ async def test_when_he_has_to_ask_again_it_counts_no_more(google, hears):  # noq
     assert (await _said_over(caller, hears, "send two hundred and sixty dollars", 0))[-1] == teller.heard(MISHEARD)
     assert _told(caller) == [True, False] and not caller.session.policy.readback_played
     await caller.hang_up()
+
+
+async def test_the_page_can_count_by_our_clock(google):  # noqa: F811
+    """A visitor's clock may be minutes off. The page would say that a price has run out while it still holds here."""
+    caller = await _at_it()
+    now, ends = caller.seen("ready")[0]["now"], next(event["result"]["expires_at"] for event in caller.seen("tool") if event["name"] == "get_quote")
+    assert 0 < ends - now <= caller.seen("ready")[0]["quote_seconds"] + 30
+    await caller.hang_up()
