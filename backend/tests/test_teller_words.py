@@ -97,11 +97,18 @@ def test_a_month_can_be_a_name_and_a_date_can_be_an_aside(words, line, name):
     assert f"send $60 to {name} in India" in heard and ONLY_NOW not in heard
 
 
+@pytest.mark.parametrize("line", ["the second may go to Ada", "send 20 April Jones wants", "send the first 200 to Priya", "I'll send 50 in March", "it may be the third one", "May I send 30?", "two and a half thousand"])
+def test_these_are_no_dates(words, line):
+    words(True)
+    assert hearing.without_dates(line) == line and not hearing.on_a_date(line)
+
+
 def test_the_rules_for_a_yes_hear_every_word(words):
     """The date is only left out where he works out what they want."""
     words(True)
     assert hearing.clean("Yes, on the third of January") == "Yes, on the third of January"
     assert "third" not in hearing.without_dates("150 on the third of January")
+    assert not _call(SEND, "Yes, two and a quarter thousand")[1] and not _call(SEND, "Yes, on the twenty-first of March")[1]
     assert {CLEAR_YES, RIGHT_AGAIN}.isdisjoint(teller.WORDS)
 
 

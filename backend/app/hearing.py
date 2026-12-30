@@ -135,12 +135,15 @@ _WITH_CENTS = re.compile(
 
 # As they are said in London. Read only with `TELLER_WORDS`.
 _AND_A_QUARTER = re.compile(rf"(?<![\w.,$-])(\d+|{'|'.join(_UNITS[1:13])}) and (a|three)[ -]quarters? (?:of an? )?({_SCALES})\b", re.IGNORECASE)  # "Two and a quarter thousand" was 250.
-_MONTH = r"(?:January|February|March|April|May|June|July|August|September|October|November|December)\b"
+_MONTHS = "January|February|April|June|July|August|September|October|November|December"
+_MONTH = rf"(?:{_MONTHS}|(?-i:March|May))\b"  # "The second may go to Ada."
 _NTH = (
     r"(?:(?:twenty|thirty)[ -])?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|"
     r"(?:[12]\d|3[01]|[1-9])(?:st|nd|rd|th)"
 )
-_DATE = rf"(?:(?:the )?(?:{_NTH}) (?:of )?{_MONTH}|{_MONTH} (?:the )?(?:{_NTH})(?![\w-])|(?<![\d.,$] )(?<![\w.,$-])(?:[12]\d|3[01]|[1-9]) (?:January|February|April|June|July|August|September|October|November|December)\b)"
+_DATE = (  # "On 3 January", but in "send 20 April Jones wants" the 20 is an amount.
+    rf"(?:(?:the )?(?:{_NTH}) (?:of (?:{_MONTHS}|March|May)\b|{_MONTH})|{_MONTH} (?:the )?(?:{_NTH})(?![\w-])|(?:(?<=\bon )|(?<=\bby )|(?<=\bfor )|(?<=\bfrom )|(?<=\buntil ))(?:[12]\d|3[01]|[1-9]) {_MONTH})"
+)
 _A_DATE = re.compile(rf"\b(?:(?:on|for|by|before|until|till|from) )?{_DATE}(?:,? 20\d\d\b)?", re.IGNORECASE)
 _ON_A_DATE = re.compile(  # "Send it on the third of January". Not "it's due on the third of January".
     rf"\b(?:send|sending|transfer|wire|pay|do|go|buy|sell|swap)\b(?:(?!\b(?:due|needs?|birthday|arrives?|there|because|rent|bill|moves?|starts?)\b)[^.?!])*\b(?:on|for) {_DATE}|^\W*(?:(?:ok|okay|then|maybe|how about|what about|so|well|no|yes)\W+)*(?:on|for) {_DATE}\W*$", re.IGNORECASE
