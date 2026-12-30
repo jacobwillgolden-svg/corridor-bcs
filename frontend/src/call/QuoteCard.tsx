@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { coins, isSwap, money, type QuoteView, type ReadyView } from "../decisions";
 import { formatArrival, formatRateLine, rateNote } from "../rates";
+import { WORDS_ON_TOP } from "../ui/follow";
 import { useCount } from "../ui/motion";
 import { RateGraph, useRates } from "./RateGraph";
 
@@ -74,6 +75,11 @@ type Props = {
 /** The price in writing, on the paper slip: the sum, who gets how much, the fee, the time, the rate and where that comes from. */
 export function QuoteCard({ quote: quoted, state, ready, onAmount, account }: Props) {
   const [more, setMore] = useState(false);
+  const all = useRef<HTMLDivElement>(null);
+  // On a computer the slip can end below the window. On a phone the window follows the call to its end by itself.
+  useEffect(() => {
+    if (more && window.matchMedia(WORDS_ON_TOP).matches) all.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [more]);
   const quote: QuoteView = ready?.on ? { ...quoted, ...ready.on } : quoted;
   const network = quote.kind === "send_coin", swap = isSwap(quote.kind);
   const code = (quote.kind ? quote.coin : quote.receiveCurrency || quote.currency).toUpperCase();
@@ -176,7 +182,7 @@ export function QuoteCard({ quote: quoted, state, ready, onAmount, account }: Pr
       </div>
 
       {more ? (
-        <div className="quote-all">
+        <div className="quote-all" ref={all}>
           {code && code !== "USD" ? <RateGraph key={code} code={code} detail={detail} /> : null}
           {quote.route ? (
             <p className="quote-way">

@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 
-const WORDS_ON_TOP = "(min-width: 900px)"; // As in call.css.
+export const WORDS_ON_TOP = "(min-width: 900px)"; // As in call.css.
 const NEAR = 4; // Pixels. Further from where the window was left, somebody is reading another part of the page.
 
 /** On a phone what is newest stands at the end of `box`, with the buttons that answer it. A price makes it taller than the window, so the

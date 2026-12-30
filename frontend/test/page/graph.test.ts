@@ -100,6 +100,12 @@ inBrowser("a finger that goes along the graph shows each day's value above it, a
   await settles(page, () => (/13 Nov/.test(document.querySelector(".rate-pill")?.textContent ?? "") ? "" : "nothing happens while another finger rests elsewhere"));
 });
 
+inBrowser("what a tap opens on the slip is in the window, on a low laptop too", async (open) => {
+  const page = await atTheReadBack(open, { size: "laptop" });
+  const { top, bottom, height } = await page.evaluate(() => ({ ...document.querySelector(".quote-all")!.getBoundingClientRect().toJSON(), height: innerHeight }));
+  assert.ok(top >= 0 && bottom <= height, `it is at ${top} to ${bottom} of ${height}`);
+});
+
 inBrowser("a finger that rests on the graph shows the day under it, and one that goes up or down leaves it to the page", async (open) => {
   const page = await atTheReadBack(open);
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".rate-plot")!).touchAction), "pan-y");
