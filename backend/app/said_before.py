@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path
 
-from app.config import SAID_DIR, STT_VOCABULARY, TTS_MODEL, TTS_STYLE, PREBUILT_VOICE
+from app.config import SAID_DIR, STT_VOCABULARY, TELLER_WORDS, TTS_MODEL, TTS_STYLE, PREBUILT_VOICE
 from app.seed import COINS, CONTACTS
 
 log = logging.getLogger("corridor.said")
@@ -20,7 +20,7 @@ _OURS = {
     for text in (*STT_VOCABULARY, str(COINS), *(one["name"] for saved in CONTACTS.values() for one in saved))
     for word in re.findall(r"[^\W\d_]+", text)
 } | {"i", "us", "usd", "btc", "eth", "id", "ai", "english", "corridor"}
-_OPENERS = {"sure", "okay", "ok", "yes", "no", "thanks", "well", "right", "so", "then", "sorry", "hmm"}
+_OPENERS = {"sure", "okay", "ok", "yes", "no", "thanks", "well", "right", "so", "then", "sorry", "hmm", *(["hello"] if TELLER_WORDS else [])}  # "Hello, this is Corridor."
 
 
 def _file(line: str, model: str) -> Path | None:

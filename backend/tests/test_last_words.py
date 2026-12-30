@@ -7,10 +7,11 @@ import pytest
 
 from app import gemini, said_before, whole_voice
 from app.gemini import as_read
+from app.teller import heard
 from tests.test_short_lines import a_voice
 from tests.test_whole_lines import HAS_ITS_LAST, WHOLE, desk  # noqa: F401
 
-ARRIVES = "The transfer is sent and should arrive in about twelve minutes. Anything else?"
+ARRIVES = heard("The transfer is sent and should arrive in about twelve minutes. Anything else?")
 TWO_NUMBERS = "To look at your account, I need your customer ID and the last four digits of your phone. Both of them are on your screen."
 ENOUGH = "That's all I can take in one call. Nothing more will be sent. Call again whenever you like."
 CUT = {

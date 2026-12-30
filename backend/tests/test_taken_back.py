@@ -6,6 +6,7 @@ from app.calls import NO_DESTINATION, drop_call, register_call, run_payment_tool
 from app.config import AFTER_NO, ENGLISH, HANDED_OVER
 from app.script import ASK_AMOUNT, ASK_ID, ASK_PHONE, ASK_PHONE_AGAIN, ASK_WHERE, CANCELLED, NO_DOMESTIC, SENT_ALREADY
 from app.session import SENT_BUT_LATE
+from app.teller import heard
 from tests.test_backup import Caller, google  # noqa: F401  (google is a fixture)
 from tests.test_changed_requests import PANAMA, TO_MARIA, USDT
 from tests.test_corrections import _call
@@ -303,7 +304,7 @@ async def test_sent_but_late_then_wrong(google, monkeypatch):  # noqa: F811
     caller = await _to_the_read_back()
     try:
         await caller.says("Yes, send it.")
-        assert caller.seen("agent")[-1]["text"] == SENT_BUT_LATE
+        assert caller.seen("agent")[-1]["text"] == heard(SENT_BUT_LATE)
         await caller.says("That's wrong!")
         assert caller.seen("agent")[-1]["text"] == SENT_ALREADY != AFTER_NO
     finally:

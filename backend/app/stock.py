@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Callable
 
-from app import config, in_time, lead, limits, loud, said_before, script
+from app import config, in_time, lead, limits, loud, said_before, script, teller
 from app.gemini import speak_stream
 from app.guard import FIXED_LINE
 from app.seed import CORRIDORS
@@ -25,7 +25,7 @@ LOOK_AGAIN = 1800.0
 # What he says in place of silence, or when something is lost. It has to be there at once, so it comes first.
 IN_TIME = (*lead.BRIDGES, lead.LOST, *in_time.READ_IT, lead.TANGLED, lead.TWO_VERSIONS, lead.NOTHING_YET) if lead.ON else ()
 
-LINES = (
+_LINES = (
     lead.HELLO if lead.ON else config.HELLO,
     *IN_TIME,
     # Who is calling.
@@ -66,6 +66,7 @@ LINES = (
     config.ENGLISH,
     FIXED_LINE,
 )
+LINES = tuple(dict.fromkeys(teller.heard(line) for line in _LINES))  # As they are heard. Two that come out alike are one recording.
 
 
 def fill(wait: Callable[[float], None] = time.sleep) -> None:

@@ -12,8 +12,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from app import lead, model_line
-from app.lead_prompt import PROMPT as LEAD_PROMPT
+from app import lead, model_line, teller
+from app.lead import PROMPT as LEAD_PROMPT
 from app.funding import BY_BANK
 from app.seed import DESTINATION_LIST
 from app.config import (
@@ -150,6 +150,7 @@ SYSTEM_PROMPT = (
     f"{ENGLISH} If the caller is rude, stay polite and brief, and go on. If they are upset or in danger, be kind, and say a "
     "person can help them better than you can."
 )
+SYSTEM_PROMPT = teller.told(SYSTEM_PROMPT)
 
 def _runs(text: str, size: int = 10) -> set[tuple[str, ...]]:
     found = re.findall(r"[a-z']+", text.lower())
