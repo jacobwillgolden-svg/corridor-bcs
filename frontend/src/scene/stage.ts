@@ -98,7 +98,7 @@ export function stage(hall: HTMLElement): Stage {
   // Kept, since asking for them in a frame would have the page laid out anew in the middle of it.
   let [w, h, tall, lies] = [hall.clientWidth, hall.clientHeight, phones.matches, sideways.matches];
   let sheets: HTMLElement[] = [];
-  const [shown, inside] = [find(".hall-call"), find(".call-view")], depths = ["hall", "counter", "phone", "card", "tube"].map((what) => find(`[data-depth="${what}"]`));
+  const [shown, inside] = [find(".hall-call"), find(".call-view")], depths = ["hall", "counter", "phone", "globe", "till", "card", "tube"].map((what) => find(`[data-depth="${what}"]`));
   const measure = () => {
     [w, h, tall, lies] = [hall.clientWidth, hall.clientHeight, phones.matches, sideways.matches];
     draw();
@@ -155,7 +155,7 @@ export function stage(hall: HTMLElement): Stage {
       set(first.cord, "transform", seated(cord, AT[`${kind}-cord`]));
     }
     if (soft > 0 && called) {
-      [upright("hall", eye), onMarble(eye), upright("phone", eye), onMarble(eye), upright("tube", eye)].forEach((matrix, i) => set(depths[i], "transform", matrix));
+      [upright("hall", eye), onMarble(eye), upright("phone", eye), upright("globe", eye), upright("till", eye), onMarble(eye), upright("tube", eye)].forEach((matrix, i) => set(depths[i], "transform", matrix));
       const { receiver, cord } = lifted("call", kind ?? which, hand.value);
       set(call.receiver, "transform", seated(receiver, AT["call-receiver"]));
       set(call.cord, "transform", seated(cord, AT["call-cord"]));

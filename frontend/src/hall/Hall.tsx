@@ -4,12 +4,14 @@ import { Still, useScene } from "../ui/Scene";
 import type { Clocks } from "./Clocks";
 import type { Card, Counter, OnCounter } from "./Counter";
 import { PIECES } from "../pieces";
-import { CARD_ENDS, crop, PHONE, PICTURE, type Room } from "./crop";
+import { CARD_ENDS, crop, PHONE, PICTURE, SEEN, WITH_TILL, type Room } from "./crop";
 import type { Gates } from "./gates";
 import { FIRST } from "./first";
 import { useLight } from "../scene/light";
 
 const PHONES = "(max-width: 899px)";
+/** The same from the start of a call, so that the picture stays where it is when they come. */
+const WIDE = { left: PIECES.register ? WITH_TILL.left : SEEN.left, right: PIECES.globe ? WITH_TILL.right : SEEN.right };
 
 /** The part of the hall that no words of the call cover. */
 function free(hall: DOMRect): Room {
@@ -68,7 +70,7 @@ export function Hall({ onCall, gates, on, card, speaks, swings, onClocks }: {
     if (!onCall || !box) return;
     const place = () => {
       const seen = box.getBoundingClientRect(), phone = window.matchMedia(PHONES).matches;
-      const { scale, x, y } = crop(seen, free(seen), phone, document.querySelector(".folded") ? 0 : undefined, phone && lone ? CARD_ENDS : undefined); // The whole tube, while the capsule goes.
+      const { scale, x, y } = crop(seen, free(seen), phone, document.querySelector(".folded") ? 0 : undefined, phone && lone ? CARD_ENDS : undefined, phone ? undefined : WIDE); // The whole tube, while the capsule goes.
       if (picture.current) picture.current.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
       box.style.setProperty("--scale", `${scale}`);
       box.style.setProperty("--x", `${x}px`);
@@ -105,7 +107,7 @@ export function Hall({ onCall, gates, on, card, speaks, swings, onClocks }: {
         </div>
       ) : null}
       {onCall ? (
-        <p className={`simulated${notes ? " with-notes" : ""}`}>
+        <p className="simulated">
           <span className="wide-only">{notes ? "Simulated money. Historic notes, shown for the currency, not their value." : "Simulated money"}</span>
           <span className="narrow-only">{notes ? "Simulated, old notes for show" : "Simulated"}</span>
         </p>

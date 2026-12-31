@@ -1,6 +1,7 @@
 // From frontend/: npm run test:page
 import assert from "node:assert/strict";
 import { CLOCKS, hands } from "../../src/hall/cities.ts";
+import { fan } from "../../src/hall/notes.ts";
 import { asked, inBrowser, part, pause, says, settles, SIZES, startCall, type Page, type Size } from "./page.ts";
 
 const QUOTED = part(2).find((message) => message.name === "get_quote")!;
@@ -102,6 +103,77 @@ inBrowser("the customer's card goes across when it's shown, comes back if it was
   await says(page, [COLOMBIA]);
   await lies("gone");
   assert.ok(await page.evaluate(() => !!document.querySelector(".id-card-place")!.closest("[aria-hidden=true]")), "a screen reader hears the card and the slip");
+});
+
+/** The cash register: the sum on its tabs, which picture of the drawer is seen, how many notes lie in front of it, and where the light is. */
+const till = () => {
+  const names = (what: string) => [...document.querySelectorAll<HTMLImageElement>(`${what} img`)].filter((one) => getComputedStyle(one).visibility === "visible" && getComputedStyle(one).opacity !== "0").map((one) => one.currentSrc.split("/").pop()!.replace(/-[\w-]{8}\.\w+$/, ""));
+  const top = document.querySelector(".till");
+  return {
+    there: !!top && !top.classList.contains("away"),
+    sum: document.querySelector(".register-tabs.up")?.textContent ?? "",
+    drawer: names(".register").filter((name) => /^(bundle|three|none|\d+)-\d$/.test(name)).join(),
+    loose: names(".till .dealt > picture").length,
+    light: [...document.querySelectorAll(".sun")].findIndex((one) => one.classList.contains("here")),
+  };
+};
+const rings = (page: Page, want: Partial<ReturnType<typeof till>>) =>
+  settles(page, ([look, want]) => {
+    const now = new Function(`return (${look})()`)();
+    return Object.entries(want).every(([what, value]) => now[what] === value) ? "" : `the register shows ${JSON.stringify(now)}, not ${JSON.stringify(want)}`;
+  }, [till.toString(), want] as const);
+const quoted = (amount: number) => ({ ...QUOTED, result: { ...(QUOTED.result as object), amount_usd: amount } });
+
+inBrowser("the cash register rings up a transfer, opens only on what the sum is, shuts at the yes, and makes room for coins", async (open) => {
+  const page = await inTheHall(open, { size: "laptop" });
+  await rings(page, { there: false });
+  await says(page, part(1));
+  await rings(page, { there: true, sum: "", drawer: "", loose: 0, light: -1 });
+  await says(page, [quoted(20)]);
+  await rings(page, { sum: "$20", drawer: "20-6", loose: 0, light: 1 }); // Its own shadow lies where the dollars' light would.
+  await says(page, [quoted(482.5)]);
+  await rings(page, { sum: "$482.50", drawer: "", loose: fan(482.5).length, light: 1 }); // No picture of the drawer is that sum, so it lies in front.
+  await says(page, [...part(2), READ_OUT(true)]);
+  await rings(page, { sum: "$2,500", drawer: "bundle-6", loose: 0 });
+  await says(page, [{ type: "you", text: "Yes, send it." }, ...part(3)]);
+  await rings(page, { sum: "$2,500", drawer: "", loose: 0, light: 2 });
+  await says(page, [BITCOIN]);
+  await rings(page, { there: false });
+});
+
+inBrowser("with less motion wanted the cash register shows the sum at once", async (open) => {
+  const page = await inTheHall(open, { size: "laptop" });
+  await (page as any).emulateMedia({ reducedMotion: "reduce" });
+  await says(page, [...part(1), quoted(20)]);
+  await rings(page, { sum: "$20", drawer: "20-6" });
+});
+
+inBrowser("the globe turns to the country that the money goes to, and a pin marks it", async (open) => {
+  const page = await inTheHall(open, { size: "laptop" });
+  const globe = () => {
+    const pin = document.querySelector<HTMLElement>(".globe-pin"), canvas = document.querySelector<HTMLCanvasElement>(".globe canvas");
+    const drawn = !!canvas?.width && canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] > 200;
+    return { drawn, pin: pin?.classList.contains("here") ? `${pin.style.left} ${pin.style.top}` : "" };
+  };
+  await says(page, part(1));
+  await settles(page, () => { const canvas = document.querySelector<HTMLCanvasElement>(".globe canvas"); return canvas && canvas.width > 0 && canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] > 200 ? "" : "the globe isn't drawn"; });
+  assert.equal((await page.evaluate(globe)).pin, "", "no pin before there is a country");
+  const pinned = () => settles(page, () => (document.querySelector(".globe-pin.here") ? "" : "there is no pin"));
+  await says(page, [COLOMBIA]);
+  await pinned();
+  const first = (await page.evaluate(globe)).pin;
+  await says(page, [{ ...QUOTED, result: { ...(QUOTED.result as object), destination_name: "Japan", receive_currency: "JPY", rate: 155, receive_amount: 387_500 } }]);
+  await settles(page, () => (document.querySelector(".globe-pin.here") ? "the pin is still in the old country" : ""));
+  await pinned();
+  assert.notEqual((await page.evaluate(globe)).pin, first);
+});
+
+inBrowser("a phone has the money on the counter, and fetches neither the cash register nor the globe", async (open) => {
+  const page = await inTheHall(open);
+  await says(page, [...part(1), ...part(2)]);
+  await shows(page, { light: 0 });
+  assert.equal(await page.evaluate(() => document.querySelectorAll(".till, .globe").length), 0);
+  assert.deepEqual(asked.filter((path) => /(body|keys|crank|bundle-\d|foot|map)-/.test(path)), []);
 });
 
 inBrowser("a coin goes on the balance, which sways while the price is open and is level once it's locked", async (open) => {

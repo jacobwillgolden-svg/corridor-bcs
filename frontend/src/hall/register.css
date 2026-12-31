@@ -1,0 +1,56 @@
+/* The brass cash register on the counter (Register.tsx). Its figures are the page's own text on plates of enamel. */
+.till {
+  transition: opacity 0.5s var(--ease);
+}
+
+.till.away {
+  opacity: 0;
+}
+
+.register-glass {
+  position: absolute;
+  overflow: hidden;
+}
+
+.register-tabs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  width: 528px;
+  height: 104px;
+  transform-origin: 0 0;
+  font: 400 calc(96px * var(--narrow)) / 104px Gloock, serif;
+  color: #0d0c0b;
+}
+
+.register-tabs span {
+  width: calc(73px * var(--narrow));
+  border-radius: 3px;
+  background: linear-gradient(#a8957c, #bfb09b 32%, #c2b4a0);
+  box-shadow: inset 0 0 0 1px rgb(255 240 215 / 0.25), 0 0 6px rgb(0 0 0 / 0.6);
+  text-align: center;
+  transform: translateY(150%);
+  transition: transform 0.12s ease-in;
+}
+
+.register-tabs span.point {
+  width: calc(34px * var(--narrow));
+  background: none;
+  box-shadow: none;
+  color: #bfb09b;
+}
+
+.register-tabs.up span {
+  transform: none;
+  transition: transform 0.35s cubic-bezier(0.3, 1.75, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .register-tabs span,
+  .register-tabs.up span {
+    transition: none;
+  }
+}

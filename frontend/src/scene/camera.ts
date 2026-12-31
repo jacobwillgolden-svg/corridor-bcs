@@ -12,7 +12,7 @@ const MEET: Pair = [1127, 232];
 const FRONT = 1080 - MEET[1];
 export const EDGE = 611; // Where the counter begins.
 /** Where each thing stands on the marble. The hall is as far away as the middle of its floor. */
-const STANDS = { hall: MEET[1] + 105, phone: 700, tube: 716 } as const;
+const STANDS = { hall: MEET[1] + 105, phone: 700, tube: 716, globe: 730, till: 800 } as const;
 const ROOM = 0.008; // The hall is drawn larger by this, so that no edge of it is seen when the camera moves.
 
 /** Something flat on the counter keeps to the marble: what is nearer to us moves more. A shear, since on a flat ground depth goes with the height in the picture. */

@@ -112,7 +112,7 @@ for (const size of ["laptop", "phone"] as Size[]) {
       assert.ok(next > at, `"${one}" doesn't come after "${told[at]}": ${told.join(", ")}`);
       at = next;
     }
-    assert.equal(told.filter((one) => one === "note-dealt").length, 2, "a banded bundle and the other country's note are dealt");
+    assert.equal(told.filter((one) => one === "note-dealt").length, size === "phone" ? 2 : 1, "the other country's note is dealt, and on a phone a banded bundle: a computer has that in the register's drawer");
   });
 }
 
