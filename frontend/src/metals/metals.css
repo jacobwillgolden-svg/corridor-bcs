@@ -126,7 +126,7 @@
   left: 0;
   top: 0;
   animation: m-dealt var(--as-paper-ms, 0.6s) var(--as-paper, var(--out)) backwards;
-  transition: transform 0.8s var(--as-wood, var(--ease)), opacity 0.45s ease-in 0.25s;
+  transition: transform 0.8s var(--as-wood, var(--ease)), opacity 0.4s ease-in 0.1s;
 }
 
 @keyframes m-dealt {
@@ -136,10 +136,11 @@
   }
 }
 
-/* Over to the banker: towards the back of the counter, and in behind the telephone. */
+/* Drawn back over the counter to the banker's side. */
 .m-dollars.paid {
   opacity: 0;
-  transform: translate(-190px, -96px) scale(0.93);
+  transform: translate(-64px, -40px) scale(0.96);
+  transform-origin: 1614px 796px;
 }
 
 /* ---------- The light ---------- */
@@ -174,23 +175,27 @@
 }
 
 /* What they get for their metal lies in the pan, and the light goes there. */
-.sun.m-sold {
+.sun[data-sold] {
   opacity: 0;
   transform: translateX(var(--home)) !important;
 }
 
-.sun.m-sold .sun-behind {
+.sun[data-sold] .sun-behind {
   transform: translateX(calc(-1 * var(--home))) !important;
 }
 
-.sun.m-sold:has(~ .sun.m-sold ~ .sun.m-sold) {
+.sun[data-sold]:has(~ .sun[data-sold] ~ .sun[data-sold]) {
   opacity: 1;
 }
 
 /* ---------- Words ---------- */
 
 .m-rate {
-  font-size: 41px;
+  transition: opacity 0.6s ease-out;
+}
+
+.m-rate.done {
+  opacity: 0;
 }
 
 .m-names span {
@@ -231,19 +236,43 @@
   border-top: 0;
 }
 
-.metal-worth {
-  color: var(--muted);
+.metal-held .held + .metal-worth {
+  min-width: 9.6em;
+  text-align: right;
 }
 
 /* ---------- A phone ---------- */
 
 @media (max-width: 899px) {
+  /* The camera's own way and the lean go together, on one curve, or the counter would sway. */
   .hall-picture {
-    transition: transform 0.6s var(--out), translate 0.9s var(--walk, cubic-bezier(0.5, 0, 0.2, 1)), scale 0.9s var(--walk, cubic-bezier(0.5, 0, 0.2, 1));
+    transition: transform 0.6s var(--out), translate 0.9s cubic-bezier(0.5, 0, 0.2, 1), scale 0.9s cubic-bezier(0.5, 0, 0.2, 1);
+  }
+
+  /* They have hung up: the lean goes back while the camera travels, which has a clock of its own (scene/stage.ts). */
+  .hall[data-travels] .hall-picture {
+    transition: translate 0.8s cubic-bezier(0.5, 0, 0.2, 1), scale 0.8s cubic-bezier(0.5, 0, 0.2, 1);
+  }
+
+  .hall[data-metal] .hall-picture {
+    transition-duration: 0.9s;
+    transition-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
   }
 
   .hall[data-metal] .hall-call::after {
     inset-block-start: calc(var(--metal-ends, var(--ends, 100%)) - 34px);
+    transition: opacity 0.4s, inset-block-start 0.9s cubic-bezier(0.5, 0, 0.2, 1);
+  }
+
+  /* As fast as the slip folds, or the end of the marble would be seen under the balance. */
+  .in-call:has(.folded) .hall[data-metal] .hall-picture,
+  .in-call:has(.folded) .hall[data-metal] .hall-call::after {
+    transition-duration: 0.45s;
+  }
+
+  /* A long one begins at the edge of the window. */
+  .m-names .m-left {
+    transform: none;
   }
 }
 

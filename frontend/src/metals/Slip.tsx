@@ -1,6 +1,7 @@
 import { money } from "../decisions";
 import { formatShortDate } from "../rates";
 import type { QuoteState } from "../call/QuoteCard";
+import { Fold } from "./Fold";
 import { A_UNIT, deskAfter, holdsAfter, short, type Price, type Said } from "./trade";
 import { inGrams, milligrams } from "./weights";
 
@@ -25,13 +26,15 @@ export function Slip({ said, state, usd }: { said: Said[]; state: QuoteState; us
   const { metal, weight, buys, price, amount, fee, total } = trade, done = state === "sent";
   const then = holdsAfter(held, trade), left = usd === null ? null : usd + (buys ? -total : total);
   const exact = inGrams(milligrams(weight.grams));
+  // Large what can be read at a glance. As they said it stands right under it, if that was longer.
+  const large = weight.unit === "gram" && weight.said.length < 10 ? weight.said : short(weight), told = large === weight.said ? "" : weight.said;
   return (
     <div className={`quote metal-slip quote-${state}`}>
       <p className="quote-sum">
         {done ? <strong className="quote-done">{buys ? "Bought" : "Sold"}</strong> : null}
-        <span className="quote-amount">{weight.said}</span>
+        {done ? null : <span className="quote-amount">{large}</span>}
         <span className="quote-to">
-          {" "}of <b>{metal}</b>{done ? "" : buys ? ", to buy" : ", to sell"}
+          {" "}{done ? <b>{weight.said} </b> : told ? `${told} ` : ""}of <b>{metal}</b>{done ? (weight.unit === "gram" ? "" : `, ${exact}`) : buys ? ", to buy" : ", to sell"}
         </span>
       </p>
       {trade.far && state === "ready" ? <p className="quote-slip">Check the weight</p> : null}
@@ -42,7 +45,7 @@ export function Slip({ said, state, usd }: { said: Said[]; state: QuoteState; us
         </p>
       ) : (
         <dl className="quote-facts">
-          {weight.unit === "gram" ? null : <div><dt>In grams</dt><dd>{exact}</dd></div>}
+          {weight.unit === "gram" || done ? null : <div><dt>In grams</dt><dd>{exact}</dd></div>}
           {price ? (
             <div className="quote-rate">
               <dt>Price</dt>
@@ -52,13 +55,14 @@ export function Slip({ said, state, usd }: { said: Said[]; state: QuoteState; us
               </dd>
             </div>
           ) : null}
-          <div><dt>{metal === "gold" ? "The gold" : "The silver"}</dt><dd>{dollars(amount)}</dd></div>
+          {done ? null : <div><dt>{metal === "gold" ? "The gold" : "The silver"}</dt><dd>{dollars(amount)}</dd></div>}
           <div><dt>{buys ? "Fee, on top" : "Fee, taken off"}</dt><dd>{dollars(fee)}</dd></div>
           <div><dt>{buys ? (done ? "You paid" : "You pay") : done ? "You got" : "You get"}</dt><dd><b>{dollars(total)}</b></dd></div>
           {then && left !== null && !done ? <div><dt>Then you have</dt><dd>{short(then)} of {metal}, {dollars(left)}</dd></div> : null}
         </dl>
       )}
       {price ? <div className="quote-foot"><p className="quote-note"><Source price={price} /></p></div> : null}
+      <Fold done={done} words={`${buys ? "Bought" : "Sold"}: ${weight.said} of ${metal}`} />
     </div>
   );
 }

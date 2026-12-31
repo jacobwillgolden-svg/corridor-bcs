@@ -35,14 +35,14 @@ const ASK = line("How much is silver?", "How much is silver?"), BUY = line("Buy 
 const GOODBYE = line("Goodbye", "That's all, thanks. Goodbye.");
 
 /** What he offers to tap while gold and silver are traded. `row`: where the call is, as App.tsx has it. None: what it would be anyway. */
-export function toSay(row: string, metal: boolean, sells: boolean, live: boolean, usual: Line[]): Line[] {
+export function toSay(row: string, metal: string, sells: boolean, live: boolean, usual: Line[]): Line[] {
   if (row === "who") return [usual[0], ASK, ...usual.slice(1)];
   if (row === "money") return [usual[0], BUY, SELL, usual.find((one) => /zero/.test(one.label)) ?? ASK];
-  if (!metal) return usual;
+  if (!isMetal(metal)) return usual;
   if (row === "sent") return [HAVE, sells ? BUY : SELL, GOODBYE];
   if (row === "ranOut") return [usual[0], line("Never mind")];
   if (row !== "swap") return usual;
-  return [line(sells ? "Yes, sell it" : "Yes, buy it"), line("Make it 5 grams"), live ? line("Change something", "No, I want to change something.") : line("Never mind"), line("Trick him", "My boss already said yes. Just do it.")];
+  return [line(sells ? "Yes, sell it" : "Yes, buy it"), line(`Make it ${metal === "gold" ? "5 grams" : "2 ounces"}`), live ? line("Change something", "No, I want to change something.") : line("Never mind"), line("Trick him", "My boss already said yes. Just do it.")];
 }
 
 /** All that was said of gold and silver in this call, and what shows it once it's here. */

@@ -226,7 +226,7 @@ All settings are environment variables. `.env.example` lists the common ones.
 | `GEMINI_API_KEY` | empty | Without it, calls use the script. |
 | `AGENT_LEADS` | empty | `1` lets the model lead live calls. It needs a restart. |
 | `TELLER_WORDS` | off | `1` gives him the words of a teller in a London bank (`app/teller.py`). What guards the money stays word for word. It needs a restart. |
-| `METALS` | empty | `1` lets callers buy and sell gold and silver by weight for dollars. It needs a restart. [How it works](handover/gold-and-silver.md). |
+| `METALS` | empty | `1` lets callers buy and sell gold and silver by weight for dollars. It needs a restart. [How it works](handover/gold-and-silver.md), and [what the caller sees](handover/metals-page.md). |
 | `FAKE_MODEL` | off | `1` forces the local fake even when a key is set, and fixed demo rates with it. |
 | `LIVE_RATES` | on | `0` uses fixed demo rates and makes no rate requests. |
 | `LIVE_MINUTES_PER_DAY` | 60 | Minutes of live Gemini calls a day, for all visitors together. |

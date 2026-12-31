@@ -12,6 +12,7 @@ import json
 import math
 import random
 import sys
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -22,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "frontend/src/metals/pictures"
 MANIFEST = ROOT / "frontend/src/metals/manifest.json"
 FACE = str(ROOT / "design/fonts/Gloock.ttf")
-WORK = Path(bpy.app.tempdir or "/tmp")
+WORK = Path(tempfile.mkdtemp())
 
 LENS, HIGH, DOWN = 1343.0, 309.0, math.radians(12.9)
 PAN = 25.0  # How high the pans hang above the counter, in mm.
@@ -80,7 +81,7 @@ def hall(sun: bool) -> None:
         for col in range(wide):
             side = (col + 0.5) / wide * 360 - 180  # 0 is ahead, into the hall.
             if up < 0:
-                light = [0.006, 0.010, 0.008]
+                light = [0.17, 0.125, 0.06] if sun else [0.055, 0.046, 0.026]  # The marble in front of us, which the side of a weight mirrors.
             else:
                 rise = up / 90
                 light = [0.05 + 0.34 * rise**0.7, 0.035 + 0.225 * rise**0.7, 0.02 + 0.115 * rise**0.7]
@@ -314,6 +315,67 @@ def grains(metal: str, grams: float, stuff):
     return made, (reach, reach, max(z + r for _, _, z, r in lie))
 
 
+def scan(worth: int):
+    """A note of the page's own, laid flat again: its picture is slanted, as it lies on the counter."""
+    year = 1918 if worth == 50 else 1890
+    picture = Image.open(ROOT / f"frontend/src/hall/pictures/notes/usd-{worth}-{year}-back-sun.webp").convert("RGBA")
+    top_left, top_right, bottom_right, bottom_left = (33, 2), (328, 10), (330, 54), (4, 68)  # All of them lie on the same spot. Below is its shadow.
+    flat = picture.convert("RGB").transform((748, 316), Image.Transform.QUAD, (*top_left, *bottom_left, *bottom_right, *top_right), Image.Resampling.BICUBIC)
+    path = WORK / f"note-{worth}.png"
+    flat.save(path)
+    return bpy.data.images.load(str(path))
+
+
+def wad(worth: int, many: int, stuff):
+    """Notes folded once, one in the other. Paper doesn't lie flat: at the open side they stand up a little."""
+    long, wide, thick = 187 * 0.72, 79 * 0.72, 0.16
+    paper = bpy.data.materials.new("paper")
+    paper.use_nodes = True
+    nodes, links = paper.node_tree.nodes, paper.node_tree.links
+    image = nodes.new("ShaderNodeTexImage")
+    image.image = scan(worth)
+    links.new(image.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+    nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.85
+    made, chance = [], random.Random(worth * 100 + many)
+    for n in range(many):
+        bend = 0.9 + thick * (n + 0.5)  # The radius of its fold. The outermost comes last.
+        profile = []
+        for i in range(15):
+            t = i / 14
+            profile.append((long / 4 - t * long / 2, thick * (many - 1 - n), t * 0.5 - 0.0))
+        base = thick * (many - 1 - n)
+        for i in range(1, 10):
+            a = math.pi * i / 10
+            profile.append((-long / 4 - bend * math.sin(a), base + bend * (1 - math.cos(a)), 0.5))
+        for i in range(15):
+            t = i / 14
+            profile.append((-long / 4 + t * long / 2, base + 2 * bend + (0.8 + 0.05 * many + 0.3 * chance.random()) * t**2.2 * 1.4, 0.5 + t * 0.5))
+        off, turn = chance.uniform(-0.7, 0.7), chance.uniform(-0.014, 0.014)
+        points, faces = [], []
+        for x, z, _ in profile:
+            for y in (-wide / 2, wide / 2):
+                points.append((x * math.cos(turn) - y * math.sin(turn), y * math.cos(turn) + x * math.sin(turn) + off, z))
+        for i in range(len(profile) - 1):
+            faces.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+        mesh = bpy.data.meshes.new("note")
+        mesh.from_pydata(points, [], faces)
+        along = [0.0]
+        for i in range(1, len(profile)):
+            along.append(along[-1] + math.dist(profile[i][:2], profile[i - 1][:2]))
+        layer = mesh.uv_layers.new(name="flat")
+        for loop in mesh.loops:
+            i, side = divmod(loop.vertex_index, 2)
+            layer.data[loop.index].uv = (along[i] / along[-1], side)
+        for face in mesh.polygons:
+            face.use_smooth = True
+        mesh.materials.append(paper)
+        one = bpy.data.objects.new("note", mesh)
+        bpy.context.scene.collection.objects.link(one)
+        one.rotation_euler[2] = math.radians(-9)
+        made.append(one)
+    return made, (long / 2, wide, max(z for one in made for z in [v.co.z for v in one.data.vertices]))
+
+
 def said(grams: float) -> str:
     return f"{grams:g}g".replace(".", "_")
 
@@ -331,6 +393,9 @@ for of in ("gold", "silver"):
     THINGS[f"{of}-loaf-10oz"] = {"kind": "loaf", "metal": of, "ounces": 10, "stamp": "10 oz", "stands": "left pan, counter", "make": lambda stuff, of=of: loaf(of, 10 * OUNCE, "10 oz", stuff)}
     for g in (0.2, 0.5, 1, 2, 3, 4, 5):
         THINGS[f"{of}-grains-{said(g)}"] = {"kind": "grains", "metal": of, "grams": g, "stands": "left pan, counter", "make": lambda stuff, of=of, g=g: grains(of, g, stuff)}
+for worth, amounts in ((100, (1, 5, 14)), (50, (1, 5)), (20, (1, 5)), (10, (1, 5)), (1, (1, 5))):
+    for many, called in zip(amounts, ("few", "some", "many")):
+        THINGS[f"wad-{worth}-{called}"] = {"kind": "wad", "notes": many, "stands": "left pan", "make": lambda stuff, worth=worth, many=many: wad(worth, many, stuff)}
 
 
 # ---------- The pictures ----------
@@ -343,6 +408,14 @@ def render(name: str, box) -> Image.Image:
     r.filepath = str(WORK / f"{name}.png")
     bpy.ops.render.render(write_still=True)
     return Image.open(r.filepath).convert("RGBA")
+
+
+GLEAM = {False: (1.05, 0.98, 0.60), True: (1.0, 0.91, 0.50)}  # Gold stays gold where the light is strong. The renderer's film would let it go white.
+
+
+def golden(picture: Image.Image, sun: bool) -> Image.Image:
+    *colors, alpha = picture.split()
+    return Image.merge("RGBA", [band.point(lambda v, k=k: min(255, round(v * k))) for band, k in zip(colors, GLEAM[sun])] + [alpha])
 
 
 def soft(shadow: Image.Image, edge: int) -> Image.Image:
@@ -377,13 +450,14 @@ def make(name: str) -> dict:
         dish.data.materials.append(stuff["dish"])
         dish.visible_camera = False
         # Room on all sides, and at the front for its shadow.
-        half = max(long, wide) / 2 * 1.08
+        half = max(long, wide) / 2 * (1.2 if one["kind"] == "wad" else 1.08)
         corners = [in_picture((middle[0] + x, middle[1] + y, PAN + z)) for x in (-half, half) for y in (-half, half) for z in (0, high * 1.02)]
         us, vs = [c[0] for c in corners], [c[1] for c in corners]
         box = [math.floor(min(us)) - 2, math.floor(min(vs)) - 2, math.ceil(max(us)) + 2, math.ceil(max(vs)) + 2]
         foot = in_picture((*middle, PAN))
         lit = "-sun" if sun else ""
-        save(render(name, box), name + lit)
+        seen = render(name, box)
+        save(golden(seen, sun) if one.get("metal") == "gold" else seen, name + lit)
         # Its shadow alone. In the sun it reaches as far to the front as the thing is high.
         room = 5 + round(high * 0.45)
         reach = [box[0] - room, box[1], box[2] + room + round(high * 0.45), box[3] + 6 + round(high * 1.35)]
@@ -409,4 +483,4 @@ if __name__ == "__main__":
         whole["things"][name] = make(name)
         print("made", name, whole["things"][name], flush=True)
     whole["things"] = {name: whole["things"][name] for name in THINGS if name in whole["things"]}
-    MANIFEST.write_text("{\n" + f' "perMm": 1.97,\n "things": {{\n' + ",\n".join(f"  {json.dumps(name)}: {json.dumps(one)}" for name, one in whole["things"].items()) + "\n }\n}\n", encoding="utf-8")
+    MANIFEST.write_text("{\n" + f' "perMm": 1.97,\n "shown": {whole.get("shown", 1.2)},\n "things": {{\n' + ",\n".join(f"  {json.dumps(name)}: {json.dumps(one)}" for name, one in whole["things"].items()) + "\n }\n}\n", encoding="utf-8")

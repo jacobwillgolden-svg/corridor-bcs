@@ -12,6 +12,9 @@ A free picture doesn't settle whether money may be shown. So the page keeps to t
 - nothing of ours printed on a note, and nothing changed in it;
 - beside them stands "Simulated money. Historic notes, shown for the currency, not their value."
 
+When a caller has sold gold or silver, dollar notes lie folded once in the pan of the balance (`wad-…` in `frontend/src/metals/pictures/`). They were laid flat from the pictures of the same notes, printed on one side, and are
+shown at 72% of their size against the metal.
+
 A country without a note that is clearly allowed gets the page's own paper with the sum on it.
 
 | File | Country | Note | Year | Who made the scan | Source |

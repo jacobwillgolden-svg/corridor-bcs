@@ -32,7 +32,7 @@ function Thing({ one, x, y, sun, order }: { one: Lies; x: number; y: number; sun
   const { size, foot, shadow } = THINGS[one.name], k = one.size;
   const at = (px: [number, number], from: [number, number]) => ({ left: x + one.x - from[0] * k, top: y + one.y - one.high - from[1] * k, width: px[0] * k, height: px[1] * k });
   return (
-    <div className="m-thing" data-i={one.key} style={{ zIndex: order }}>
+    <div className="m-thing" data-i={one.key} data-mg={one.mg} style={{ zIndex: order }}>
       <Shot name={`${one.name}-shadow${sun}`} className="m-shadow" style={at(shadow.size, shadow.foot)} />
       <Shot name={`${one.name}${sun}`} className="m-it" style={at(size, foot)} />
     </div>
@@ -48,8 +48,7 @@ const Things = ({ all, at, sun }: { all: Lies[]; at: [number, number]; sun: stri
   return all.map((one) => <Thing key={one.key} one={one} x={at[0]} y={at[1]} sun={sun} order={order.get(one.key)!} />);
 };
 
-const NOTE = "usd-", RIGHT_NOTE = "-1890-back-right";
-const noteFile = (worth: number) => (worth === 50 ? "usd-50-1918-back-right" : `${NOTE}${worth}${RIGHT_NOTE}`);
+const noteFile = (worth: number) => `usd-${worth}-${worth === 50 ? 1918 : 1890}-back-right`;
 /** The dollars for a purchase, each note that it takes, in a pile that nobody has squared up. */
 function Dollars({ sum, at, sun, paid }: { sum: number; at: [number, number]; sun: string; paid: boolean }) {
   const notes = useMemo(() => dollarNotes(sum).reverse(), [sum]);
@@ -108,10 +107,14 @@ function painter(box: HTMLElement, works: Works, come: Spring) {
     one.style.transform = transform;
     one.style.opacity = opacity > 0.996 ? "1" : opacity.toFixed(3);
   };
+  // What is on the page stays the same until it's drawn again, and then there's a new painter.
+  const copies = [...box.querySelectorAll<HTMLElement>(".m-counter")].map((copy) => {
+    const found = new Map<string, HTMLElement | null>();
+    return (what: string) => found.get(what) ?? (found.set(what, copy.querySelector<HTMLElement>(what)), found.get(what)!);
+  });
   return (place: Place) => {
     const { angle } = works.beam, down = ARM * Math.sin(angle), here = Math.max(0, Math.min(1, come.value));
-    for (const copy of box.querySelectorAll<HTMLElement>(".m-counter")) {
-      const find = (what: string) => copy.querySelector<HTMLElement>(what);
+    for (const find of copies) {
       set(find(".m-balance"), `translate3d(${((1 - come.value) * -230).toFixed(2)}px, ${((1 - come.value) * -34).toFixed(2)}px, 0)`, Math.min(1, here * 2.2));
       set(find(".m-beam"), `rotate(${((-angle * 180) / Math.PI).toFixed(3)}deg)`, 1);
       set(find(".m-pan.left"), `translate3d(0, ${down.toFixed(2)}px, 0)`, 1);
@@ -120,9 +123,7 @@ function painter(box: HTMLElement, works: Works, come: Spring) {
       set(find(".m-pan-shade.left"), `scale(${(1.06 - down / 220).toFixed(3)})`, 0.62 + down / 42);
       set(find(".m-pan-shade.right"), `scale(${(1.06 + down / 220).toFixed(3)})`, 0.62 - down / 42);
       for (const one of works.items) {
-        const thing = find(`.m-pan [data-i="${one.key}"]`);
-        if (!thing) continue;
-        const [shadow, it] = [thing.querySelector<HTMLElement>(".m-shadow"), thing.querySelector<HTMLElement>(".m-it")];
+        const [shadow, it] = [find(`.m-pan [data-i="${one.key}"] .m-shadow`), find(`.m-pan [data-i="${one.key}"] .m-it`)];
         set(it, `translate3d(0, ${(-one.above).toFixed(2)}px, 0)`, Math.max(0, one.seen));
         set(shadow, "none", Math.max(0, one.seen * (1 - one.above / 46)));
       }
@@ -199,6 +200,15 @@ export function Scale({ said, gates, state, still, busy }: { said: Said[]; gates
       box.remove();
     };
   }, []);
+  // When they hang up it doesn't vanish: what lies there goes dark while the camera travels back.
+  useLayoutEffect(() => () => {
+    if (!host?.isConnected || isStillNow()) return;
+    const last = host.cloneNode(true) as HTMLElement;
+    host.after(last);
+    last.getBoundingClientRect(); // Or it would begin where it ends.
+    last.classList.add("leaves");
+    setTimeout(() => last.remove(), 500);
+  }, [host]);
 
   const phones = useRef(window.matchMedia(PHONES));
   useEffect(() => {
@@ -298,14 +308,17 @@ export function Scale({ said, gates, state, still, busy }: { said: Said[]; gates
     if (!hall || !picture || !here) return;
     hall.dataset.metal = "";
     if (place === WIDE) return () => void delete hall.dataset.metal;
+    let was = "";
     const look = () => {
       const words = document.querySelector(".call-panel")?.getBoundingClientRect(), box = hall.getBoundingClientRect();
       const [, x, y, scale] = /translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([\d.]+)\)/.exec(picture.style.transform)?.map(Number) ?? [];
       if (!words || !scale) return;
       const beside = words.width < box.width * 0.9; // A phone on its side.
-      const to = lean({ scale, x, y }, { width: beside ? words.left - box.left : box.width, height: beside ? box.height : words.top - box.top });
-      picture.style.translate = `${to.x.toFixed(1)}px ${to.y.toFixed(1)}px`;
-      picture.style.scale = to.scale.toFixed(4);
+      const to = lean({ scale, x, y }, { width: beside ? words.left - box.left : box.width, height: beside ? box.height - 26 : words.top - box.top });
+      const next = [`${to.x.toFixed(1)}px ${to.y.toFixed(1)}px`, to.scale.toFixed(4)];
+      if (was === next.join()) return; // It hears of its own changes too.
+      was = next.join();
+      [picture.style.translate, picture.style.scale] = next;
       hall.style.setProperty("--metal-ends", `${(to.y + (y + 1080 * scale) * to.scale).toFixed(1)}px`);
       hall.style.setProperty("--lean", to.scale.toFixed(4));
     };
@@ -332,10 +345,10 @@ export function Scale({ said, gates, state, still, busy }: { said: Said[]; gates
     const suns = host?.parentElement?.querySelectorAll<HTMLElement>(".sun");
     if (!suns || !sold) return;
     suns.forEach((sun, i) => {
-      sun.classList.add("m-sold");
+      sun.dataset.sold = ""; // Not a class: the hall writes those anew.
       sun.style.setProperty("--home", `${SUN[0].middle - SUN[i].middle}px`);
     });
-    return () => suns.forEach((sun) => sun.classList.remove("m-sold"));
+    return () => suns.forEach((sun) => void delete sun.dataset.sold);
   }, [host, sold]);
 
   // Old notes lie there, so the line that says what is simulated says that too.
@@ -376,15 +389,16 @@ export function Scale({ said, gates, state, still, busy }: { said: Said[]; gates
               </div>
             );
           })}
-          {here && price && state !== "expired" && !refused ? (
-            <p className={`stone-rate m-rate${light === "rate" ? " lit" : ""}${done ? " done" : ""}`} style={{ left: place.rate[0], top: place.rate[1] }}>
+          {here && price && place.rate && state !== "expired" && !refused ? (
+            <p className={`stone-rate m-rate${light === "rate" ? " lit" : ""}${done ? " done" : ""}`} style={{ left: place.rate[0], top: place.rate[1], fontSize: Math.min(41, 697 / (10 + money(price.usd).length)) }}>
               {A_UNIT[price.a].replace(/^a (troy )?/, "1 ")} <i>=</i> {money(price.usd)}
             </p>
           ) : null}
           {here && trade.weight && trade.metal ? (
             <div className="m-names" style={{ top: place.names }}>
-              <span style={{ left: place.foot[0] + (LEFT[0] - FOOT[0]) * place.size }}>{refused || done ? (sold ? `${money(trade.total)} for you` : "") : `${trade.weight.said} of ${trade.metal}`}</span>
+              <span className="m-left" style={{ left: place.left ?? place.foot[0] + (LEFT[0] - FOOT[0]) * place.size }}>{refused || done ? (sold ? `${money(trade.total)} for you` : "") : `${trade.weight.said} of ${trade.metal}`}</span>
               <span style={{ left: place.foot[0] + (RIGHT[0] - FOOT[0]) * place.size }}>{brass}</span>
+              {heard.over && done && !sold ? <span className="m-yours" style={{ left: place.caller[0], top: place.caller[1] + 40 - place.names }}>{place.dollars ? `${trade.weight.said} of ${trade.metal}, yours` : "yours"}</span> : null}
             </div>
           ) : null}
         </>,

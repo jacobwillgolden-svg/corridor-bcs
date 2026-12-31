@@ -145,15 +145,19 @@ export class Works {
 
   /** At once to where it was going: everything lies where it belongs, and the beam hangs still. */
   rest() {
+    const moves = this.items.some((one) => one.state !== "lies") || (!!this.gone && this.gone.way < 1);
     this.items = this.items.filter((one) => one.state !== "leaves");
     for (const one of this.items) {
       if (one.state !== "lies") this.hear({ what: one.side === "left" ? "metal" : "weight", mg: one.mg });
       Object.assign(one, { waits: 0, above: 0, speed: 0, seen: 1, state: "lies" });
     }
-    if (this.gone) this.gone.way = 1;
+    if (this.gone && this.gone.way < 1) {
+      this.gone.way = 1;
+      this.hear({ what: "over", mg: this.gone.items.reduce((sum, one) => sum + one.mg, 0) });
+    }
     this.load();
     this.beam.rest();
-    this.turn += 1;
+    if (moves) this.turn += 1; // Or a page that stands still would be drawn again for ever.
     this.isLevel();
   }
 }

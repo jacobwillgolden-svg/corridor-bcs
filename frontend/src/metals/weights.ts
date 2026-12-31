@@ -46,7 +46,9 @@ export function pieces(metal: Metal, { grams, unit }: Pick<Weight, "grams" | "un
   for (const [name, mg] of kinds) {
     for (; left >= mg - 0.6; left -= mg) lumps.push({ name: `${metal}-${name}`, mg, size: 1 }); // What came over the wire is rounded to a milligram.
   }
-  return left >= 1 ? [...lumps, ...grains(metal, Math.round(left))] : lumps;
+  if (left >= 1) lumps.push(...grains(metal, Math.round(left)));
+  lumps[0].mg += whole - lumps.reduce((sum, one) => sum + one.mg, 0); // An ounce isn't a whole number of milligrams, and the beam would feel it.
+  return lumps;
 }
 
 /** "10 g" and "7.776 g": no zeros that say nothing. */

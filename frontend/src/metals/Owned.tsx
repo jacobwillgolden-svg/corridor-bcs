@@ -19,7 +19,7 @@ function One({ metal, held }: { metal: Metal; held: NonNullable<Held[Metal]> }) 
             </span>
             {held.worth === null ? null : <span className="metal-worth">worth <span aria-hidden="true">{dollars(Math.round(worth * 100) / 100)}</span><span className="sr-only">{dollars(held.worth)}</span> today</span>}
           </>
-        ) : <span className="metal-worth">none yet</span>}
+        ) : <span className="metal-worth">none</span>}
       </dd>
     </>
   );

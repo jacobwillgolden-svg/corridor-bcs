@@ -357,7 +357,7 @@ class CallSession:
                 }
             )
             if metals.ON:
-                await self.transport.send_event(metals.NOTHING_YET)
+                await self.transport.send_event(metals.EMPTY)
             self.log.add(self.call_id, "stage", {"stage": self.policy.stage})
             self._start(self._greet())
             browser = asyncio.create_task(self._from_browser())

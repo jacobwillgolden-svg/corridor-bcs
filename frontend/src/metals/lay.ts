@@ -10,9 +10,11 @@ export type Thing = {
   shadow: { size: [number, number]; foot: [number, number] };
 };
 export const THINGS = listed.things as unknown as Record<string, Thing>;
-export const PER_MM = listed.perMm; // Pixels of the picture for a millimetre, in the pans of the balance.
+/** Metal and weights are true to size against each other. All of them are shown a little larger than the pans would have it, or 10 grams would be a crumb. */
+const SHOWN = listed.shown;
+const PER_MM = listed.perMm * SHOWN; // Pixels of the picture for a millimetre, in the pans of the balance.
 const FLAT = 0.424, UP = 0.906; // How much is left of a depth and of a height, looking 25 degrees down.
-const ROOM = 38; // As far from the middle as something can stand in the pan, in millimetres.
+const ROOM = 40 / SHOWN; // As far from the middle as something can reach in the pan, in millimetres.
 
 /** Something in a pan. `x` and `y`: pixels from the pan's middle. `high`: how far up it lies on what is below it. */
 export type Lies = { key: string; name: string; mg: number; size: number; x: number; y: number; high: number };
@@ -23,7 +25,7 @@ function places(all: { reach: number; likes: Spot }[]): Spot[] {
   const taken: (Spot & { reach: number })[] = [];
   return all.map(({ reach, likes }) => {
     let best: Spot = likes, least = Infinity;
-    const far = Math.max(0, ROOM + 2 - reach);
+    const far = Math.max(0, ROOM - reach);
     for (let ring = 0; ring <= 12; ring++) for (let i = 0; i < (ring ? 36 : 1); i++) {
       const a = (i / 36) * 2 * Math.PI, r = (far * ring) / 12, spot = { x: r * Math.cos(a), back: r * Math.sin(a) };
       const over = taken.reduce((sum, one) => sum + Math.max(0, one.reach + reach + 0.6 - Math.hypot(one.x - spot.x, one.back - spot.back)), 0);
@@ -45,7 +47,7 @@ export function inTheRightPan(mg: number): Lies[] {
   const reach = names.map((name) => THINGS[name].mm[0] / 2);
   // The tall ones at the back, or nobody would see what stands behind them.
   const spots = places(all.map((one, i) => ({ reach: reach[i], likes: one >= 50_000 ? { x: i % 2 ? 14 : -12, back: 14 } : one >= 1000 ? { x: i % 2 ? 10 : -10, back: -6 } : { x: i % 2 ? 8 : -8, back: -24 } })));
-  return all.map((one, i) => ({ key: `${i}:${one}`, name: names[i], mg: one, size: 1, ...pixels(spots[i]), high: 0 }));
+  return all.map((one, i) => ({ key: `${i}:${one}`, name: names[i], mg: one, size: SHOWN, ...pixels(spots[i]), high: 0 }));
 }
 
 const HIGHEST: Record<string, number> = { loaf: 3, round: 10, bar: 5, grains: 1 };
@@ -65,7 +67,7 @@ export function inTheLeftPan(metal: Metal, weight: Weight): Lies[] {
   }));
   return piles.flatMap(({ name, lumps }, p) => lumps.map(({ lump, i }, on) => {
     const at = pixels(spots[p]);
-    return { key: `${i}:${name}`, name, mg: lump.mg, size: lump.size, x: at.x + (on ? nudge(i, 0.9) : 0), y: at.y + (on ? nudge(i + 7, 0.4) : 0), high: on * THINGS[name].mm[2] * PER_MM * UP };
+    return { key: `${i}:${name}`, name, mg: lump.mg, size: lump.size * SHOWN, x: at.x + (on ? nudge(i, 0.9) : 0), y: at.y + (on ? nudge(i + 7, 0.4) : 0), high: on * THINGS[name].mm[2] * PER_MM * UP };
   }));
 }
 

@@ -10,7 +10,7 @@ export type Trade = {
   metal: Metal | null;
   buys: boolean | null; // Null: they haven't said.
   weight: Weight | null;
-  /** asked: it lies on the balance. priced: with a price, and the weights on the other side. refused: a limit or the balance is in the way. */
+  /** asked: it lies on the balance. priced: with a price, and the weights on the other side. refused: a limit or their account is in the way, or they let it go. */
   state: "asked" | "priced" | "refused" | "done";
   price: Price | null;
   amount: number;
@@ -60,7 +60,8 @@ export function after(desk: Desk, event: Said): Desk {
     if (same(trade, metal, buys, weight) && trade!.state !== "done" && trade!.state !== "refused") return desk;
     return { ...desk, trade: { metal, buys, weight, state: "asked", price: null, amount: 0, fee: 0, total: 0, far: false } };
   }
-  if (event.type === "dropped") return trade?.state === "priced" ? { ...desk, trade: { ...trade, state: "asked", price: null, far: false } } : desk;
+  // What they want instead has been said before this. If they haven't said any, they let it go, and it's taken off the balance.
+  if (event.type === "dropped") return trade?.state === "priced" ? { ...desk, trade: { ...trade, state: "refused", price: null, far: false } } : desk;
   if (event.type !== "tool") return desk;
   const held = heldOf(result.metals) ?? desk.held;
   switch (name) {

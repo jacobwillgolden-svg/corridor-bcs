@@ -225,7 +225,7 @@ export default function App() {
   const row = offered ? "offer" : quote && quoteLife === "expired" ? "ranOut" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
   const metals = useMetals(onCall), Metal = metals.rest, inMetal = isMetal(quote?.coin);
   const usual = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row];
-  const toSay = metals.traded ? metalToSay(row, inMetal, quote?.kind === "sell_coin", mode === "live", usual) : usual;
+  const toSay = metals.traded ? metalToSay(row, quote?.coin ?? "", quote?.kind === "sell_coin", mode === "live", usual) : usual;
   const [allSaid, setAllSaid] = useState(""); // The row whose last lines a phone shows too.
   const quoteState: QuoteState =
     quoteLife !== "live" ? quoteLife : gates.held ? "held" : waits && ready ? "ready" : "open";
