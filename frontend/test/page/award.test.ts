@@ -146,3 +146,15 @@ inBrowser("on a good line the hall's picture is asked for with the rest of the p
   assert.match(hall[0], /first-wide-.*avif/);
   assert.ok(asked.indexOf(hall[0]) < asked.findIndex((path) => /\/Rest-|\/Clocks-/.test(path)), "it came after the page below");
 });
+
+inBrowser("when a part of the page fails, the hall stays, it's said out loud, and the page can be loaded again", async (open) => {
+  const page = await open();
+  await settles(page, () => (document.documentElement.dataset.up === "" ? "" : "the page isn't up"), undefined, 8);
+  await pause(600);
+  await page.evaluate(() => { (window as any).ResizeObserver = class { constructor() { throw new Error("broken for the test"); } }; });
+  await page.click(".start-row .primary");
+  await settles(page, () => (/desk closed for a moment/.test(document.querySelector("main [role=alert] h1")?.textContent ?? "") ? "" : "nothing is said"));
+  await settles(page, () => (document.querySelector<HTMLImageElement>(".page-broken .first.here")?.naturalWidth ? "" : "no hall"));
+  await page.click(".page-broken .primary");
+  await settles(page, () => (/Start a call/.test(document.querySelector(".start-row .primary")?.textContent ?? "") ? "" : "the page isn't loaded again"), undefined, 6);
+});

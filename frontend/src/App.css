@@ -836,8 +836,15 @@ select {
   }
 }
 
-.page-broken {
-  max-width: 34rem;
-  margin: 20vh auto;
-  padding: 0 24px;
+/* A part of the page has failed: the same hall, with nobody behind the counter. The headline's own font holds the letters of that one alone. */
+.page-broken h1:not(.sr-only) {
+  max-width: 11em;
+  font-family: var(--font);
+  font-size: clamp(2.2rem, 4.2vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.page-broken .hero-line {
+  color: var(--text);
 }
