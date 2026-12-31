@@ -1,0 +1,34 @@
+diff --git a/frontend/src/hall/gates.ts b/frontend/src/hall/gates.ts
+index 572b7b4..c9f1d7e 100644
+--- a/frontend/src/hall/gates.ts
++++ b/frontend/src/hall/gates.ts
+@@ -30,6 +30,9 @@ export const STOPS: Record<string, [gate: number, why: string]> = {
+   "Three tries didn't match, so a person takes over.": [0, "no match"],
+   "That's over this account's limit.": [1, "over the limit"],
+   "There isn't enough in the account for that and the fee.": [1, "not enough there"],
++  "The balance is short, so he offers the bank, which takes days.": [1, "not enough there"],
++  "The wallet is short of that coin, so he offers to swap another one first.": [1, "not enough there"],
++  "The wallet is short of that coin, so he offers to buy some first.": [1, "not enough there"],
+   "Ten dollars' worth is the smallest amount.": [1, "too small"],
+   "That isn't an amount we can send.": [1, "not an amount"],
+   "That amount isn't the one on the quote.": [1, "not as quoted"],
+diff --git a/frontend/test/gates.test.ts b/frontend/test/gates.test.ts
+index 0d262a9..f9b96bb 100644
+--- a/frontend/test/gates.test.ts
++++ b/frontend/test/gates.test.ts
+@@ -83,3 +83,15 @@ test("each reason for a red seal is one the server gives", async () => {
+     assert.ok(gate >= 0 && gate < 5 && why.length <= 16, why);
+   }
+ });
++
++test("too little money or too few coins stop at the second gate, also when he offers another way", async () => {
++  const shown = await readFile(new URL("../../backend/app/shown.py", import.meta.url), "utf8");
++  const offers = [...shown.matchAll(/"(?:bank|swap|buy)": "([^"]+)"/g)].map((one) => one[1]);
++  assert.equal(offers.length, 3, "shown.py names them otherwise now");
++  const priced = afterTool(afterTool(SHUT, { name: "verify_caller", result: { allowed: true } }), { name: "get_quote", result: { allowed: true } });
++  for (const reason of offers) {
++    const now = afterTool(priced, { name: "prepare_transfer", result: { allowed: false }, reason });
++    assert.equal(gateWords(now), "Stopped at gate 2: not enough there");
++    assert.deepEqual(seals(now), ["yes", "no", "pale", "pale", "pale"]);
++  }
++});

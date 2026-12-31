@@ -6,6 +6,7 @@ import "./hall/hall.css";
 import "./call/call.css";
 import "./call/his-voice.css";
 import "./ui/hand.css";
+import "./broken.css";
 
 /** Takes over the first screen, which the build has written into the page already. */
 export function start() {

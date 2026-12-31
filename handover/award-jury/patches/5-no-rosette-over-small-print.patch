@@ -1,0 +1,28 @@
+diff --git a/frontend/src/note/note.ts b/frontend/src/note/note.ts
+index fbd239c..4cef278 100644
+--- a/frontend/src/note/note.ts
++++ b/frontend/src/note/note.ts
+@@ -131,10 +131,13 @@ export function banknote(paper: HTMLElement): Note | null {
+   const lines = Object.assign(document.createElement("canvas"), { className: "note-lines", ariaHidden: "true" });
+   const figures = Object.assign(document.createElement("canvas"), { className: "note-figures", ariaHidden: "true" });
+   const size = () => ({ width: paper.clientWidth, height: paper.clientHeight });
++  const large = () => !!paper.querySelector(".quote-done, .quote-amount");
++  /** The rosette stands beside the large sum. Without one there is small print in its place, up to the edge. */
+   const all = ({ width, height }: { width: number; height: number }) => {
+     const [x, y, radius] = width < 380 ? [width - 52, 64, 42] : [width - 60, 76, 52];
+-    return { width, height, waves: WAVES, mouth: [x, y] as const, lines: [...fibres(width, height), ...rosette(x, y, radius), ...border(width, height)] };
++    return { width, height, waves: WAVES, mouth: [x, y] as const, lines: [...fibres(width, height), ...((had = large()) ? rosette(x, y, radius) : []), ...border(width, height)] };
+   };
++  let had = false;
+   let now = size();
+   const field = waveField(lines, all(now));
+   if (!field) return null;
+@@ -151,7 +154,7 @@ export function banknote(paper: HTMLElement): Note | null {
+   const print = () => {
+     asked = 0;
+     const next = size();
+-    if (next.width !== now.width || next.height !== now.height) field.draw(all((now = next)));
++    if (next.width !== now.width || next.height !== now.height || had !== large()) field.draw(all((now = next)));
+     const sum = paper.querySelector<HTMLElement>(".quote-done, .quote-amount");
+     const words = sum ? (sum.querySelector<HTMLElement>("[aria-hidden]") ?? sum).textContent ?? "" : "";
+     const g = figures.getContext("2d")!, dots = min(devicePixelRatio, 3);

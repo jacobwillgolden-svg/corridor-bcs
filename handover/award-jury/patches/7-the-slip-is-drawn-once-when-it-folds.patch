@@ -1,0 +1,12 @@
+diff --git a/frontend/src/note/note.ts b/frontend/src/note/note.ts
+index fbd239c..bbd907a 100644
+--- a/frontend/src/note/note.ts
++++ b/frontend/src/note/note.ts
+@@ -150,4 +150,7 @@ export function banknote(paper: HTMLElement): Note | null {
+   let cut = "", asked = 0;
++  /** The slip is folding or unfolding: its height changes in every frame, and each time all its lines would be laid out again. */
++  const folds = () => paper.getAnimations().some((one) => one.playState === "running" && !(one instanceof CSSTransition) && !(one instanceof CSSAnimation));
+   const print = () => {
+     asked = 0;
++    if (folds()) return again(); // Once, when it lies still. Until then its lines go up and down with it.
+     const next = size();
