@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CURRENCIES } from "../src/countries.ts";
 import { matrixTo } from "../src/hall/flat.ts";
-import { BUNDLES, counted, dollarName, DOLLARS, fan, OTHERS } from "../src/hall/notes.ts";
+import { BUNDLES, counted, dollarName, DOLLARS, fan, IN_FRONT, inDrawer, OTHERS } from "../src/hall/notes.ts";
 
 const root = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 /** What the words under the notes add up to. */
@@ -68,4 +68,12 @@ test("a flat sheet lies with its corners where they belong", () => {
     const at = [(m[0] * x + m[4] * y + m[12]) / w, (m[1] * x + m[5] * y + m[13]) / w];
     assert.ok(Math.hypot(at[0] - corners[i][0], at[1] - corners[i][1]) < 0.5, `corner ${i} is at ${at}`);
   });
+});
+
+test("the drawer of the cash register opens only on a picture that is the sum", () => {
+  for (const [sum, what] of [[1, "1"], [20, "20"], [100, "100"], [300, "three"], [1000, "bundle"], [4000, "bundle"]] as const) assert.equal(inDrawer(sum), what);
+  for (const sum of [0, 2, 40, 120, 400, 482, 1240, 2500.5, 20.5]) assert.equal(inDrawer(sum), "", `${sum}`);
+  const [back, ...rest] = fan(250, 40, IN_FRONT, 2.2);
+  assert.equal(back.worth, 50);
+  assert.ok(rest.every(({ at }) => at[0] - back.at[0] >= 40), "its number is in sight at the left");
 });

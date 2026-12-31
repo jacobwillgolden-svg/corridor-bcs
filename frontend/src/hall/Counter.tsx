@@ -11,9 +11,10 @@ import { light as lightOf, type Gates, type Light } from "./gates";
 import { Draft } from "./Draft";
 import { Folded } from "./Folded";
 import { IdCard, type Customer, type Where } from "./IdCard";
-import { counted, dollarName, fan, OTHERS, type Note } from "./notes";
+import { counted, dollarName, fan, IN_FRONT, inDrawer, OTHERS, type Note } from "./notes";
 import { Piece } from "./Piece";
 import places from "./places.json";
+import { Register } from "./Register";
 import { DARK, LIT, LIT_TOP, SUN } from "./pictures";
 import { Tube } from "./Tube";
 
@@ -45,6 +46,7 @@ const besideCoin = (on: OnCounter) => (on.kind && on.kind !== "swap_coin" ? fan(
 
 /** Notes for dollars that go abroad, the banker's balance and one note for a coin. */
 function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
+  const wide = useWide();
   if (on.kind) {
     const away = on.kind === "sell_coin" || on.kind === "swap_coin" ? on.fromCoin || on.coin : on.coin;
     return (
@@ -58,7 +60,7 @@ function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
   const lit = sun ? "-sun" : "";
   return (
     <>
-      {fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}${lit}`} at={at} />)}
+      {PIECES.register && wide ? null : fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}${lit}`} at={at} />)}
       {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} /> : null}
       {!other && on.country && PIECES.draft ? <Draft key={on.country} country={on.country} sum={on.receives.toLocaleString("en-US", { minimumFractionDigits: on.receives % 1 ? 2 : 0, maximumFractionDigits: 2 })} money={CURRENCIES[on.country]} sun={sun} /> : null}
     </>
@@ -108,7 +110,8 @@ function Counted({ sum, notes }: { sum: number; notes: { file: string }[] }) {
 export type Card = { who: Customer; where: Where; onPush: () => void };
 export function Counter({ onCall, gates, on, card, swings, onHere }: { onCall: boolean; gates: Gates; on: OnCounter | null; card: Card; swings: boolean; onHere: () => void }) {
   const wide = useWide();
-  const light = lightOf(gates);
+  const register = PIECES.register && wide; // A phone hasn't the height for it.
+  const till = register && !on?.kind, light = till && lightOf(gates) === "dollars" ? "rate" : lightOf(gates); // The register's own shadow would cover the light in front of it.
   const notes = on && !on.kind ? on : null;
   const single = on ? besideCoin(on) : [];
   return (
@@ -119,14 +122,20 @@ export function Counter({ onCall, gates, on, card, swings, onHere }: { onCall: b
         <>
           {on ? <Money on={on} /> : null}
           <Sun light={light} on={on} />
+          {register && (gates.known || on) ? (
+            <div className={`till${till ? "" : " away"}`}>
+              <Register till={!on || on.kind ? "shut" : on.state === "sent" ? "paid" : "open"} sum={on && !on.kind ? on.dollars : 0} />
+              {notes && !inDrawer(notes.dollars) ? fan(notes.dollars, 40, IN_FRONT, 2.2).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}`} at={at} style={notes.state === "sent" ? { opacity: 0 } : undefined} />) : null}
+            </div>
+          ) : null}
           {PIECES.card ? <IdCard {...card} phone={!wide} still={!swings} /> : null}
           <Folded on={on} />
           <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} />
           {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
           {on && single.length ? <p className="note-names"><span /><Counted sum={on.dollars} notes={single} /></p> : null}
           {notes ? (
-            <p className="note-names">
-              <Counted sum={notes.dollars} notes={fan(notes.dollars)} />
+            <p className={`note-names${register ? " by-till" : ""}`}>
+              {register && notes.state === "sent" ? <span /> : <Counted sum={notes.dollars} notes={fan(notes.dollars)} />}
               <span>{(notes.country && OTHERS[notes.country]?.name) || (PIECES.draft ? "Banker's draft, made up" : "")}</span>
             </p>
           ) : null}

@@ -39,6 +39,15 @@ export const OTHERS: Partial<Record<Country, Note>> = {
   "United Kingdom": { file: "gbp-20pounds-1838-front", name: "20 pounds, 1838", at: [1457, 744, 318, 104] },
 };
 
+/** The same places in front of the cash register, a little to the left. */
+export const IN_FRONT: Record<string, At> = Object.fromEntries([...DOLLARS, ...BUNDLES].map(({ file, at: [left, top, width, height] }) => [file, [left - 96, top + 50, width, height]]));
+
+/** Which picture of the open drawer holds exactly this sum, if there is one: one note, a few hundreds or a bundle of them. */
+export function inDrawer(sum: number): string {
+  if (sum >= 1000) return sum % 100 ? "" : "bundle";
+  return { 300: "three", 100: "100", 50: "50", 20: "20", 10: "10", 1: "1" }[sum] ?? "";
+}
+
 /** How many of each note make the sum. Cents stay over. */
 function change(sum: number): { note: (typeof DOLLARS)[number]; many: number }[] {
   let left = Math.floor(sum + 1e-6);
@@ -54,8 +63,9 @@ const STACK = 7;
 const BANDED = 8; // From so many hundreds on they're a bundle.
 const HORIZON = 655; // From a note's place up to where the counter would end. What lies further back is smaller by as much.
 
-/** The dollar notes that make a sum, from the lowest up: the hundreds in front, the small ones behind them. At most `room` px upwards. */
-export function fan(sum: number, room = 92, places?: Record<string, At>): { file: string; worth: number; at: At }[] {
+/** The dollar notes that make a sum, from the lowest up: the hundreds in front, the small ones behind them. At most `room` px upwards, and
+ *  `aside` times as far to the left. */
+export function fan(sum: number, room = 92, places?: Record<string, At>, aside = 0.55): { file: string; worth: number; at: At }[] {
   const piles = change(sum).reverse().flatMap(({ note, many }) => (many > LOOSE ? [{ note, many: Math.min(many, STACK) }] : Array.from({ length: many }, () => ({ note, many: 1 }))));
   const step = Math.min(room / 2, room / Math.max(1, piles.length - 1));
   const hundreds = Math.floor(sum / 100 + 1e-6);
@@ -68,7 +78,7 @@ export function fan(sum: number, room = 92, places?: Record<string, At>): { file
     const [left, top, width, height] = places?.[file] ?? at;
     return Array.from({ length: many }, (_, i) => ({
       file, worth,
-      at: [left - back * 0.55 + (many > 1 ? ((i * 5) % 7) - 3 : 0), top + height * (1 - size) - back - i * 2.4, width * size, height * size].map((x) => Math.round(x * 10) / 10) as unknown as At,
+      at: [left - back * aside + (many > 1 ? ((i * 5) % 7) - 3 : 0), top + height * (1 - size) - back - i * 2.4, width * size, height * size].map((x) => Math.round(x * 10) / 10) as unknown as At,
     }));
   });
 }

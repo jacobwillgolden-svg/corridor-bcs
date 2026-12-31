@@ -4,7 +4,7 @@ import places from "./places.json";
 type At = readonly number[]; // Left, top, width and height in the picture.
 const PLACES: Record<string, At> = places.at;
 
-const FILES = import.meta.glob<string>("./pictures/{notes,tube,balance}/*", { query: "?no-inline", import: "default", eager: true });
+const FILES = import.meta.glob<string>("./pictures/{notes,tube,balance,register}/*", { query: "?no-inline", import: "default", eager: true });
 const file = (name: string, kind: "avif" | "webp") => FILES[`./pictures/${name}.${kind}`];
 /** Whether there is a picture of it: the page goes without the ones that nobody has drawn. */
 export const drawn = (name: string) => !!file(name, "webp");
