@@ -166,7 +166,7 @@ export function Scale({ said, gates, state, still, busy }: { said: Said[]; gates
   const [heard, setHeard] = useState({ lies: false, level: false, over: false });
   const [weighs, setWeighs] = useState(0); // Milligrams of brass in the right pan.
   const less = useReducedMotion();
-  const here = !!trade;
+  const here = !!trade && gates.known; // Until he knows who is calling, the customer's cards lie there, and he asks for them.
 
   const works = useRef<Works | null>(null);
   works.current ??= new Works(({ what, mg }) => {
@@ -365,7 +365,7 @@ export function Scale({ said, gates, state, still, busy }: { said: Said[]; gates
 
   const works_ = works.current;
   const shown: Shown = { works: works_, items: works_.items, place, paid: trade?.buys && (priced || done) ? { sum: trade.total, gone: done } : null };
-  const news = inWords(desk, heard);
+  const news = here ? inWords(desk, heard) : "";
   const price = trade?.price ?? (desk.price && desk.price.metal === trade?.metal ? desk.price : null);
   const brass = weighs ? inGrams(weighs) : "";
   const last = useRef<(typeof SUN)[number]>(SUN[0]);

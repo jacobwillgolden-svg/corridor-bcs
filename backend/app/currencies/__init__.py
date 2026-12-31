@@ -184,6 +184,15 @@ def claim(state: CallState, sentence: str) -> tuple[str, str]:
     return claims.check(state, sentence)
 
 
+def from_one_to_the_other(sentence: str) -> str:
+    """Asked of the whole sentence, before what is right about gold is taken out of it."""
+    if not ON:
+        return ""
+    from app.currencies import claims
+
+    return claims.from_one_to_the_other(sentence)
+
+
 def wrong_claim(state: CallState, said: list[str]) -> tuple[str, str] | None:
     """The same for a model that doesn't lead, or the script: the first that can't be said."""
     from app.guard import FIXED_LINE

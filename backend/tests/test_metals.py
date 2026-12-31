@@ -11,7 +11,7 @@ from fractions import Fraction
 import httpx
 import pytest
 
-from app import coins, hearing, lead, metals, said_before, seed, shown, stock
+from app import coins, currencies, hearing, lead, metals, said_before, seed, shown, stock
 from app.calls import drop_call, register_call, run_payment_tool
 from app.clock import FakeClock
 from app.config import AFTER_NO, CLEAR_YES
@@ -734,6 +734,7 @@ def test_each_gate_has_an_event_of_its_own(call):
 
 def test_with_the_switch_off_nothing_is_left_of_it(monkeypatch):
     monkeypatch.setattr(metals, "ON", False)
+    monkeypatch.setattr(currencies, "ON", False)  # It has rules of its own around these.
     monkeypatch.delitem(lead.NEW_TOOLS, TOOL, raising=False)  # There since the start, when the whole suite runs with the switch on.
     state = register_call("off")
     try:

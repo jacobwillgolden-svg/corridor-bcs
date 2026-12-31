@@ -154,6 +154,16 @@
   opacity: 0;
 }
 
+/* The customer's cards lie where it stands. He has seen them by then. */
+[data-depth="card"] {
+  transition: opacity 0.4s var(--ease);
+}
+
+.hall[data-metal] [data-depth="card"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ---------- The light ---------- */
 
 /* As hall/hall.css has it for what lies flat: a window on to the same things in the sun. */

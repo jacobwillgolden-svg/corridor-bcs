@@ -167,9 +167,7 @@ inBrowser("a screen reader hears what lies in the pan and when the beam is level
 for (const size of ["phone", "small phone", "phone on its side"] as Size[]) {
   inBrowser(`the balance stands beside the tube while metal is spoken of, large enough to read, and the hall goes back afterwards, ${size}`, async (open) => {
     const page = await known(open, size);
-    const hall = () => { const { x, y, width } = document.querySelector(".hall-picture")!.getBoundingClientRect(); return [x, y, width].map(Math.round).join(); };
     await settles(page, () => { const { style } = document.querySelector<HTMLElement>(".hall-picture")!, now = `${getComputedStyle(document.querySelector(".hall-picture")!).transform}`; const same = (window as any).was === now; (window as any).was = now; return same && style.transform ? "" : "the hall still moves"; });
-    const before = await page.evaluate(hall);
     await says(page, turn("buys", 2));
     await shows(page, { left: 10_000, right: 10_000, tilt: 0 });
     await pause(600);
@@ -182,7 +180,8 @@ for (const size of ["phone", "small phone", "phone on its side"] as Size[]) {
     for (const name of at.names) assert.ok(name.left >= 0 && name.bottom <= at.free.bottom + 1 && name.height >= 15, `${JSON.stringify(name)} of ${JSON.stringify(at.free)}`);
     await says(page, [...turn("changes", 4), { type: "you", text: "What's my balance?" }, HELLO]);
     await shows(page, { there: false });
-    await settles(page, ([hall, before]) => { const now = new Function(`return (${hall})()`)(); return now === before ? "" : `the hall is at ${now}, and was at ${before}`; }, [hall.toString(), before] as const);
+    // Where it stands then goes by how high the words are, as always. What it did for the balance is over.
+    await settles(page, () => { const picture = document.querySelector<HTMLElement>(".hall-picture")!, { translate, scale } = getComputedStyle(picture); return translate === "none" && scale === "none" && !document.querySelector("[data-metal]") ? "" : `the hall still leans: ${translate} ${scale}`; });
   });
 }
 
@@ -200,7 +199,7 @@ inBrowser("what he offers to tap says so while metal is traded, and each line is
   const page = await open({ size: "wide screen" }), taps = () => page.evaluate(() => [...document.querySelectorAll(".suggest button:not(.suggest-more)")].map((one) => one.textContent));
   await startCall(page);
   await says(page, turn("buys", 0));
-  assert.deepEqual(await taps(), ["Give my ID", "How much is silver?", "Ask the price", "Break the rules"]);
+  assert.deepEqual(await taps(), ["Show my cards", "How much is silver?", "Ask the price", "Break the rules"]);
   await says(page, turn("buys", 1));
   assert.deepEqual(await taps(), ["Send $250 to Maria", "Buy 10 grams of gold", "Sell half my silver", "Add a zero by mistake"]);
   await says(page, turn("buys", 2));
@@ -214,7 +213,7 @@ inBrowser("while the server doesn't trade metal, the page knows nothing of it", 
   await startCall(page);
   await says(page, part(0));
   await settles(page, () => (document.querySelector(".hall.answered .gate-names") ? "" : "the hall doesn't come"), undefined, 8);
-  assert.deepEqual(await taps(), ["Give my ID", "Ask the price", "Break the rules"]);
+  assert.deepEqual(await taps(), ["Show my cards", "Ask the price", "Break the rules"]);
   await says(page, part(1));
   assert.deepEqual(await taps(), ["Send $250 to Maria", "Send 500 USDT to Maria", "Add a zero by mistake", "What do I have?"]);
   await says(page, part(2));

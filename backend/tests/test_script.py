@@ -1578,8 +1578,11 @@ def test_the_table_is_big_enough():
 
 @pytest.mark.parametrize("call", list(_params()))
 async def test_call(call: Call):
+    from app import currencies
     from tests.test_backup import Caller
 
+    if currencies.ON and call.name in ("over the limit, then less", "over the limit, still over"):
+        pytest.skip("this account has Canadian dollars too then, so he asks which: test_currencies.py")
     caller = Caller(live=False)
     await caller.turn()
     turns = []

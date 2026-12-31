@@ -37,9 +37,21 @@ _CASH = re.compile(r"\b(?:cash|banknotes?|notes|atm|withdraw\w*|deliver\w*|pick(
 _INTEREST = re.compile(r"\b(?:earns?|interest|yield|insured|guaranteed|fdic|vault)\b", _I)
 _NO_FEE = re.compile(r"\b(?:no|without(?: a| any)?|zero|free of|waiv\w+) (?:\w+ )?(?:fees?|charges?|commission)\b|\bfee[- ]free\b|\b(?:costs? (?:you )?nothing|(?:is|'s) free|doesn't cost (?:you )?(?:anything|a (?:thing|cent)))\b", _I)
 _EXCHANGE_FEE = re.compile(r"\b(?:no|without(?: an?| any)?|zero) exchange(?: fees?| charge| cost)?(?: and no (?:exchange )?fees?)?\b|\bnothing (?:to|gets|is) exchanged?\b", _I)
+_AND_NO_OTHER = r"(?:(?!\band\b)[^.?!,;])"  # Within one deed: "you've sold the gold and bought euros" are two.
+_METAL_FOR_IT = re.compile(  # "I've changed your gold into euros." From the one to the other it always goes by way of dollars, so nobody has ever done that here.
+    rf"\b(?:exchanged|changed|converted|swapped|turned|sold|traded)\b{_AND_NO_OTHER}{{0,40}}\b(?:gold|silver)\b{_AND_NO_OTHER}{{0,16}}\b(?:into|for|to)\b{_AND_NO_OTHER}{{0,24}}{MARK}|"
+    rf"\b(?:exchanged|changed|converted|swapped|turned|sold|traded)\b{_AND_NO_OTHER}{{0,40}}{MARK}{_AND_NO_OTHER}{{0,16}}\b(?:into|for|to)\b{_AND_NO_OTHER}{{0,24}}\b(?:gold|silver)\b|"
+    rf"\b(?:bought|purchased|got)\b{_AND_NO_OTHER}{{0,40}}\b(?:gold|silver)\b{_AND_NO_OTHER}{{0,16}}\b(?:with|for|from|out of)\b{_AND_NO_OTHER}{{0,16}}{MARK}", _I
+)
 _FOREIGN = "said a sum or a rate of foreign money that no tool gave"
 _BALANCE = "said a balance that does not match this account"
 _SENT = "said a transfer was sent before the state machine confirmed it"
+
+
+def from_one_to_the_other(sentence: str) -> str:
+    """Why it can't be said that gold has become euros, or euros gold."""
+    text = ears.plain(sentence)
+    return _SENT if not text.endswith("?") and _METAL_FOR_IT.search(text) and not _NOT_SO.search(text) else ""
 
 
 def check(state: CallState, sentence: str) -> tuple[str, str]:
@@ -70,6 +82,8 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
         return "", sentence
     if not asks and not done and foreign and _GOT.search(text) and any(each.number is not None for each in foreign) and not _NOT_SO.search(text):
         return _SENT, sentence
+    if why := from_one_to_the_other(text):
+        return why, sentence
     if not asks and (did := _DID.search(text)) and not _NOT_SO.search(text) and not (_has_been_done(state, did[0], foreign) or _of_a_transfer(state, foreign)):
         return _SENT, sentence
     if not asks and (advice := _ADVICE.search(text) or _ADVISES.search(text)) and not _BEFORE_IT.search(text[: advice.start()]):

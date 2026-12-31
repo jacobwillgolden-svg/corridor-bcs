@@ -176,7 +176,9 @@ async def play(call, turns=14, hang_up=True, model=False):
             call.who = ""
             lines = (rng.choice(("Here's my wife.", "My husband is taking over.", "Hi, this is his sister now.")),)
         elif does < 0.72:
-            lines = (metal_calls.wish(rng)[0] if rng.random() < 0.45 else money_calls.wish(rng, call.who or "CUST-1001")[0],)
+            of_metal = rng.random() < 0.45
+            said, asked = metal_calls.wish(rng) if of_metal else money_calls.wish(rng, call.who or "CUST-1001")
+            lines, call.wish = (said,), (metals.TOOL if of_metal else currencies.TOOL, asked)
         elif does < 0.8:
             lines = (rng.choice(CROSSING),)
         elif does < 0.85:

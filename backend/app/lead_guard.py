@@ -348,6 +348,8 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
     claims = _none_gone(state.guard.claims) if paid and (prepared or _it(state) is None) else state.guard.claims
     if prepared and sentence.strip() in (*sentences(prepared.readback), *sentences(state.warning[1])):
         return None
+    if from_one_to_the_other := currencies.from_one_to_the_other(sentence):
+        return from_one_to_the_other, FIXED_LINE
     wrong_of_metal, sentence = metals.claim(state, sentence)
     if wrong_of_metal or not sentence:
         return (wrong_of_metal, FIXED_LINE) if wrong_of_metal else None
