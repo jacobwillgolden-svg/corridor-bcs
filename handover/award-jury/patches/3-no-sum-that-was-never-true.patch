@@ -1,0 +1,51 @@
+diff --git a/frontend/src/ui/motion.ts b/frontend/src/ui/motion.ts
+index 6856c8e..95ea7f1 100644
+--- a/frontend/src/ui/motion.ts
++++ b/frontend/src/ui/motion.ts
+@@ -2,12 +2,15 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+ 
+ export const isStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ 
+-/** Counts up to a number when it changes, so the eye catches that it is new. */
++/** Counts from the old number to the new one when it changes, so the eye catches it. The first one stands there at once: counted up from
++ *  nothing, a slip would say for a moment that $0 was sent. */
+ export function useCount(value: number, ms = 650): number {
+-  const [shown, setShown] = useState(isStill() ? value : 0);
+-  const from = useRef(0);
++  const [shown, setShown] = useState(value);
++  const from = useRef(value);
+   useEffect(() => {
++    if (from.current === value) return;
+     if (isStill()) {
++      from.current = value;
+       setShown(value);
+       return;
+     }
+diff --git a/frontend/test/page/true-sums.test.ts b/frontend/test/page/true-sums.test.ts
+new file mode 100644
+index 0000000..4178a35
+--- /dev/null
++++ b/frontend/test/page/true-sums.test.ts
+@@ -0,0 +1,22 @@
++// From frontend/: npm run test:page
++import assert from "node:assert/strict";
++import { inBrowser, part, pause, says, startCall } from "./page.ts";
++
++inBrowser("the slip never shows a sum that isn't true, not even for a moment", async (open) => {
++  const page = await open({ size: "laptop" });
++  await startCall(page);
++  await says(page, [...part(0), ...part(1)]);
++  await page.evaluate(() => {
++    const seen = ((window as any).seen = new Set<string>());
++    const look = () => {
++      for (const one of document.querySelectorAll(".quote-sum, .quote-done, .quote-amount")) for (const sum of one.textContent!.match(/\$[\d,.]*\d/g) ?? []) seen.add(sum);
++      requestAnimationFrame(look);
++    };
++    look();
++  });
++  await says(page, [...part(2), { type: "read_out", heard: true }]);
++  await pause(900);
++  await says(page, part(3));
++  await pause(900);
++  assert.deepEqual(await page.evaluate(() => [...(window as any).seen]), ["$2,500"]);
++});

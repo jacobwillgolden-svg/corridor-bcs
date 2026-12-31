@@ -1,0 +1,52 @@
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index 01b9964..7615cd0 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -10,7 +10,7 @@ import { Waveform, type WaveHandle } from "./call/Waveform";
+ import type { CallRecord } from "./call-record";
+ import { countryFromName } from "./countries";
+ import {
+-  balancesFromTool, decisionFromStop, decisionFromTool, isStranger, isSwap, offerFromTool, quoteFromTool, readyFromTool,
++  balancesFromTool, coins, decisionFromStop, decisionFromTool, isStranger, isSwap, money, offerFromTool, quoteFromTool, readyFromTool,
+   type Balances, type Decision, type QuoteView, type ReadyView,
+ } from "./decisions";
+ import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
+@@ -221,6 +221,11 @@ export default function App() {
+   const quoteState: QuoteState =
+     quoteLife !== "live" ? quoteLife : gates.held ? "held" : waits && ready ? "ready" : "open";
+ 
++  /** The last transfer once more: to whom it went, and not to whom it goes in an example. */
++  const again = quoteLife === "sent" && quote && ready?.to && !swap
++    ? { label: `Send ${ready.to.split(/\s+/)[0]} ${quote.kind ? coins(quote.coinAmount, quote.coin) : money(quote.amount, "USD").replace(/\.00$/, "")} again`, text: quote.kind ? `Send ${coins(quote.coinAmount, quote.coin)} to ${ready.to}.` : `Send ${quote.amount} dollars to ${ready.to} in ${quote.destination}.` }
++    : null;
++
+   const caption = useMemo(() => {
+     if (said) return { who: "Teller", text: said };
+     if (heard) return { who: "You", text: heard };
+@@ -654,7 +659,7 @@ export default function App() {
+               <p className="sr-only" aria-live="polite">{spoken}</p>
+               {/* A new one each time, or it would stay scrolled to where the last one was. */}
+               <div className={`suggest${allSaid === row ? " suggest-all" : ""}`} key={row}>
+-                {toSay.map(({ label, text }) => {
++                {toSay.flatMap((one) => (one.label !== "Send the same again" ? [one] : again ? [again] : [])).map(({ label, text }) => {
+                   const waits = !yesWaits && tapped.some((line) => line.startsWith(text)); // The ID can have a wish behind it.
+                   return (
+                     // What waits for his answer keeps its place, or a second tap would land on the button beside it.
+diff --git a/frontend/test/page/same-again.test.ts b/frontend/test/page/same-again.test.ts
+new file mode 100644
+index 0000000..d3e3826
+--- /dev/null
++++ b/frontend/test/page/same-again.test.ts
+@@ -0,0 +1,12 @@
++// From frontend/: npm run test:page
++import assert from "node:assert/strict";
++import { inBrowser, part, says, settles, startCall } from "./page.ts";
++
++inBrowser("\"again\" means the transfer that has just gone out", async (open) => {
++  const page = await open({ size: "laptop" });
++  await startCall(page, { mode: "demo" });
++  await says(page, [...part(0), ...part(1), ...part(2), { type: "read_out", heard: true }, ...part(3)]);
++  await settles(page, () => ([...document.querySelectorAll(".suggest button")].some((one) => one.textContent === "Send Maria $2,500 again") ? "" : `there is ${document.querySelector(".suggest")?.textContent}`));
++  await page.click(".suggest button:nth-of-type(2)");
++  assert.equal(await page.evaluate(() => (window as any).desk.sent.at(-1).text), "Send 2500 dollars to Maria Gonzalez in Panama.");
++});

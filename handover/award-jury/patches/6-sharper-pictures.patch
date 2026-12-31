@@ -1,0 +1,78 @@
+diff --git a/frontend/src/hall/first.ts b/frontend/src/hall/first.ts
+index e050c11..84ef34a 100644
+--- a/frontend/src/hall/first.ts
++++ b/frontend/src/hall/first.ts
+@@ -4,5 +4,16 @@ import firstPhoneWebp from "./pictures/first-phone.webp";
+ import firstWide from "./pictures/first-wide.avif";
+ import firstWideWebp from "./pictures/first-wide.webp";
+ 
+-/** The first screen's picture of the hall. */
+-export const FIRST: StillFiles = { phone: [firstPhone, firstPhoneWebp], wide: [firstWide, firstWideWebp] };
++/** As soon as tools/hall_pictures.py has made them out of renders that are large enough. */
++const LARGE = import.meta.glob<string>("./pictures/first-*-large.avif", { query: "?no-inline", import: "default", eager: true });
++const phone = LARGE["./pictures/first-phone-large.avif"], wide = LARGE["./pictures/first-wide-large.avif"];
++
++/** The first screen's picture of the hall. It fills the window, so on a high phone it's wider than the phone. */
++export const FIRST: StillFiles = {
++  phone: [firstPhone, firstPhoneWebp],
++  wide: [firstWide, firstWideWebp],
++  sharp: {
++    phone: phone ? { avif: phone, widths: [720, 1290], sizes: "max(100vw, 58.8svh)" } : undefined, // 720 by 1226.
++    wide: wide ? { avif: wide, widths: [1760, 2880], sizes: "max(100vw, 177.8svh)" } : undefined,
++  },
++};
+diff --git a/frontend/src/ui/Scene.tsx b/frontend/src/ui/Scene.tsx
+index 2e274c3..152aaa3 100644
+--- a/frontend/src/ui/Scene.tsx
++++ b/frontend/src/ui/Scene.tsx
+@@ -3,18 +3,24 @@ import { isStill } from "./motion";
+ import { fetched, line, onceFree } from "./room";
+ 
+ /** A picture for phones and, if it isn't the same, one for wide windows, each as AVIF and as WebP. tools/stills.py makes them. */
+-export type StillFiles = { phone: [avif: string, webp: string]; wide?: [avif: string, webp: string] };
++export type StillFiles = { phone: Pair; wide?: Pair; sharp?: { phone?: Sharp; wide?: Sharp } };
++type Pair = [avif: string, webp: string];
++/** The same picture for a screen that shows two or three dots where others show one. `widths`: of the small file and of this one. `sizes`: how
++ *  wide it stands in the window, which is more than the window where it fills the height. */
++export type Sharp = { avif: string; widths: [small: number, large: number]; sizes: string };
+ 
+ /** What stands in a scene's place until it is drawn, or instead of it. It fades in once it is there, and out when it goes `away`. */
+ export function Still({ files, className = "", alt = "", away = false, onDone }: { files: StillFiles; className?: string; alt?: string; away?: boolean; onDone?: () => void }) {
+   const [here, setHere] = useState(false);
+   const phones = "(max-width: 899px)";
+   const wide = files.wide ?? files.phone;
++  const good = line() === "good"; // The large files are for whoever has the line for them.
++  const avif = (small: string, sharp?: Sharp) => (sharp && good ? { srcSet: `${small} ${sharp.widths[0]}w, ${sharp.avif} ${sharp.widths[1]}w`, sizes: sharp.sizes } : { srcSet: small });
+   return (
+     <picture>
+-      <source media={phones} type="image/avif" srcSet={files.phone[0]} />
++      <source media={phones} type="image/avif" {...avif(files.phone[0], files.sharp?.phone)} />
+       <source media={phones} srcSet={files.phone[1]} />
+-      <source type="image/avif" srcSet={wide[0]} />
++      <source type="image/avif" {...avif(wide[0], files.sharp?.wide)} />
+       <source srcSet={wide[1]} />
+       {/* Without a src of its own: Safari fetches that at once, before the picture has its say. */}
+       <img className={`still ${className}${here && !away ? " here" : ""}`} alt={alt} decoding="async" onLoad={() => (setHere(true), onDone?.())} onError={onDone} />
+diff --git a/tools/hall_pictures.py b/tools/hall_pictures.py
+index f21c224..c893983 100644
+--- a/tools/hall_pictures.py
++++ b/tools/hall_pictures.py
+@@ -15,6 +15,7 @@ FROM = Path(sys.argv[1])
+ LAYERS = FROM / "layers"
+ FRONTEND = Path(__file__).resolve().parent.parent / "frontend/src"
+ OUT, SOFT = FRONTEND / "hall/pictures", FRONTEND / "stills"
++LARGE = {"first-wide": 2880, "first-phone": 1290}  # As in src/hall/first.ts.
+ PHONE = (660, 1880)  # What a phone can ever see of the call's picture, from left to right. As in src/hall/crop.ts.
+ 
+ 
+@@ -32,6 +33,10 @@ OUT.mkdir(exist_ok=True)
+ for name, width, quality in (("first-wide", 1760, 45), ("first-phone", 720, 39)):
+     first = Image.open(FROM / f"{name}.jpg").convert("RGB")
+     save(sized(first, width), name, quality, 62 if "wide" in name else 50)
++    # For a screen that shows two or three dots where others show one, if the render is large enough. Its dots are small, so the quality may be low.
++    if first.width >= LARGE[name]:
++        sized(first, LARGE[name]).save(OUT / f"{name}-large.avif", quality=34, speed=2)
++        print(f"{name}-large {(OUT / f'{name}-large.avif').stat().st_size:,}")
+     sized(first, 32).save(SOFT / f"soft-{name.split('-')[1]}.webp", quality=60, method=6)
+ 
+ # In layers/ too: the clocks' pendulums. Their cases are part of the pictures, and src/hall/Clocks.tsx draws the hands.

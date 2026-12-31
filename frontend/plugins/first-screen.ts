@@ -35,15 +35,24 @@ export function firstScreen(): Plugin {
         const rules = page.flatMap((name) => [...((bundle[name] as Rolldown.OutputChunk).viteMetadata?.importedCss ?? [])]);
         const paths = (names: string[]) => names.map((name) => `/${name}`);
 
+        /** The hall's own picture: for the page without script, and to be fetched early on a good line. */
+        const picture = (name: string, kind: "avif" | "webp") => {
+          const found = Object.keys(bundle).find((one) => one.includes(`/${name}-`) && one.endsWith(`.${kind}`));
+          if (!found) throw new Error(`no ${name}.${kind} in the build`);
+          return `/${found}`;
+        };
+
         const first = entry("index");
         if (first.imports.length) throw new Error(`the first lines of script wait for ${first.imports}`);
         const code = first.code
-          .replace(/\bFILES\b/g, () => `(${JSON.stringify({ call: paths(call), page: paths(page.filter((name) => !call.includes(name))), rules: paths(rules) })})`)
+          .replace(/\bFILES\b/g, () => `(${JSON.stringify({ call: paths(call), page: paths(page.filter((name) => !call.includes(name))), rules: paths(rules), hall: [picture("first-phone", "avif"), picture("first-wide", "avif")] })})`)
           .replaceAll("</script", "<\\/script").trim();
         delete bundle[first.fileName];
 
         const { module } = await runnerImport<typeof import("../src/prerender")>("/src/prerender.tsx", { configFile: false, logLevel: "error" });
         return html
+          .replace("FIRST-WIDE", picture("first-wide", "webp"))
+          .replace("FIRST-PHONE", picture("first-phone", "webp"))
           .replace(/<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/, (_, name: string) => {
             const { source } = bundle[name] as Rolldown.OutputAsset;
             delete bundle[name];
