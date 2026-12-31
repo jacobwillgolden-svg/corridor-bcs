@@ -59,6 +59,7 @@ inBrowser("when the line drops after a yes, the light doesn't reach the other mo
   await says(page, [...part(1), ...part(2), READ_OUT(true), { type: "you", text: "Yes, send it." }]);
   await shows(page, { gates: "YYYY-", light: 1 });
   await page.evaluate(() => (window as any).desk.breaks());
+  await settles(page, () => ((document.querySelector<HTMLElement>(".capsule")?.style.opacity || "0") === "1" ? "" : "the roll doesn't leave the notes"), undefined, 8);
   await pause(1500);
   await shows(page, { gates: "YYYY-", light: 1 });
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".capsule")!).opacity), "1");
@@ -76,7 +77,8 @@ inBrowser("only the money that is needed is fetched, none before a price, and wh
   const places = () => JSON.stringify([".paper", ".captions", ".hall-picture"].map((what) => { const { x, y, width, height } = document.querySelector(what)!.getBoundingClientRect(); return [x, y, width, height].map(Math.round); }));
   await says(page, [COLOMBIA]);
   await settles(page, () => (document.querySelectorAll(".piece.here").length > 5 ? "" : "no notes on the counter"));
-  await pause(900); // The picture has found its place.
+  await settles(page, () => (document.querySelector("[data-travels]") ? "the camera is still on its way" : ""), undefined, 8);
+  await pause(1500); // The picture has found its place.
   const before = await page.evaluate(places);
   come();
   await settles(page, () => ([...document.querySelectorAll<HTMLImageElement>(".piece.here")].some((one) => /cop-100/.test(one.currentSrc ?? one.querySelector("img")?.currentSrc ?? "")) ? "" : "the note that was late isn't there"));
