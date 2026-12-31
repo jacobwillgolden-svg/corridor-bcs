@@ -1,6 +1,7 @@
 /** Engraved lines on an elastic skin. The cursor pushes the skin up, and it answers as a drumhead does: a crest ahead of a fast stroke, a
  *  wake that rings out behind it, a ring where it is tapped. The waves of the banknote are the skin's contour lines, so they close into
- *  rings round the cursor. Other lines (a rosette, the ribbons on a card) are pushed aside by its slope. */
+ *  rings round the cursor. Other lines (a rosette, the ribbons on a card) are pushed aside by its slope.
+ *  The lines that bend round the cursor are inspired by CorgiMix's digitalhealthnow.app. The code is our own. */
 
 export type Ink = readonly [r: number, g: number, b: number, alpha: number];
 export type Line = {

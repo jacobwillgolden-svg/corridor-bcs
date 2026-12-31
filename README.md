@@ -361,7 +361,7 @@ Not covered: the cost of speech to text and of the voice. The model's cost is an
 ## Credits
 
 With thanks to [The Sovereign Chain](https://thesovereignchain.com/), whose work on cross-border payments inspired this
-project. The walkthrough of the five checks is inspired by CorgiMix's AttuneDH.
+project. The lines that bend round your cursor are inspired by CorgiMix's [digitalhealthnow.app](https://digitalhealthnow.app).
 The old banknotes are in the public domain. Where each picture of them comes from is in [design/notes.md](design/notes.md).
 Rates come from [Frankfurter](https://frankfurter.dev), one a day. For bitcoin and ether that's its average of
 [Coin Metrics](https://coinmetrics.io/community-network-data/) ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)),

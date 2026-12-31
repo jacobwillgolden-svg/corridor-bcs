@@ -124,7 +124,12 @@ export function Footer({ still }: { still: boolean }) {
                     The Sovereign Chain
                     <span className="sr-only">, in a new tab</span>
                   </a>
-                  , whose work on cross-border payments inspired this page. The walk through the five checks is inspired by CorgiMix’s AttuneDH.
+                  , whose work on cross-border payments inspired this page. The lines that bend round your cursor are inspired by CorgiMix’s{" "}
+                  <a href="https://digitalhealthnow.app" target="_blank" rel="noopener">
+                    digitalhealthnow.app
+                    <span className="sr-only">, in a new tab</span>
+                  </a>
+                  .
                 </p>
               </div>
             </div>
