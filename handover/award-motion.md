@@ -2,8 +2,9 @@
 
 **It moves.** On `claude/award-motion`, made on `claude/marble-hall` at `89df38a`. A call is now one story in shots: the light comes up along the hall, the
 receiver leaves its cradle while the camera leans over the counter, the notes are dealt, the roll slides into the tube and rises gate by gate, everything
-holds its breath while he reads it back, and at "sent" the air lights the brass and the money is gone. All 224 unit tests and 152 browser tests pass, in
-Chromium. The byte limits hold. **Not tried: Safari and a real phone.** Neither was to be had here.
+holds its breath while he reads it back, and at "sent" the air lights the brass and the money is gone. All 224 unit tests and 153 browser tests pass, in
+Chromium, and the byte limits hold. In WebKitGTK, which has Safari's engine but isn't Safari, I went through one call at two sizes by hand: no error, and the pictures are right. **Not tried:
+Safari itself, and a real phone.**
 
 Look first at [the film on a computer](award-motion/computer.mp4) and [the film on a phone](award-motion/phone.mp4), 16 seconds each, from the first paint to "sent". The shots at
 1440 x 900, 1280 x 720 and 390 x 844 are in the folders beside them, and with less motion wanted in `computer-still` and `phone-still`.
@@ -74,49 +75,56 @@ A new thing on the counter goes inside `data-depth="counter"` if it lies flat, o
 | `note/Printed.tsx` | The slip's wave waits until the light has landed. |
 | `README.md` | One paragraph. |
 
+The hall as it stands still after a call has no trace of what was sent. The jury asks for a stamp on the slip and for the slip to stay on the counter (its point 4): the moment for it is `sent`,
+and the place is the slip's own file.
+
 `shareFor` and `between` in `hall/way.ts` and the red gate pictures are no longer used by the page, only by a test. They can go.
 
 ## Joining, in this order
 
 1. **This branch into `claude/marble-hall`.** It fits as it is: nothing new was there when this was written.
-2. **New clocks, or any new render of the hall.** Then run `python tools/depth_pictures.py`, or the old clocks shine through behind the receiver. A unit test goes red until that's done.
+2. **`claude/award-below`, then `claude/award-jury`.** I joined all three in a scratch copy, with `award-below` at `f12cadd` and `award-jury` at `9b5908d`. This branch had no conflict with
+   either. They have one between themselves, at the end of `App.css`: take the one from below, and put the jury's new `.page-broken` rules in. Then 229 unit tests and the 98 browser tests that I ran on it passed.
+3. **New clocks, or any new render of the hall.** Then run `python tools/depth_pictures.py`, or the old clocks shine through behind the receiver. A unit test goes red until that's done.
    It holds as long as the cameras and the telephone stay where they are. A mask of the telephone and of the tube straight from Blender would be better still than my outlines.
-3. The work below the hall (job 2) touches none of these files. Then the jury (job 3): its first question should be Safari.
 4. Card, register, globe, and the sounds last, when everything they belong to is in its place.
 
 ## Measured
 
-On this computer, without a graphics chip, against the base. The middle of three runs, of nine for the first paint. "4x" is a processor slowed four times.
+On this computer, without a graphics chip, against the base. The middle of three runs, of nine for the first paint. The base was measured an hour earlier. "4x" is a processor slowed four times.
 
 | | Base | Now |
 | --- | --- | --- |
 | First paint, phone, 4x, slow line | 384 ms | 388 ms |
 | First words | 436 ms | 464 ms |
 | The largest text | 1,176 ms | 464 ms |
-| The page itself, limit 9,000 bytes | 7,856 | 8,071 |
+| The page itself, limit 9,000 bytes | 7,856 | 8,068 |
 | What a call needs, limit 13,000 | 12,961 | 12,961 |
-| The rest of the first screen, limit 90,000 | 85,277 | 85,673 |
+| The rest of the first screen, limit 90,000 | 85,277 | 85,712 |
 
 The page's own work for one frame, in milliseconds, and how many frames came in that time:
 
 | Moment | Phone 4x, base | now | Phone 6x, base | now | Computer 4x, base | now |
 | --- | --- | --- | --- | --- | --- | --- |
-| Lifting | 6.6, 76 frames | 14.3, 71 | 11.4, 70 | 23.6, 65 | 11.6, 51 | 21.5, 43 |
-| The amount, price holds | 6.3, 126 | 10, 127 | 9.9, 117 | 16.1, 108 | 10.9, 124 | 15.6, 90 |
-| Read-back | 2.6, 73 | 5.9, 73 | 2.8, 72 | 9.4, 73 | 5.8, 72 | 10.5, 54 |
-| Sent | 7.6, 154 | 9.7, 147 | 10.7, 143 | 13.6, 129 | 10.6, 147 | 12.2, 108 |
-| Hanging up | 5.4, 78 | 10, 77 | 7.5, 79 | 16.6, 74 | 11.2, 57 | 11.7, 55 |
+| Lifting | 6.6, 76 frames | 9.5, 74 | 11.4, 70 | 14.9, 68 | 11.6, 51 | 17.5, 48 |
+| The amount, price holds | 6.3, 126 | 7.4, 127 | 9.9, 117 | 11.7, 121 | 10.9, 124 | 13.9, 89 |
+| Read-back | 2.6, 73 | 4.0, 72 | 2.8, 72 | 6.1, 72 | 5.8, 72 | 8.9, 53 |
+| Sent | 7.6, 154 | 7.3, 152 | 10.7, 143 | 10.2, 136 | 10.6, 147 | 11.0, 106 |
+| Hanging up | 5.4, 78 | 5.2, 78 | 7.5, 79 | 7.2, 78 | 11.2, 57 | 10.9, 50 |
 
-So it costs more than before: about twice the work while the camera travels. Slowed four times, a phone still has 71 of some 78 frames then, and slowed six times 65, with single
-ones that take up to 0.3 s (0.23 before). On the computer most of the loss is the drawing, which a graphics chip would do. The first paint is as early as it was, within
-what one run differs from the next. The first words come some 30 ms later, because all of them come at once now, and the largest 0.7 s earlier. Two in the hall aren't transform or opacity: a soft edge on the
-picture while a phone's camera travels, and the shape that a lens cuts out of its shutter. Neither changes while it moves.
+On a slowed phone it costs about half as much again while the camera travels, and hardly more after that. The longest single frame there is the tap itself: 0.18 s at 4x and 0.33 s at
+6x, and it was 0.17 and 0.23. On the computer there are fewer frames than before. Most of that is the drawing, which a graphics chip would do, but nobody has seen it on one yet. The first
+words come some 30 ms later, because all of them come at once now, and the largest 0.7 s earlier.
+
+Two things in the hall aren't only transform and opacity: a soft edge on the picture while a phone's camera travels, and the shape that a lens cuts out of its shutter. Neither changes while it
+moves.
 
 ## What looked cheap, and was mended
 
 1. Two telephones over each other when the pictures changed. A black gap at the edge as the camera went back. A white smudge where the cord had been. The hands of the clocks over the bare shadow.
 2. All gates opening at once, long before the roll. The brass red-hot. The roll there before the notes. On a phone a black band above the picture, and two texts on the folded slip.
 3. A pale film on the shut lenses. The money's exit over in a blink: now the air comes first.
+4. In WebKit the telephone lost its shoulders and its cradle at the first tap: the engine drops what is on a canvas when its layers change. The pieces are pictures now, and a test keeps it so.
 
 The tests found four faults that nobody would have seen on a film: the roll and gate 2 waiting for each other when the price ran out, a first frame that was forgotten, the moment
 `amount` left out, and a receiver that landed without a word every other time.
@@ -124,7 +132,8 @@ The tests found four faults that nobody would have seen on a film: the roll and 
 ## What only a real phone can show
 
 - Whether the lift runs smoothly on an iPhone and on an Android phone of a few years ago, and whether the hall comes back sharp after it.
-- Safari: the receiver, the shutters behind their round lenses, and the soft upper edge while the camera travels. A Safari older than 17.2 gets simpler curves.
+- Safari itself: whether the telephone stays whole, also after a few calls in a row, and whether the soft upper edge holds while the camera travels.
+  A Safari older than 17.2 gets simpler curves.
 - How deep the hall feels when a finger scrolls it, and whether the roll can be seen well enough at that size.
 - Battery and warmth in a long call. The roll floats as long as a price holds and he isn't reading it back.
 
