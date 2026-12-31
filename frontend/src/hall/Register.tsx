@@ -61,7 +61,7 @@ export function Register({ till, sum, still }: { till: Till; sum: number; still:
     <div className="register" aria-hidden="true">
       <Piece name="register/body" at={places.at.body} />
       {(inDrawer(sum) ? [inDrawer(sum), "none"] : []).flatMap((what, empty) => [1, 2, 3, 4, 5, 6].map((i) => (
-        <Piece key={`${what}-${i}`} name={`register/${what}-${i}`} at={places.at.drawer} style={shown(now.drawer === i && now.full === !empty)} />
+        <Piece key={`${what}-${i}`} name={`register/${what}-${i}`} at={places.at.drawer} paper={i === 6 && !empty ? `register/${what}-6` : undefined} style={shown(now.drawer === i && now.full === !empty)} />
       )))}
       {Array.from({ length: 11 }, (_, i) => <Piece key={i} name={`register/crank-${i + 1}`} at={places.at.crank} style={shown(now.crank === i + 1)} />)}
       <Piece name="register/keys" at={places.at.keys} style={{ ...shown(now.keys.length > 0), clipPath: `path("${now.keys.map((key) => RING[key]).join("")}")` }} />

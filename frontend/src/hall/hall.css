@@ -197,6 +197,21 @@
   opacity: 1;
 }
 
+/* A note that a hand bends is drawn in its place (bend.ts). */
+.bent,
+.paper-hand {
+  position: absolute;
+}
+
+.piece[data-bent] {
+  visibility: hidden;
+}
+
+.paper-hand {
+  pointer-events: auto;
+  touch-action: pan-y; /* A finger across it bends it, and up or down it moves the page. */
+}
+
 .stone-rate {
   position: absolute;
   left: 1331px;

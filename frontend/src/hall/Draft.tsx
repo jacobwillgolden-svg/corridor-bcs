@@ -4,7 +4,8 @@ import type { Country } from "../countries";
 /** One flat sheet for the shade and the sun: it's drawn once and laid twice. */
 let last: { key: string; sheet: HTMLCanvasElement } | null = null;
 /** Its place in the picture, its shadow included, as DRAFT_AT in engraved.ts. That file is fetched only for a country without a note. */
-const [left, top, width, height] = [1448, 732, 336, 130];
+export const DRAFT_AT = [1448, 732, 336, 130];
+const [left, top, width, height] = DRAFT_AT;
 
 /** The draft on the counter. `sum` comes with its commas. The words for a screen reader stand on the slip. */
 export function Draft({ country, sum, money, sun = false }: { country: Country; sum: string; money: string; sun?: boolean }) {
@@ -37,5 +38,5 @@ export function Draft({ country, sum, money, sun = false }: { country: Country; 
     };
   }, [country, sum, money, sun]);
 
-  return <canvas ref={at} className={`piece${here ? " here" : ""}`} aria-hidden="true" style={{ left, top, width, height }} />;
+  return <canvas ref={at} data-paper={here ? "draft" : undefined} className={`piece${here ? " here" : ""}`} aria-hidden="true" style={{ left, top, width, height }} />;
 }

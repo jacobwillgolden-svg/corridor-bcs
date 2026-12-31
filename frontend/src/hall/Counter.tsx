@@ -8,14 +8,16 @@ import { Balance } from "./Balance";
 import { Clocks } from "./Clocks";
 import { PICTURE } from "./crop";
 import { light as lightOf, type Gates, type Light } from "./gates";
-import { Draft } from "./Draft";
+import { Draft, DRAFT_AT } from "./Draft";
 import { Folded } from "./Folded";
 import { Globe } from "./Globe";
+import { Hands } from "./Hands";
 import { Cards, type Customer, type Where } from "./IdCard";
 import { counted, dollarName, fan, IN_FRONT, inDrawer, OTHERS, type Note } from "./notes";
 import { Piece } from "./Piece";
 import places from "./places.json";
 import { Register } from "./Register";
+import tillPlaces from "./register.json";
 import { DARK, LIT, LIT_TOP, SUN } from "./pictures";
 import { GateNames, Tube } from "./Tube";
 import "../scene/scene.css";
@@ -29,6 +31,9 @@ export type OnCounter = {
   state: "open" | "ready" | "sent" | "expired" | "held";
   to: string; eta: number; fromBank: boolean; // For the line that a phone's slip folds to.
 };
+
+/** The part of the open drawer where the notes lie. */
+const IN_DRAWER = [tillPlaces.at.drawer[0] + 100, tillPlaces.at.drawer[1] + 48, 330, 84];
 
 /** One layer of the picture, on its place. A phone's file holds only the part that a phone can see. */
 function Layer({ files, top = 0, height = PICTURE.height, onHere }: { files: StillFiles; top?: number; height?: number; onHere?: () => void }) {
@@ -55,7 +60,7 @@ function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
     return (
       <>
         <Balance of={{ coin: away, against: on.kind === "swap_coin" ? on.coin : "" }} state={on.state === "sent" ? "gone" : on.state === "ready" ? "level" : "open"} sun={sun} />
-        {besideCoin(on).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}-right${sun ? "-sun" : ""}`} at={at} />)}
+        {besideCoin(on).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}-right${sun ? "-sun" : ""}`} at={at} paper={`${i} ${file}-right`} />)}
       </>
     );
   }
@@ -63,11 +68,19 @@ function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
   const lit = sun ? "-sun" : "";
   return (
     <>
-      {PIECES.register && wide ? null : fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}${lit}`} at={at} />)}
-      {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} className="theirs" /> : null}
+      {PIECES.register && wide ? null : fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}${lit}`} at={at} paper={`${i} ${file}`} />)}
+      {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} className="theirs" paper={other.file} /> : null}
       {!other && on.country && PIECES.draft ? <Draft key={on.country} country={on.country} sum={on.receives.toLocaleString("en-US", { minimumFractionDigits: on.receives % 1 ? 2 : 0, maximumFractionDigits: 2 })} money={CURRENCIES[on.country]} sun={sun} /> : null}
     </>
   );
+}
+
+/** Where that paper lies: what a hand can bend. */
+function paperOf(on: OnCounter | null, onStone: boolean): (readonly number[])[] {
+  if (!on) return [];
+  if (on.kind) return besideCoin(on).map(({ at }) => at);
+  const other = on.country && OTHERS[on.country];
+  return [...(onStone ? fan(on.dollars).map(({ at }) => at) : []), ...(other ? [other.at] : on.country && PIECES.draft ? [DRAFT_AT] : [])];
 }
 
 /** The light of the great window on the counter. It is a window onto the same counter in the sun: the window moves, and what is behind it
@@ -137,6 +150,7 @@ export function Counter({ onCall, here, gates, on, card, speaks, still, onHere }
             {shown ? <div className={`dealt${leaves ? " leaves" : ""}`}><Money on={shown} /></div> : null}
             <Sun light={light} on={on} />
             {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
+            <Hands over={leaves ? [] : paperOf(on, !register)} />
           </>
         ) : null}
       </div>
@@ -148,9 +162,10 @@ export function Counter({ onCall, here, gates, on, card, speaks, still, onHere }
             <Register till={!on || on.kind ? "shut" : on.state === "sent" ? "paid" : "open"} sum={on && !on.kind ? on.dollars : 0} still={still} />
             {notes && !inDrawer(notes.dollars) ? (
               <div className="dealt">
-                {fan(notes.dollars, 40, IN_FRONT, 2.2).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}`} at={at} style={notes.state === "sent" ? { opacity: 0 } : undefined} />)}
+                {fan(notes.dollars, 40, IN_FRONT, 2.2).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}`} at={at} paper={`${i} ${file}`} style={notes.state === "sent" ? { opacity: 0 } : undefined} />)}
               </div>
             ) : null}
+            {notes && notes.state !== "sent" ? <Hands over={inDrawer(notes.dollars) ? [IN_DRAWER] : fan(notes.dollars, 40, IN_FRONT, 2.2).map(({ at }) => at)} /> : null}
           </div>
         ) : null}
       </div>

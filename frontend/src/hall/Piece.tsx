@@ -9,14 +9,15 @@ const file = (name: string, kind: "avif" | "webp") => FILES[`./pictures/${name}.
 /** Whether there is a picture of it: the page goes without the ones that nobody has drawn. */
 export const drawn = (name: string) => !!file(name, "webp");
 
-/** One thing on its place in the picture: `at`, or the one that came with the renders. One that gets lost leaves its place empty, and the slip says it all the same. */
-export function Piece({ name, at, className = "", style }: { name: string; at?: At; className?: string; style?: CSSProperties }) {
+/** One thing on its place in the picture: `at`, or the one that came with the renders. One that gets lost leaves its place empty, and the slip says it all the same.
+ *  `paper`: a hand can bend it (bend.ts), and this is its name there. */
+export function Piece({ name, at, className = "", style, paper }: { name: string; at?: At; className?: string; style?: CSSProperties; paper?: string }) {
   const [left, top, width, height] = at ?? PLACES[name.replace(/^\w+\/|-sun$/g, "")];
   return (
     <picture>
       <source type="image/avif" srcSet={file(name, "avif")} />
       <source srcSet={file(name, "webp")} />
-      <img className={`piece ${className}`} alt="" decoding="async" style={{ left, top, width, height, ...style }} onLoad={({ currentTarget }) => currentTarget.classList.add("here")} />
+      <img data-paper={paper} className={`piece ${className}`} alt="" decoding="async" style={{ left, top, width, height, ...style }} onLoad={({ currentTarget }) => currentTarget.classList.add("here")} />
     </picture>
   );
 }
