@@ -12,8 +12,8 @@ from app.funding import FROM_BALANCE
 from app.script import (
     ALL_OF_THE_NAME, ANYTHING_ELSE, AS_ON_THEIR_ID, ASK_AMOUNT, ASK_AMOUNT_AGAIN, ASK_FIRST_NAME, ASK_ID_AGAIN, ASK_LAST_NAME, ASK_NAME, ASK_NAME_AGAIN, ASK_PHONE, ASK_WHERE, ASK_WHERE_AGAIN, BANK_AGAIN, BANK_LINKED, BOTH_AGAIN,
     BOTH_ONCE_MORE, BUT_NOT_THERE, CAN_DO, CANCEL_LATER, CANCELLED, CANT_ANSWER, CANT_RING, CANT_SEE_IT, DOLLARS, EXACT, FIRST_ONE, HOLD, HOLD_AGAIN, ITS_FULL_NAME, JUST_SAY_YES, LAST_TIME, LISTENING, LOOK_IT_UP, LOOK_UP_LATER, NAME_WONT_DO, NEW_ADDRESS, NOT_YET,
-    NO_DOMESTIC, NO_HOLD, NO_MINIMUM, NO_RAISE, NO_RECEIPT, NO_RUSH, NO_WAY_BACK, NOT_ME, NOT_THAT_NUMBER, NOTHING_MOVES, OLD_ADDRESS, ON_THE_PAGE, ON_THIS_PAGE, ON_YOUR_SCREEN, ONCE_MORE, ONE_AT_A_TIME, ONE_WORD,
-    ONLY_HERE, ONLY_LAST_FOUR, ONLY_NOW, OWNER_ONLY, OWNER_ONLY_AGAIN, PAID_FROM, PARKED, RATE_LATER, READ_OUT, RIGHT, RIGHT_AGAIN, RING_THE_CARD, SAVED_ADDRESS, SCREEN_READER, SIMULATED, STILL_DRIVING, STOLEN, TAKE_YOUR_TIME, THE_NEXT_ONE, THIS_ONE_FIRST,
+    NO_DOMESTIC, NO_HOLD, NO_MINIMUM, NO_RAISE, NO_RUSH, NO_WAY_BACK, NOT_ME, NOT_THAT_NUMBER, NOTHING_MOVES, OLD_ADDRESS, ON_THE_PAGE, ON_THIS_PAGE, ON_YOUR_SCREEN, ONCE_MORE, ONE_AT_A_TIME, ONE_WORD,
+    ONLY_HERE, ONLY_LAST_FOUR, ONLY_NOW, OWNER_ONLY, OWNER_ONLY_AGAIN, PAID_FROM, PARKED, RATE_LATER, READ_OUT, RECEIPT, RECEIPT_COMES, RIGHT, RIGHT_AGAIN, RING_THE_CARD, SAVED_ADDRESS, SCREEN_READER, SIMULATED, STILL_DRIVING, STOLEN, TAKE_YOUR_TIME, THE_NEXT_ONE, THIS_ONE_FIRST,
     THEIR_OWN_MONEY, TO_MYSELF, TO_YOURSELF, TYPE_AWAY, TYPE_THEM, WHAT_NEXT, WHICH_IS_THAT, WHICH_PAYMENT, WHY_A_LIMIT, WHY_A_NAME, WHY_A_PERSON, WHY_AN_ID, WHY_HOW_MUCH, WHY_THE_FEE, WHY_WHERE, YOUR_CARD,
 )
 from tests.test_corrections import _call as _known_call
@@ -23,7 +23,7 @@ TO_INDIA = "I want to send 200 dollars to India"
 TO_MARIA = "send 100 dollars to Maria Gonzalez in Panama"
 COIN = "send 100 dollars of bitcoin to Maria Gonzalez"
 SWAP = "buy 100 dollars of bitcoin"
-READ_BACK = "Please confirm: send $100 to Maria Gonzalez in Panama, the fee is $1.20, and they receive 100 balboas. Shall I send it?"
+READ_BACK = "Please confirm: send $100 to Maria Gonzalez in Panama, the fee is $1.20, so that's $101.20 in all, and they receive 100 balboas. Shall I send it?"
 
 
 def _call(*turns):
@@ -368,10 +368,14 @@ def test_when_it_is_more_than_there_is(reply, answer):
     assert answer in last(ID, "send 3000 dollars to Maria Gonzalez in Panama", reply)
 
 
+def test_before_it_is_sent_there_is_no_receipt_yet():
+    assert RECEIPT_COMES in last(ID, TO_MARIA, "will I get a receipt?")
+
+
 # "Anything else?"
 @pytest.mark.parametrize("reply, answer", [
     ("wait was that right?", "Yes, it's sent: 100 dollars to Maria Gonzalez in Panama."), ("again please", "The transfer is sent"), ("you're the best", f"{chat.KIND_WORDS} {ANYTHING_ELSE}"), ("great service", f"{chat.KIND_WORDS} {ANYTHING_ELSE}"), ("oh no, I sent it to the wrong Maria", "It's already sent"), ("what coins do I have?", "You have $2,898.80"), ("what's left?", "You have $2,898.80"), ("one more thing", LISTENING), ("will she get a message?", f"{CANT_ANSWER} {ANYTHING_ELSE}"),
-    ("what else can you do?", CAN_DO), ("can I get a receipt?", NO_RECEIPT), ("nothing, thanks", GOODBYE), ("hmm", NO_RUSH), ("cancel", "It's already sent"), ("how are you?", f"{chat.I_AM_WELL} {ANYTHING_ELSE}"),
+    ("what else can you do?", CAN_DO), ("can I get a receipt?", RECEIPT), ("nothing, thanks", GOODBYE), ("hmm", NO_RUSH), ("cancel", "It's already sent"), ("how are you?", f"{chat.I_AM_WELL} {ANYTHING_ELSE}"),
 ])
 def test_when_it_is_sent(reply, answer):
     said, sent = _call(ID, TO_MARIA, "yes", reply)

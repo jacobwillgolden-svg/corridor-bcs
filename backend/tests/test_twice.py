@@ -305,3 +305,20 @@ def test_one_lost_recording_is_one_failure(monkeypatch):
                 gemini.transcribe(b"\0\1" * 4000)
         assert not backup.gemini_out() and backup._misses == 2
     backup.reset_for_tests()
+
+
+@pytest.mark.parametrize("used, said", [
+    ({"prompt_tokens": 6712, "completion_tokens": 45, "total_tokens": 7067}, "6712 tokens in, 45 out, 310 thought"),
+    ({"prompt_tokens": 6712, "completion_tokens": 45, "total_tokens": 6757}, "6712 tokens in, 45 out, 0 thought"),
+    ({"prompt_tokens": 10, "completion_tokens": 50, "total_tokens": 60, "completion_tokens_details": {"reasoning_tokens": 40}}, "10 tokens in, 50 out, 40 thought"),
+    ({"prompt_tokens": None}, "0 tokens in, 0 out, 0 thought"), ({"prompt_tokens": "many"}, ""), (None, ""),
+])
+def test_the_log_says_how_much_he_only_thought(caplog, used, said):
+    """Words and tools are all the caller gets, and thinking is all they wait for."""
+    pieces = [{"choices": [{"delta": {"content": "Maria's account"}, "finish_reason": "stop"}]}, {"choices": [], "usage": used}]
+    body = "".join(f"data: {json.dumps(piece)}\n\n" for piece in pieces) + "data: [DONE]\n\n"
+    line = httpx.MockTransport(lambda _request: httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body.encode()))
+    with caplog.at_level("INFO", logger="app.model_line"), httpx.Client(transport=model_line.ModelLine(line, model_line.Question())) as client:
+        assert client.post("http://model/v1/chat/completions", json={}).content == body.encode()
+    assert [record.getMessage() for record in caplog.records] == ([f"the model: {said}"] if said else [])
+    assert "Maria" not in caplog.text

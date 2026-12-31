@@ -8,7 +8,7 @@ from app import gemini, said_before
 from app.config import HELLO, OVER_LIMIT
 from tests.test_backup import google  # noqa: F401
 
-READ_BACK = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas. Shall I send it?"
+READ_BACK = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. Shall I send it?"
 
 
 @pytest.fixture

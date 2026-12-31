@@ -187,7 +187,7 @@ async def test_voice_that_breaks_off_is_shown_in_full(google, monkeypatch):
     await caller.says("Quote 250 dollars to Panama for Maria Gonzalez.")
     assert [e["text"] for e in caller.seen("voice")] == [
         "I compared three ways to do this, and picked the most reliable. "
-        "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas. "
+        "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. "
         "Shall I send it?",
     ]
     await caller.hang_up()

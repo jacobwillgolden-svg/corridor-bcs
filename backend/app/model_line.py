@@ -8,6 +8,7 @@ where it broke off, and he said half a sentence. Tools run only after this, on t
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import Callable
 from typing import Any
@@ -15,6 +16,8 @@ from typing import Any
 import httpx
 
 from app.twice import first_good
+
+log = logging.getLogger(__name__)
 
 LATE_SECONDS = 2.3  # Half the answers are there in 1.1 s. One that takes twice as long is slow or hangs, and nobody can tell which.
 MOST = 3  # Requests for one answer. The third is asked only when two are late, or failed.
@@ -61,6 +64,24 @@ def _is_whole(response: httpx.Response) -> bool:
     return False
 
 
+def _took(whole: httpx.Response) -> str:
+    """How much went in and came out, in tokens, and how much of it he only thought. Google counts that in the total alone. Figures only, no words."""
+    used: dict[str, Any] = {}
+    try:
+        lines = [line[5:] for line in whole.content.splitlines() if line.startswith(b"data:")] or [whole.content]
+        for line in reversed(lines):
+            if b'"usage"' in line and isinstance(found := json.loads(line).get("usage"), dict):
+                used = found
+                break
+        asked, said, both = (int(used.get(name) or 0) for name in ("prompt_tokens", "completion_tokens", "total_tokens"))
+    except (ValueError, TypeError, AttributeError):
+        return ""
+    if not used:
+        return ""
+    thought = max(both - asked - said, int((used.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0))
+    return f"{asked} tokens in, {said} out, {thought} thought"
+
+
 class Question:
     """What the requests of one agent have in common. Once one has got no answer, Hermes asks again on its own, and that would take as long once more."""
 
@@ -81,10 +102,13 @@ class ModelLine(httpx.BaseTransport):
             return _as_it_came(self._question.lost)
         asks, ends = request.read(), time.monotonic() + WITHIN_SECONDS
         try:
-            return first_good(
+            whole = first_good(
                 lambda _nth: self._ask(request, asks, ends), what="the model", late=LATE_SECONDS, within=WITHIN_SECONDS, most=MOST,
                 may=lambda: not self._closed, again=lambda exc: not (isinstance(exc, Refused) and exc.response.status_code in NO_USE),
             )
+            if took := _took(whole):
+                log.info("the model: %s", took)
+            return whole
         except Refused as exc:
             if exc.response.status_code not in NO_USE:  # The others Hermes may put another way, and that's a new question.
                 self._question.lost = exc

@@ -14,7 +14,7 @@ from tests.test_failures import _call
 from tests.test_policy import engine
 from tests.test_session import MemoryTransport
 
-READ_BACK = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas. Shall I send it?"
+READ_BACK = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. Shall I send it?"
 
 
 async def _to_the_read_back():

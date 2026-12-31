@@ -25,7 +25,7 @@ import teller_lines  # noqa: E402
 
 BOTH = pytest.mark.parametrize("on", [False, True], ids=["today", "teller"])
 SEND = "Send 200 dollars to Priya Shah in India"
-READ = "Please confirm: send $200 to Priya Shah in India, the fee is $1.65, and they receive 16,680 rupees. Shall I send it?"
+READ = "Please confirm: send $200 to Priya Shah in India, the fee is $1.65, so that's $201.65 in all, and they receive 16,680 rupees. Shall I send it?"
 
 
 @pytest.fixture

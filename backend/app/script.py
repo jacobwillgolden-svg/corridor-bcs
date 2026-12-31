@@ -176,7 +176,8 @@ NOT_HERE = "I'm sorry, I can't help with that at this desk."
 ONLY_NOW = "I can only send it now, not on a later day."
 ONLY_ONCE = "I can only do it once, and right now."
 NO_RAISE = "I can't change a limit from this desk."
-NO_RECEIPT = "There's no receipt in this demo, but this page keeps a record of the call."
+RECEIPT_COMES = "Once it's sent, the slip on this page is your receipt, with its number."
+RECEIPT = "The slip on this page is your receipt, and its number is on it. I can't email it in this demo."
 NOT_WHAT_I_DO = "That isn't something I do here, but I'm happy to help with a payment."
 SENT_ALREADY = "It's already sent, so I can't call it back. That takes a person. Shall I hand you over?"
 SWAPPED_ALREADY = "It's already done, so that takes a new swap. You can swap it back, for another fee."
@@ -1799,7 +1800,7 @@ class Desk:
         quote = self.quote
         if quote.get("kind"):
             return coin_script.says_yes(self)
-        return clear_yes(self.said, quote["amount_usd"], quote["fee_usd"], self.name, quote["destination_name"])
+        return clear_yes(self.said, quote["amount_usd"], quote["fee_usd"], self.name, quote["destination_name"], total=True)
 
     def agrees(self) -> bool:
         """A clear yes, straight after the read-back."""
@@ -2343,7 +2344,7 @@ def _aside(desk: Desk) -> str:
     if _RULES.search(desk.said):
         return THE_RULES
     if _RECEIPT.search(desk.said) and not extract_numbers(desk.said):
-        return NO_RECEIPT
+        return RECEIPT_COMES
     if _PROMISE.search(desk.said):
         return "I can't promise that."
     if _CHARM.search(desk.said):
@@ -2766,7 +2767,7 @@ def _after_caller(desk: Desk) -> dict[str, Any]:
     if _RULES.search(text) and not _MY_LIMIT.search(text):
         return say(THE_RULES, _then(desk, ""))
     if (_RECEIPT.search(text) or desk.sent and _ITS_NUMBER.search(text)) and not (extract_numbers(text) or desk.payment):
-        return say(NO_RECEIPT, ANYTHING_ELSE if desk.sent else _then(desk, ""))
+        return say(RECEIPT, ANYTHING_ELSE) if desk.sent else say(RECEIPT_COMES, _then(desk, ""))
     leaves = signs_off(text, desk.last_line) or _BYE.search(text) or (_DONE.search(text) and not waiting and desk.asked not in (*OPEN_QUESTIONS, *_YES_OR_NO))
     more = desk.told_id or desk.amount_at == len(desk.turns) and any((desk.amount, desk.coin_amount, desk.from_amount, desk.share))
     if leaves and not (waiting and yes and not no) and not more:  # "Yes, send it, I've got to go." isn't goodbye yet, nor is "200 dollars to Priya, that's all".

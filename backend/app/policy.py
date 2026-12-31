@@ -814,7 +814,8 @@ class PolicyEngine:
         transfer_id = f"PREP-{self._transfer_seq:04d}"
         readback = (
             f"Please confirm: send {_dollars(quote['amount_usd'])} to {recipient} in {countries.spoken(quote['destination_name'])}, "
-            f"the fee is ${quote['fee_usd']:,.2f}, and they receive {_plain_amount(quote['receive_amount'])} "
+            f"the fee is ${quote['fee_usd']:,.2f}, so that's {_dollars(round(quote['amount_usd'] + quote['fee_usd'], 2))} in all, "
+            f"and they receive {_plain_amount(quote['receive_amount'])} "
             f"{SPOKEN_CURRENCY.get(quote['receive_currency'], quote['receive_currency'])}. {self._which_pocket(quote)}Shall I send it?"
             if not quote.get("kind")
             else _coin_readback(quote, recipient, self._address_line(quote, recipient), self._which_pocket(quote))
@@ -1245,7 +1246,7 @@ class PolicyEngine:
         amounts = coins.yes_amounts(turn, sent.kind, sent.amount_usd, sent.fee_usd)
         if sent.coin:
             turn = coins.yes_words(coins.yes_on(turn, sent.network), sent.kind, sent.coin, sent.coin_amount, sent.give)
-        return any(clear_yes(turn, usd, sent.fee_usd, sent.recipient_name, sent.destination_name) for usd in amounts)
+        return any(clear_yes(turn, usd, sent.fee_usd, sent.recipient_name, sent.destination_name, total=not sent.kind) for usd in amounts)
 
     def _asked_for_another(self, turns: list[str], only: str = "") -> bool:
         """"Make it 300" needs a new transfer, even after the old one is read again. "70 or 75?" was only a question.
@@ -1350,8 +1351,34 @@ _PUT_IT_RIGHT = re.compile(r"\bcorrect (?:it|them|this|that)\b(?! (?:is|was)\b)"
 _NO_SIGN = re.compile("[\U0001f44e\U0001f6d1\u274c\U0001f6ab\u270b\u26d4\u274e\U0001f645]")  # Thumbs down, a stop sign, a cross.
 
 
-def clear_yes(turn: str, amount_usd: float, fee_usd: float, recipient: str, country: str) -> bool:
-    """A yes to this transfer and nothing else. A word that doesn't belong to a yes makes it not one."""
+_IN_ALL = ("in all", "in total", "all in", "all together", "altogether", "total", "with the fee", "including the fee")
+_SENDS = {"send", "sending", "make", "pay", "transfer", "wire", "give", "to", "for"}
+
+
+def _the_total(tokens: list[str], index: int, total: float) -> int:
+    """How many words from here on say the total he has read out: "252.40 in all", "a total of 252.40". 0 if they don't.
+    "Send Maria 252.40" and "252.40 to Maria" say how much is to go out, and that is another amount."""
+    at = index
+    if tokens[at] == "total":
+        at += 1
+        while at < len(tokens) and tokens[at] in {"of", "is", "thats"}:
+            at += 1
+    found = _token_amount(tokens, at) if at < len(tokens) else None
+    if not found or abs(found[0] - total) > 0.021:
+        return 0
+    at += found[1]
+    if tokens[at : at + 1] in (["dollars"], ["usd"]):
+        at += 1
+    if tokens[at : at + 1] == ["fee"]:
+        return 0  # "With the 252.40 fee."
+    behind = next((len(words.split()) for words in _IN_ALL if tokens[at : at + len(words.split())] == words.split()), 0)
+    if not behind and tokens[index] != "total" and _SENDS & set(tokens):
+        return 0
+    return at + behind - index
+
+
+def clear_yes(turn: str, amount_usd: float, fee_usd: float, recipient: str, country: str, total: bool = False) -> bool:
+    """A yes to this transfer and nothing else. A word that doesn't belong to a yes makes it not one. `total`: he has read out what it is with the fee."""
     if "?" in (turn or "") or "？" in (turn or ""):
         return False
     tokens = _normalise_turn(turn)
@@ -1370,6 +1397,10 @@ def clear_yes(turn: str, amount_usd: float, fee_usd: float, recipient: str, coun
     country_words = [part.lower() for part in country.split()]
     while index < len(tokens):
         rest = tokens[index:]
+        if total and fee_usd > 0.021 and (width := _the_total(tokens, index, amount_usd + fee_usd)):
+            named = True
+            index += width
+            continue
         phrase = next((p for p in _AFFIRM if rest[: len(p.split())] == p.split()), None)
         if phrase:
             agreed = agreed or phrase not in {"no problem", "send"}

@@ -14,7 +14,7 @@ from tests.test_corrections import _call
 
 ID = "customer 1001 phone 4412"
 SEND = "I want to send 6000 dollars to Panama for Maria Gonzalez"
-READ_BACK = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas. Shall I send it?"
+READ_BACK = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. Shall I send it?"
 
 TELLER = {
     (): """

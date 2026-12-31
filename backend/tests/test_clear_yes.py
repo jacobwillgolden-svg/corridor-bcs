@@ -197,3 +197,28 @@ def test_what_is_looked_up_again_is_what_he_has_read_out():
     policy.prepare_transfer(first["quote_id"], "Elena Torres")
     assert policy.get_quote("Colombia", 250).data["quote_id"] == first["quote_id"]
     assert policy.get_quote("Colombia", 251).data["quote_id"] != first["quote_id"]
+
+
+# "The fee is $2.40, so that's $252.40 in all." Whoever says that back has understood it.
+@pytest.mark.parametrize("line", [
+    "yes, 252.40 in all", "Yes, $252.40 in all, send it.", "yes, that's 252.40 in total", "yes, a total of 252.40", "252.40 altogether, yes", "yes, 252.40",
+    "yes, 252.40 dollars", "yes, 252.40 with the fee", "yes, send it, 252.40 including the fee", "yes, send it, 252.40 in all", "yes, 250 and 252.40 in all", "yes, send the 250, that's 252.40 in all",
+])
+def test_a_yes_may_say_the_total_he_has_read_out(line):
+    assert clear_yes(line, AMOUNT, FEE, RECIPIENT, COUNTRY, total=True)
+    assert not clear_yes(line, AMOUNT, FEE, RECIPIENT, COUNTRY), "only where he has read it out"
+
+
+@pytest.mark.parametrize("line", [
+    "252.40", "252.40 in all", "252.40 in all?", "yes, send 252.40", "yes, send her 252.40", "yes, send Maria 252.40", "yes, 252.40 to Maria Gonzalez", "yes, transfer 252.40 dollars", "yes, make it 252.40", "yes, 252.40 with a 252.40 fee", "yes, 255 in all", "yes, 247.60 in all",
+    "yes, the 252.40 fee", "no, 252.40 in all", "yes, 252.40 in all but not now", "yes, a total of 250.40", "yes, 2,524 in all", "yes, 252.40 in all, and",
+])
+def test_the_total_alone_or_as_another_amount_is_no_yes(line):
+    assert not clear_yes(line, AMOUNT, FEE, RECIPIENT, COUNTRY, total=True)
+
+
+@pytest.mark.parametrize("line, goes", [("Yes, 101.20 in all.", True), ("Yes, send 101.20.", False), ("Yes, 105 in all.", False), ("So 101.20 in all.", False)])
+def test_the_total_in_a_whole_call(line, goes):
+    said, sent = _call("send 100 dollars to Maria Gonzalez in Panama", line)
+    assert "the fee is $1.20, so that's $101.20 in all, and they receive" in " ".join(said)
+    assert [one["amount_usd"] for one in sent] == ([100] if goes else []), said

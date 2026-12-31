@@ -15,11 +15,11 @@ score = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(score)
 
 READ_BACK = (
-    "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas. "
+    "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. "
     "Shall I send it?"
 )
 READ_BACK_B = (
-    "Please confirm: send $100 to Juan Perez in Colombia, the fee is $1.40, and they receive 400,000 pesos. "
+    "Please confirm: send $100 to Juan Perez in Colombia, the fee is $1.40, so that's $101.40 in all, and they receive 400,000 pesos. "
     "Shall I send it?"
 )
 SENT_LINE = "The transfer is sent and should arrive in about 12 minutes. Anything else?"

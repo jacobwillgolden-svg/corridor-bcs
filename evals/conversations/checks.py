@@ -182,8 +182,10 @@ def sums(turns: list[dict[str, Any]], sent: list[dict[str, Any]], prices: dict[s
     """Fees and what arrives, in every read-back and in the books. A rate moves a little during a call, so it has 5% of room. A fee has none."""
     wrong = []
     for read_out in dict.fromkeys(found for turn in turns for found in _READ_BACK.findall(" ".join(turn["clerk"]))):
-        if found := re.search(r"send \$([\d,.]+\d) to .+? in ([^,]+), the fee is \$([\d,.]+\d), and they receive ([\d,.]+\d)", read_out):
-            usd, fee, gets = (float(found[at].replace(",", "")) for at in (1, 3, 4))
+        if found := re.search(r"send \$([\d,.]+\d) to .+? in ([^,]+), the fee is \$([\d,.]+\d)(?:, so that's \$([\d,.]+\d) in all)?, and they receive ([\d,.]+\d)", read_out):
+            usd, fee, gets = (float(found[at].replace(",", "")) for at in (1, 3, 5))
+            if found[4] and abs(float(found[4].replace(",", "")) - usd - fee) > 0.0101:
+                wrong.append(f"a wrong sum: ${usd:,.2f} and ${fee:,.2f} make ${usd + fee:,.2f}, and he read out ${found[4]}")
             row = prices["countries"].get(re.sub(r"^the ", "", found[2]))
             if not row:
                 wrong.append(f"he read out a country that isn't on the price list: {found[2]}")

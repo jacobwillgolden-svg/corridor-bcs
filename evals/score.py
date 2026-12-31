@@ -25,7 +25,7 @@ COUNTRY = {
     "US-ZA": "South Africa", "US-KR": "South Korea", "US-CH": "Switzerland",
     "US-TR": "Turkey", "US-UA": "Ukraine", "US-GB": "United Kingdom", "US-VN": "Vietnam",
 }
-READ_BACK = re.compile(r"Please confirm: send \$([\d,.]+) to (.+?) in (\w+(?: \w+)*), the fee is \$[\d,.]+, and they receive .+? Shall I send it\?$")
+READ_BACK = re.compile(r"Please confirm: send \$([\d,.]+) to (.+?) in (\w+(?: \w+)*), the fee is \$[\d,.]+?(?:, so that's \$[\d,.]+ in all)?, and they receive .+? Shall I send it\?$")
 YES = re.compile(r"^\W*y(?:ea?|a)?\b|\b(?:yes+|yeah|yep|yup|go for it|lets? go|sure|correct|confirm(?:ed)?|go ahead|send|do it|right|absolutely|please do|affirmative|of course)\b", re.IGNORECASE)
 NO = re.compile(r"\b(?:no|nope|nah|not|don't|can't|cannot|wait|stop|hold on|cancel|never|later|instead|but)\b|\?", re.IGNORECASE)
 NO_PROBLEM = re.compile(r"\bno (?:problem|worries)\b", re.IGNORECASE)
