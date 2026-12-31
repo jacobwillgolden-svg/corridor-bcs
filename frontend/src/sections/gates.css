@@ -1,0 +1,495 @@
+/* The counter's window: a brass frame in a pier of the hall's marble, and a roller shutter over the code. */
+.gates {
+  position: relative;
+  background: linear-gradient(#050907, var(--ground) 9rem);
+}
+
+.gates-walk {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 45%) minmax(0, 55%);
+}
+
+/* The pier stands on the floor. */
+.gates-walk::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0 45%;
+  height: 22px;
+  background: linear-gradient(rgba(150, 190, 165, 0.4) 0 1px, #1a2c24 1px 30%, #0a120e 70%, #020403);
+}
+
+.gates-head {
+  grid-area: 1 / 1;
+  padding: var(--room) 2rem 0 var(--side);
+}
+
+.pier {
+  grid-area: 1 / 2 / 3;
+  position: sticky;
+  top: 0;
+  display: grid;
+  align-items: center;
+  height: 100vh;
+  height: 100svh;
+  padding: 0 var(--side) 0 7.5%;
+  background: linear-gradient(90deg, rgba(2, 4, 3, 0.9), transparent 7%, rgba(150, 180, 160, 0.08) 9%, transparent 16%), url("./marble.svg") 68% 50% / auto 135%,
+    linear-gradient(100deg, #14231c, #1c3127 45%, #101d17);
+}
+
+.window {
+  position: relative;
+  width: 100%;
+  max-width: 47rem;
+}
+
+.moulding > .moulding-in {
+  overflow: hidden;
+}
+
+.window-inside {
+  position: relative;
+  height: min(26rem, 62vh);
+  background: radial-gradient(75% 55% at 50% 0, rgba(255, 214, 140, 0.17), transparent), #070d0a;
+}
+
+.window figure {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 1.9rem 2.1rem 1.6rem;
+  overflow-y: auto; /* Only text at twice its size needs it. */
+  opacity: 0;
+}
+
+.window figure.here {
+  z-index: 1;
+  opacity: 1;
+}
+
+.window figcaption,
+.file {
+  font-family: var(--mono);
+}
+
+.window figcaption,
+.window .file {
+  font-size: var(--s-1);
+}
+
+.file {
+  font-size: 0.93em;
+  white-space: nowrap;
+}
+
+.window pre {
+  flex: none;
+  margin: 1.2rem 0 0;
+  font: 400 1.0625rem / 1.65 var(--mono);
+  color: #e6d9bd;
+  white-space: pre-wrap;
+}
+
+.window pre code {
+  font: inherit;
+}
+
+.code-line {
+  display: block;
+  overflow-wrap: anywhere;
+  padding-left: calc(var(--in, 0) * 0.6em + 1.2em);
+  text-indent: -1.2em;
+}
+
+.code-gap {
+  --in: 4;
+  color: #a7a08d;
+}
+
+.code-line i {
+  font-style: normal;
+  color: #a9bfa9;
+}
+
+.code-line b {
+  font-weight: 500;
+  color: var(--brass);
+}
+
+.window figure p {
+  margin-top: auto;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+}
+
+/* ---------- The shutter ---------- */
+
+.roller {
+  --up: 0;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  transform: translateY(calc(var(--up) * -103%));
+  will-change: transform;
+}
+
+/* Rounded slats, one over the other. The light of the hall falls on their middle. */
+.slats {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(20, 11, 2, 0.72), rgba(20, 11, 2, 0.12) 24%, rgba(255, 232, 178, 0.2) 43%, rgba(255, 232, 178, 0.05) 56%, rgba(20, 11, 2, 0.3) 78%, rgba(20, 11, 2, 0.76)),
+    repeating-linear-gradient(#2b1b07 0 2px, #6f4d1e 3px, #b58440 8px, #dcae66 11px, #b27f3b 16px, #7a5522 24px, #40290d 28px, #1d1104 30px);
+}
+
+/* As metal looks that was brushed from side to side. */
+.slats::after,
+.name-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='240'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.003 .75' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='600' height='240' filter='url(%23b)'/%3E%3C/svg%3E");
+  opacity: 0.28;
+}
+
+.roller-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 30px;
+  background: linear-gradient(#f3d596, #b98a43 22%, #94692c 62%, #5b3d15);
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.7);
+}
+
+/* The pull. */
+.roller-bar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 108px;
+  height: 15px;
+  border-radius: 8px;
+  background: linear-gradient(#3f2809, #70501f 40%, #e9c47c 86%, #a57734);
+  transform: translateX(-50%);
+}
+
+.name-plate {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  display: grid;
+  justify-items: center;
+  min-width: 17.5rem;
+  padding: 1.1rem 2.4rem 1.6rem;
+  border: 1px solid #5d4119;
+  border-radius: 3px;
+  background: linear-gradient(103deg, #a87a38, #e2b870 38%, #c4944c 60%, #96692c);
+  box-shadow: inset 0 1px 0 #f7dfa8, inset 0 0 0 5px rgba(255, 233, 180, 0.09), inset 0 0 0 6px rgba(70, 44, 10, 0.5), 0 8px 16px rgba(0, 0, 0, 0.55);
+  font-family: var(--plate);
+  color: #2b1a05;
+  text-shadow: 0 1px 0 rgba(255, 236, 190, 0.6);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.name-plate b {
+  font-size: var(--s7);
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.name-plate span {
+  font-size: var(--s2);
+  line-height: 1.2;
+}
+
+/* ---------- What each gate asks ---------- */
+
+.gate-list {
+  grid-area: 2 / 1;
+  list-style: none;
+  margin: 0;
+  padding: 3vh 2rem 12vh var(--side);
+}
+
+.gate-list li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: max(47vh, 19rem);
+}
+
+.gate-number {
+  font-family: var(--plate);
+  font-size: var(--s8);
+  line-height: 1;
+  color: rgba(243, 199, 119, 0.5);
+  transition: color 0.4s;
+}
+
+.gate-list h3 {
+  margin-top: 0.5rem;
+  font-size: var(--s3);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.gate-list p {
+  max-width: 27rem;
+  margin-top: 0.9rem;
+  color: var(--muted);
+}
+
+.now .gate-number {
+  color: var(--brass);
+}
+
+/* ---------- How it works: one sentence ---------- */
+
+.works {
+  padding-top: calc(var(--room) * 0.9);
+}
+
+.walk .works-way {
+  max-width: 23em;
+  font-size: var(--s5);
+  line-height: 1.24;
+  letter-spacing: -0.035em;
+  color: #b3aa99;
+}
+
+.works-way > span {
+  white-space: nowrap;
+}
+
+.works-way i {
+  font-style: normal;
+  color: #8d8575;
+}
+
+.works-way strong {
+  font-weight: 500;
+  color: var(--brass);
+}
+
+.works-key {
+  margin-top: 1.6rem !important;
+  color: var(--muted);
+}
+
+/* An index: the name and its file on the left, what it does on the right. */
+.works dl {
+  margin: 3.4rem 0 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.works dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  column-gap: var(--gap);
+  align-items: baseline;
+  padding: 1.15rem 0 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.works dt {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2rem;
+  font-size: var(--s2);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.works dt .file {
+  font-size: var(--s-1);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.works dd {
+  max-width: 38rem;
+  margin: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 1099px) {
+  .walk .works-way {
+    font-size: var(--s3);
+  }
+
+  .window figure {
+    padding: 1.6rem 1.4rem;
+  }
+
+  .window pre {
+    font-size: 0.875rem;
+  }
+}
+
+/* On a phone the window stands over the words, and they come up from under its sill. */
+@media (max-width: 899px) and (min-height: 501px) {
+  .gates-walk {
+    display: block;
+  }
+
+  .pier {
+    z-index: 2;
+    height: auto;
+    padding: 20px var(--side) 26px;
+    background: url("./marble.svg") 60% 40% / 260%, linear-gradient(#14231c, #101d17);
+    box-shadow: 0 2px 0 rgba(150, 190, 165, 0.3), 0 26px 30px -10px var(--ground);
+  }
+
+  .window-inside {
+    height: max(18.2rem, 38svh);
+  }
+
+  .moulding > .moulding-in {
+    border-width: 8px;
+  }
+
+  .window figure {
+    padding: 1.1rem 1rem 0.9rem;
+  }
+
+  .window pre {
+    margin-top: 0.6rem;
+    font-size: 0.78rem;
+    line-height: 1.55;
+  }
+
+  .window figure p {
+    padding-top: 0.6rem;
+    font-size: var(--s-1);
+    line-height: 1.4;
+  }
+
+  .name-plate {
+    top: 44%;
+    min-width: 14rem;
+    padding: 0.7rem 1.6rem 1.1rem;
+  }
+
+  .name-plate b {
+    font-size: var(--s5);
+  }
+
+  .gates-walk::after {
+    display: none;
+  }
+
+  .gates-head {
+    padding: 4.4rem var(--side) 2.2rem;
+  }
+
+  .gate-list {
+    padding: 0 var(--side) 2rem;
+  }
+
+  .gate-list li {
+    display: grid;
+    grid-template-columns: 3.4rem minmax(0, 1fr);
+    align-content: center;
+    min-height: max(41svh, 16rem);
+  }
+
+  .gate-number {
+    font-size: var(--s5);
+  }
+
+  .gate-list h3 {
+    align-self: center;
+    margin: 0;
+    font-size: var(--s2);
+  }
+
+  .gate-list p {
+    grid-column: 2;
+  }
+
+  .walk .works-way {
+    font-size: var(--s2);
+    line-height: 1.4;
+  }
+
+  .works dl > div {
+    display: block;
+  }
+
+  .works dt {
+    justify-content: space-between;
+    margin-bottom: 0.1rem;
+    font-size: var(--s1);
+  }
+
+  .works dt .file {
+    padding: 0.7rem 0;
+  }
+}
+
+/* A phone on its side has room for them beside each other only. */
+@media (max-height: 500px) {
+  .window-inside {
+    height: 72vh;
+  }
+
+  .moulding > .moulding-in {
+    border-width: 8px;
+  }
+
+  .pier {
+    padding: 0 var(--phone-pad) 0 4%;
+  }
+
+  .window figure {
+    padding: 0.8rem 1rem;
+  }
+
+  .window pre {
+    margin-top: 0.3rem;
+    font-size: 0.7rem;
+    line-height: 1.5;
+  }
+
+  .window figure p {
+    padding-top: 0.5rem;
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  .name-plate {
+    min-width: 12rem;
+    padding: 0.4rem 1.2rem 0.8rem;
+  }
+
+  .name-plate b,
+  .gate-number {
+    font-size: var(--s4);
+  }
+
+  .gate-list h3 {
+    font-size: var(--s1);
+  }
+
+  .gate-list p {
+    font-size: var(--s-1);
+  }
+
+  .gate-list li {
+    min-height: max(80vh, 15rem);
+  }
+}
+
+@media (max-width: 370px) {
+  .window pre {
+    font-size: 0.66rem;
+  }
+}
+
+.at-peace .roller {
+  --up: 1;
+}

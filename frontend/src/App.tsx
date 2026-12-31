@@ -725,7 +725,7 @@ export default function App() {
         ) : null}
       </section>
 
-      <Below lines={lines} decisions={decisions} maybeMoved={maybeMoved} onCall={onCall} callState={callState} onTry={trySlip} />
+      <Below lines={lines} decisions={decisions} maybeMoved={maybeMoved} onCall={onCall} still={!swings} onTry={trySlip} />
     </div>
   );
 }

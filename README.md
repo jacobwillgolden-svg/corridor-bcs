@@ -250,8 +250,8 @@ Many people open this page on a phone with two bars of signal, so it's built for
 
 **The page comes in the order it's needed.** The server's first answer is 7 kB. It holds the words, the look and a button that
 works. Next comes what a call needs, 13 kB more, so a call can be started before the rest of the page is there, and it goes on
-in it. Then come the rest of the first screen, the fonts and a picture of the hall. The sections below and the 3D scenes
-wait until the first screen is done.
+in it. Then come the rest of the first screen, the fonts and a picture of the hall. The page below waits until the first screen
+is done.
 
 **The banking hall is made of pictures,** rendered in Blender and laid over each other: the counter in the shade, the same counter
 in the sun, the old notes, the balance and the tube with its five gates (`frontend/src/hall/`). `gates.ts` follows what the server has
@@ -267,6 +267,12 @@ other things can wait for. With less motion wanted, or at a press of the page's 
 Five pendulum clocks stand in it, with the real time in New York, where the dollars start, and in São Paulo, London, Mumbai and Sydney,
 where they can go (`cities.ts`). Only their cases are in the picture: the page draws the hands. A button stops the pendulums, and they hang
 still for whoever has asked for less motion.
+
+**Below the hall the walk through the bank goes on** (`frontend/src/sections/`): slips on the counter, the counter's window with its five
+shutters, the account book with an example call, a wall of drawers with the regulators, and the door out. All of it is drawn with CSS and SVG
+over pictures that were there already. Behind the shutters stand lines of `policy.py`. They are kept in `gateCode.json`, and
+[`walk.test.ts`](frontend/test/walk.test.ts) fails when the file has moved on without them. `tools/veins.py` draws the marble. What moves there moves
+with the scroll or once, and it all stands still for whoever has asked for less motion or stopped the pendulums.
 
 **A weak connection gets less, and still sees everything.** The page judges the connection by how its own files came
 (`frontend/src/ui/room.ts`). On a weak one a still picture stands in each scene's place until there's room for the scene, and a call

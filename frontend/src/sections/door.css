@@ -1,0 +1,303 @@
+/* What's real and what isn't, set as an account: two sides under one line. */
+.balance-sheet {
+  isolation: isolate;
+  background: linear-gradient(var(--ground), #0e1914 40%, #0f1b15);
+}
+
+.balance-sheet::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("./marble.svg") 100% 0 / cover;
+  opacity: 0.42;
+  -webkit-mask: linear-gradient(transparent, #000 45%, #000 70%, transparent);
+  mask: linear-gradient(transparent, #000 45%, #000 70%, transparent);
+}
+
+.account {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 3.4rem;
+  border-top: 3px solid var(--brass-line);
+}
+
+.account > div {
+  padding: 1.3rem var(--gap) 0 0;
+}
+
+.account > div + div {
+  padding: 1.3rem 0 0 calc(var(--gap) * 1.6);
+  border-left: 3px solid var(--brass-line);
+}
+
+.account h3 {
+  font-size: var(--s3);
+  letter-spacing: -0.035em;
+}
+
+.account dl {
+  margin: 1.2rem 0 0;
+}
+
+.account dl > div {
+  padding: 0.85rem 0 0.95rem;
+  border-top: 1px solid var(--line);
+}
+
+.account dt {
+  font-size: var(--s1);
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.account dd {
+  max-width: var(--measure);
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+/* ---------- The door ---------- */
+
+.foot {
+  position: relative;
+  background: #03050d;
+}
+
+.door-stage {
+  height: 155vh;
+  height: 155svh;
+}
+
+.door {
+  --open: 0;
+  --high: 100svh;
+  /* The doorway: how much of the wall is left beside and above it. */
+  --beside: calc((1 - var(--open)) * (50vw - min(21vw, 27svh)));
+  --above: calc((1 - var(--open)) * 15svh);
+  --round: calc((1 - var(--open)) * min(21vw, 27svh));
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background: linear-gradient(#0f1b15, transparent 34%), url("./marble.svg") 40% 60% / cover, linear-gradient(100deg, #101c16, #1a2d24 50%, #0f1a15);
+}
+
+/* The floor of the hall, up to the sill. */
+.door::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 7svh;
+  background: linear-gradient(rgba(190, 210, 195, 0.35) 0 1px, transparent 1px), linear-gradient(#121512, #050706);
+}
+
+.outside {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(var(--above) var(--beside) calc((1 - var(--open)) * 7svh) round var(--round) var(--round) 0 0);
+  background: linear-gradient(#01040c, #04091a 45%);
+}
+
+/* The picture fills the window from below, and its night goes on above it. */
+.foot-scene {
+  position: absolute;
+  --wide: max(100vw, 100svh * 1.42);
+  --words: 17rem; /* What stands above it. In a low window it sinks until the blocks are clear of that. */
+  left: 50%;
+  bottom: calc(-1 * max(0px, var(--words) + 0.388 * var(--wide) - var(--high)));
+  width: var(--wide);
+  transform: translateX(-50%) scale(calc(1.14 - 0.14 * var(--open)));
+  transform-origin: 50% 72%;
+}
+
+.foot-scene img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-mask: linear-gradient(transparent, #000 24%);
+  mask: linear-gradient(transparent, #000 24%);
+}
+
+.foot-scene i {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 240, 214, 0.95), rgba(255, 164, 58, 0.5) 30%, rgba(255, 140, 40, 0.13) 62%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+/* The light goes over from joint to joint, once, and stays on behind itself. */
+.crossed .foot-scene i {
+  opacity: 0.5;
+  animation: over 1.5s ease-out calc(0.5s + var(--i) * 0.19s) backwards;
+}
+
+@keyframes over {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+}
+
+/* The brass round the doorway. */
+.architrave {
+  position: absolute;
+  inset: calc(var(--above) - 17px) calc(var(--beside) - 17px) calc((1 - var(--open)) * 7svh - 4px);
+  border: 13px solid #a87b38;
+  border-bottom: 0;
+  border-radius: calc(var(--round) + 17px) calc(var(--round) + 17px) 0 0;
+  box-shadow: inset 0 0 0 2px #4c3311, inset 0 0 0 3px #e9c37b, inset 0 16px 30px rgba(0, 0, 0, 0.6), 0 0 0 1px #6d4a1b, 0 0 0 3px #f0cf8e, 0 0 0 5px #4c3311, 0 20px 50px 10px rgba(0, 0, 0, 0.6);
+}
+
+.farewell {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(31%, 25rem);
+  grid-template-rows: auto 1fr;
+  column-gap: var(--gap);
+  padding: 12svh var(--side) 0;
+  opacity: clamp(0, (var(--open) - 0.88) * 9, 1);
+}
+
+.walk .foot-name {
+  max-width: none;
+  font-size: var(--title);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+
+.foot-name span {
+  display: inline-block;
+}
+
+.walk .foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 2rem;
+  max-width: none;
+  margin-top: 1.3rem;
+  font-size: var(--s1);
+  letter-spacing: -0.015em;
+}
+
+.foot-print {
+  grid-area: 1 / 2 / 3;
+  display: grid;
+  align-content: start;
+  gap: 0.7rem;
+  padding-top: 0.6rem;
+  font-size: var(--s-1);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.account .file {
+  font: inherit;
+  white-space: normal;
+}
+
+@media (max-width: 899px) {
+  .account {
+    display: block;
+    margin-top: 2.2rem;
+  }
+
+  .account > div + div {
+    margin-top: 2.6rem;
+    padding: 1.3rem 0 0;
+    border: 0;
+    border-top: 3px solid var(--brass-line);
+  }
+
+  .door {
+    --beside: calc((1 - var(--open)) * 15vw);
+    --above: calc((1 - var(--open)) * 13svh);
+    --round: calc((1 - var(--open)) * 35vw);
+  }
+
+  .foot-scene {
+    --wide: max(215vw, 60svh);
+    --words: 29.5rem;
+  }
+
+  .outside {
+    background: linear-gradient(#01040c, #050b1d 60%);
+  }
+
+  .farewell {
+    display: block;
+    padding-top: 9svh;
+  }
+
+  .walk .foot-links {
+    gap: 0 2rem;
+    margin-top: 0.9rem;
+  }
+
+  .foot-links a {
+    padding: 0.55rem 0; /* For a thumb. */
+  }
+
+  .walk .foot-name {
+    font-size: var(--s5);
+  }
+
+  .foot-print {
+    margin-top: 1.6rem;
+    padding: 0;
+  }
+}
+
+@media (max-width: 370px) {
+  .foot-scene {
+    --words: 31rem;
+  }
+
+  .walk .foot-name {
+    font-size: var(--s4);
+  }
+}
+
+/* Too low for a door: a phone on its side goes straight out. */
+@media (max-height: 500px) {
+  .door-stage {
+    height: auto;
+  }
+
+  .door {
+    --open: 1 !important;
+    --high: 44rem;
+    position: relative;
+    height: var(--high);
+  }
+
+  .foot-scene {
+    --wide: 100vw;
+    --words: 20rem;
+  }
+
+  .farewell {
+    padding-top: 3.4rem;
+  }
+}
+
+.at-peace .door-stage {
+  height: auto;
+}
+
+.at-peace .door {
+  --open: 1;
+  position: relative;
+}
+
+.at-peace .foot-scene i {
+  opacity: 0.5;
+}

@@ -1,0 +1,472 @@
+/* The desk, and the account book on it. Two pages lie open: what was said, and what code decided, line by line. */
+.desk {
+  position: relative;
+  background: radial-gradient(60rem 34rem at 50% 62%, rgba(255, 190, 104, 0.1), transparent), linear-gradient(var(--ground), #0e1613 20rem, #0c1311);
+}
+
+.desk-head {
+  padding-bottom: 0;
+}
+
+.desk-head .line-button {
+  margin-top: 0.6rem;
+}
+
+.book-stage {
+  height: 195vh;
+  height: 195svh;
+}
+
+.book-rest {
+  position: sticky;
+  top: 0;
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  height: 100svh;
+}
+
+/* Everything in it is measured by its own width, so its lines break at the same words in every window. */
+.book {
+  container-type: size;
+  position: relative;
+  width: min(100% - 2 * var(--side), 78rem, (100vh - 6.5rem) * 1.62);
+  aspect-ratio: 1.62;
+  perspective: 220vw;
+  perspective-origin: 50% 40%;
+}
+
+/* The boards it's bound in, and the edges of the pages under these. */
+.book::before {
+  content: "";
+  position: absolute;
+  inset: -1.1cqw -1.25cqw -1.3cqw;
+  inset: -13px -16px -15px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #2c0f10, #4a1c1b 3%, #3b1414 47%, #1d0808 50%, #3b1414 53%, #4a1c1b 97%, #250c0c);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 160, 0.13), inset 0 0 0 5px rgba(0, 0, 0, 0.16), 0 4px 6px rgba(0, 0, 0, 0.6), 0 50px 70px -12px rgba(0, 0, 0, 0.85);
+}
+
+.book::after {
+  content: "";
+  position: absolute;
+  inset: 2px -7px -8px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #cbbd9b 0 1px, #efe4ca 1px 3px);
+}
+
+.leaf {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  overflow: hidden;
+  font-size: 1.66cqw;
+  --rule: 2.78cqw;
+  line-height: var(--rule);
+  color: var(--ink);
+  backface-visibility: hidden;
+}
+
+.leaf-left {
+  left: 0;
+  transform-origin: 100% 50%;
+  border-radius: 3px 0 0 3px;
+  background-color: #f1e8d3;
+}
+
+.leaf-right {
+  left: 50%;
+  transform-origin: 0 50%;
+  border-radius: 0 3px 3px 0;
+  background-color: #f4ebd8;
+}
+
+.leaf-last .leaf-rows {
+  height: calc(13 * var(--rule));
+}
+
+/* The hollow at the back of the book, and the shade of a leaf that stands up. */
+.leaf::before,
+.leaf::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.leaf::before {
+  z-index: -1;
+}
+
+.leaf-left::before {
+  background: linear-gradient(270deg, rgba(74, 52, 20, 0.5), rgba(74, 52, 20, 0.16) 4%, transparent 13%);
+}
+
+.leaf-right::before {
+  background: linear-gradient(90deg, rgba(74, 52, 20, 0.55), rgba(74, 52, 20, 0.18) 3%, transparent 11%, rgba(255, 255, 255, 0.24) 20%, transparent 40%);
+}
+
+.leaf::after {
+  background: #1d1204;
+  opacity: var(--shade, 0);
+}
+
+.leaf .leaf-head {
+  max-width: none;
+  padding: calc(var(--rule) * 1.1) 0 calc(var(--rule) * 0.4);
+  border-bottom: 1.5px solid var(--ink);
+  box-shadow: 0 3px 0 #f2e9d5, 0 4px 0 var(--ink);
+  font-family: var(--plate);
+  font-size: 2.5cqw;
+  line-height: 1.2;
+}
+
+.leaf-left .leaf-head,
+.leaf-left .leaf-rows {
+  margin: 0 3.6cqw 0 3cqw;
+}
+
+.leaf-right .leaf-head,
+.leaf-right .leaf-rows,
+.leaf-right .ledger-tally {
+  margin: 0 3cqw 0 3.6cqw;
+}
+
+.leaf .leaf-rows {
+  display: grid;
+  align-content: start;
+  height: calc(18 * var(--rule));
+  margin-top: calc(var(--rule) * 0.22);
+  padding: 0;
+  list-style: none;
+  background: repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), var(--feint) calc(var(--rule) - 1px) var(--rule)) 0 calc(var(--rule) * -0.19);
+}
+
+.folio {
+  position: absolute;
+  bottom: 1.5cqw;
+  font-family: var(--plate);
+  font-size: 1.35cqw;
+  color: var(--ink-soft);
+}
+
+.leaf-left .folio {
+  left: 3cqw;
+}
+
+.leaf-right .folio {
+  right: 3cqw;
+}
+
+/* ---------- The entries, in the book and on the long page alike ---------- */
+
+.ledger-said,
+.ledger-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.walk :is(.leaf, .ledger, .pocket) p {
+  max-width: none;
+}
+
+.ledger-said li {
+  display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr);
+}
+
+/* The two red lines of the margin. */
+.leaf-left .leaf-rows,
+.leaf-right .leaf-rows {
+  position: relative;
+}
+
+.leaf-rows::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 3.9em;
+  width: 3px;
+  border: solid rgba(168, 44, 36, 0.42);
+  border-width: 0 1px;
+}
+
+.leaf-right .leaf-rows::before {
+  inset: 0 4.9em 0 auto;
+}
+
+.said-who {
+  color: var(--ink-soft);
+}
+
+.said-caller p {
+  font-weight: 600;
+}
+
+.ledger-none {
+  color: var(--ink-soft);
+}
+
+.leaf-left .ledger-none {
+  padding-left: 4.6em;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 1.7em minmax(0, 1fr) 5.1em;
+}
+
+.step-number {
+  color: var(--ink-soft);
+}
+
+.step-asked {
+  font-weight: 600;
+}
+
+.step-kind {
+  padding-left: 1.05em;
+  color: #1d5a43;
+}
+
+.step-why {
+  grid-column: 2;
+  padding-right: 0.7em;
+  color: var(--ink-soft);
+}
+
+/* In a book like this, what is wrong is written in red. */
+.kind-refused :is(.step-kind, .step-asked, .step-number),
+.kind-stopped :is(.step-kind, .step-asked, .step-number),
+.kind-needs-a-person .step-kind {
+  color: var(--ink-red);
+}
+
+.ledger-tally {
+  margin: 0;
+}
+
+.ledger-tally div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ledger-tally dd {
+  margin: 0;
+}
+
+.ledger-tally .kind-refused,
+.ledger-tally .kind-stopped {
+  color: var(--ink-red);
+}
+
+.ledger-moved {
+  font-weight: 600;
+  border-top: 1px solid var(--ink);
+}
+
+.ledger-sum {
+  justify-content: flex-end !important;
+}
+
+/* A sum that is final is underlined twice. */
+.ledger-sum dd {
+  padding: 0 0.1em;
+  border-bottom: 4px double var(--ink);
+  font-family: var(--plate);
+  line-height: 1.1;
+}
+
+.leaf .ledger-tally {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3.6cqw;
+}
+
+.leaf .ledger-sum dd {
+  margin-top: 0.12em;
+  font-size: 5cqw;
+}
+
+/* ---------- The long page: for a call of one's own, a phone, less motion, or whoever lays the pages out ---------- */
+
+.ledger {
+  --rule: 1.875rem;
+  position: relative;
+  max-width: 74rem;
+  margin: 3.2rem max(var(--side), calc(50% - 37rem)) 0;
+  padding: 0 0 2.2rem;
+  border-radius: 3px;
+  color: var(--ink);
+  line-height: var(--rule);
+  background: linear-gradient(90deg, transparent 43%, rgba(74, 52, 20, 0.1) 48%, rgba(74, 52, 20, 0.44) 50%, rgba(74, 52, 20, 0.12) 51.6%, transparent 56%), #f3ead6;
+  box-shadow: 0 0 0 9px #3b1414, 0 0 0 10px rgba(255, 210, 160, 0.16), 0 40px 60px -10px rgba(0, 0, 0, 0.8);
+}
+
+.desk:has(.ledger) {
+  padding-bottom: var(--room);
+}
+
+.ledger-heads,
+.ledger-turn {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 5.4rem;
+  margin: 0 2.6rem;
+}
+
+.ledger-heads p {
+  padding: 1.7rem 0 0.7rem;
+  border-bottom: 4px double var(--ink);
+  font-family: var(--plate);
+  font-size: var(--s2);
+}
+
+.ledger-turns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ledger-turn {
+  padding: calc(var(--rule) / 2) 0;
+  border-bottom: 1px solid var(--feint);
+}
+
+.ledger-now {
+  box-shadow: -10px 0 0 -7px var(--ink-red);
+}
+
+.ledger-empty {
+  padding: 1.4rem 2.6rem;
+}
+
+.ledger > .ledger-tally {
+  width: calc(50% - 5.3rem);
+  margin: 1.4rem 2.6rem 0 auto;
+}
+
+.ledger .ledger-sum dd {
+  font-size: var(--s6);
+}
+
+/* On a phone it's a pocket book: a page at a time, and the next one shows at the edge for a thumb. */
+.pocket {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(88vw, 27rem);
+  gap: 3px;
+  margin: 2.2rem 0 0;
+  padding: 9px var(--side) 12px 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  background: linear-gradient(#4a1c1b, #2c0f10);
+  box-shadow: inset 0 1px 0 rgba(255, 210, 160, 0.2), 0 24px 34px -8px #000;
+}
+
+.pocket::-webkit-scrollbar {
+  display: none;
+}
+
+.pocket-page {
+  position: relative;
+  padding-bottom: 2.6rem;
+  scroll-snap-align: start;
+  border-radius: 0 3px 3px 0;
+}
+
+.pocket-page ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 899px) {
+  .ledger,
+  .pocket-page {
+    --rule: 1.625rem;
+    font-size: 1rem;
+    line-height: var(--rule);
+    color: var(--ink);
+    background: linear-gradient(90deg, rgba(74, 52, 20, 0.3), transparent 14px), linear-gradient(90deg, transparent 4.35rem, rgba(168, 44, 36, 0.42) 4.35rem calc(4.35rem + 1px), transparent calc(4.35rem + 1px) calc(4.35rem + 3px), rgba(168, 44, 36, 0.42) calc(4.35rem + 3px) calc(4.35rem + 4px), transparent calc(4.35rem + 4px)), #f3ead6;
+  }
+
+  .ledger {
+    margin: 2.2rem 0 0;
+    padding-bottom: 2rem;
+    border-radius: 0;
+    box-shadow: 0 -7px 0 #3b1414, 0 7px 0 #3b1414, 0 30px 40px -10px #000;
+  }
+
+  .ledger-heads {
+    display: none;
+  }
+
+  .ledger-turn {
+    display: block;
+    margin: 0;
+    padding: 11px 1rem 11px 0.95rem;
+  }
+
+  .ledger-said li {
+    grid-template-columns: 4.1rem minmax(0, 1fr);
+  }
+
+  .ledger-steps {
+    margin-top: 6px;
+  }
+
+  .step {
+    grid-template-columns: 4.1rem minmax(0, 1fr) auto;
+  }
+
+  .step-number {
+    font-size: 0;
+  }
+
+  .step-number::before {
+    content: "Code";
+    font-size: 1rem;
+  }
+
+  .step-kind {
+    padding-right: 0;
+  }
+
+  .step-why {
+    grid-column: 2 / -1;
+    padding: 0 0 5px;
+    line-height: 1.4;
+  }
+
+  .ledger-turn > .ledger-none {
+    display: none;
+  }
+
+  .ledger-empty {
+    padding: 1.4rem var(--side) 1.4rem 5.05rem;
+  }
+
+  .ledger > .ledger-tally,
+  .pocket .ledger-tally {
+    width: auto;
+    margin: 0.9rem 1rem 0 5.05rem;
+  }
+
+  .ledger .ledger-sum dd,
+  .pocket .ledger-sum dd {
+    font-size: var(--s5);
+  }
+
+  .pocket .folio {
+    right: 1rem;
+    bottom: 0.7rem;
+    font-size: 0.9rem;
+    line-height: 1;
+  }
+}

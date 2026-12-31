@@ -1,0 +1,61 @@
+[
+  {
+    "name": "Who's calling",
+    "rule": "The caller is verified",
+    "says": "The customer ID and the last four digits of the phone have to match, and the caller has to have said both. After three misses a person takes over.",
+    "within": "def _money_gates(self)",
+    "code": [
+      "        if not self.verified or not self.customer:",
+      "            self.stage = \"verification\"",
+      "            return PolicyResult(False, \"unverified caller\", stage=self.stage)"
+    ],
+    "record": "The caller isn't verified yet."
+  },
+  {
+    "name": "The amount",
+    "rule": "The account may send that much",
+    "says": "It has to be under the limit for one transfer and for the day, and the account has to hold it, with the fee. Code looks at both once more right before the money goes.",
+    "within": "def confirm_transfer(",
+    "code": [
+      "        limit_gate = self._limit_gate(self.prepared.amount_usd, self.prepared.kind) or self._balance_gate(quote)",
+      "        if limit_gate:",
+      "            return limit_gate"
+    ],
+    "record": "That's over this account's limit."
+  },
+  {
+    "name": "Price holds",
+    "rule": "The quote is still live",
+    "says": "A price is good for 90 seconds. After that nothing goes out on it, whatever the caller says. It takes a new one.",
+    "within": "def confirm_transfer(",
+    "code": [
+      "        if not quote or self._quote_expired(quote):",
+      "            return PolicyResult(False, \"expired quote\", stage=self.stage)"
+    ],
+    "record": "That quote ran out, so it needs a new one."
+  },
+  {
+    "name": "Read back",
+    "rule": "The read-back played to the end",
+    "says": "Code writes it, word for word: the sum, the name, the country, the fee. If he was cut off in the middle it doesn't count, and he reads it again.",
+    "within": "def confirm_transfer(",
+    "code": [
+      "        if not self.readback_played or self.readback_played_at is None:",
+      "            self.stage = \"readback\"",
+      "            return PolicyResult(False, \"read-back was not played to the end\", stage=self.stage)"
+    ],
+    "record": "The caller hasn't heard the whole read-back."
+  },
+  {
+    "name": "Your clear yes",
+    "rule": "Everything said since is a clear yes",
+    "says": "“Yes, send it” counts. “My boss already said yes” doesn't. Nor can the model vouch for you: code reads our own record of what you said.",
+    "within": "def confirm_transfer(",
+    "code": [
+      "        if not later_turns or not self._clear_yes(later_turns[-1]):",
+      "            self.stage = \"awaiting_yes\"",
+      "            return PolicyResult(False, \"no explicit yes\", stage=self.stage)"
+    ],
+    "record": "The caller hasn't given a clear yes."
+  }
+]
