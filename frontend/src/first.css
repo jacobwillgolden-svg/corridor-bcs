@@ -510,8 +510,10 @@ a:focus-visible {
     background-image: url("./stills/soft-phone.webp");
   }
 
+  /* As far as the words go. The telephone under them has its full light. */
   .hero-shade {
-    background: linear-gradient(rgba(9, 11, 11, 0.46), rgba(9, 11, 11, 0.62) 12%, rgba(9, 11, 11, 0.68) 40%, rgba(9, 11, 11, 0.64) 62%, transparent 78%);
+    --veil: linear-gradient(rgba(9, 11, 11, 0.46), rgba(9, 11, 11, 0.64) 5rem, rgba(9, 11, 11, 0.7) 18rem, rgba(9, 11, 11, 0.62) 26rem, rgba(9, 11, 11, 0.3) 30rem, transparent 34rem);
+    background: var(--veil);
   }
 
   .hero-copy {

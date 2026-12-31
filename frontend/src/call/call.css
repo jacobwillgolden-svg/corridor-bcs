@@ -1067,7 +1067,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(rgba(9, 11, 11, 0.46), rgba(9, 11, 11, 0.62) 12%, rgba(9, 11, 11, 0.68) 40%, rgba(9, 11, 11, 0.64) 62%, transparent 78%);
+    background: var(--veil);
     opacity: 0;
     animation: unveil 0.9s ease-in-out;
   }
@@ -1202,11 +1202,6 @@
     --words: 4.9rem;
   }
 
-  /* With the keyboard open a small phone has 200 px left. */
-  .call-dock.reads:has(input:focus) {
-    grid-template-rows: var(--words);
-  }
-
   /* Where the slip runs on under it, it fades. At rest this is the gap between the two. */
   .call-dock::before {
     content: "";
@@ -1297,6 +1292,13 @@
 
   .caller-card dd {
     font-size: 1.15rem;
+  }
+}
+
+/* With the keyboard open a phone has 200 px left. With a mouse there is none, and his question stands there whole. */
+@media (max-width: 899px) and (pointer: coarse), (max-width: 899px) and (max-height: 600px) {
+  .call-dock.reads:has(input:focus) {
+    grid-template-rows: var(--words);
   }
 }
 

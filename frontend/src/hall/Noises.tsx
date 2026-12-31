@@ -25,7 +25,7 @@ function noises(paid: boolean, sum: number): [Sound, number][] {
  *  pass for the caller. So they have a sound card of their own, and his voice never waits for them. `voices`: he can be heard now. */
 export function Noises({ on, still, voices }: { on: OnCounter | null; still: boolean; voices: () => boolean }) {
   const player = useRef<Sounds | null>(null), now = useRef({ still, voices });
-  const [wanted, setWanted] = useState(false);
+  const [wanted, setWanted] = useState(true);
   now.current = { still, voices };
   const sum = on && !on.kind ? on.dollars : 0, paid = on?.state === "sent";
   const was = useRef(`${paid} ${sum}`);
