@@ -68,6 +68,7 @@ class MoneyRules(PolicyEngine):
         since, trade = self.known_since, self._open_money()
         waiting, scale = bool(self.prepared) and is_money(self.prepared), getattr(self, "metal", None)
         self.money.hear(raw, self.line, self._their_numbers(), self.in_the_purse() if self.verified else None, waiting=waiting, elsewhere=self.about, known=self.verified, weighing=bool(scale and (scale.at_hand or self.prepared and metals.is_metal(self.prepared))))
+        self.not_ours = self.money.that_one  # The desk with gold leaves that sentence alone.
         said_ = text
         if waiting and _A_YES.search(text):
             said_ = _CHANGE_IT.sub("exchange ", text)  # "Yes, change it", to "Shall I exchange it?" By the desk's rules "change it" would mean that it's wrong.
@@ -467,13 +468,15 @@ def ears_changed(raw: str, trade: Any, policy: MoneyRules) -> bool:
     heard = ears.hear(raw, at_work=True, theirs=frozenset(policy._their_numbers()))
     if heard.also or not heard.parts:
         return bool(heard.later)
+    if trade.kind == EXCHANGE and all(part.sends and part.it and not part.gives for part in heard.parts):
+        return False  # "Send them to Priya", before they are changed. That comes after it, and changes nothing here.
     marks, sums = _marks(trade), _sums(trade)
     for part in heard.parts:
         if part.rough or part.more or part.times or part.turn or part.back or part.other or part.sends != (trade.kind == SENDS) and (part.sends or part.verb):
             return True
         if not _the_same_way(part, trade, marks) or trade.kind == SENDS and part.loose and marks.get(f"x{part.loose}") != trade.gives:
             return True
-        if part.share is not None and not (part.share == 1 and trade.all_of_it):
+        if part.share is not None and not (part.share == 1 and trade.all_of_it) and not (policy.money.kind == trade.kind and policy.money.share == part.share):  # "Yes, half of them", of half their pounds.
             return True
         if part.number is not None:
             code = marks.get({DOLLARS: "xDOLLARS", PESOS: "xPESOS"}.get(part.of_code, f"x{part.of_code}")) if part.of_code else ""

@@ -25,6 +25,7 @@ _I = re.IGNORECASE
 _ELSEWHERE = re.compile(  # What the script, or the model, has an answer to.
     r"\b(?:pay-?\d|payment|contacts?|person|human|manager|supervisor|agent|bye|goodbye|hang up|that's (?:all|it)|who are you|are you (?:a|an|real|human)|limits?|scam)\b", _I
 )
+_A_MOMENT = re.compile(r"\W*(?:(?:um+|uh+|well|okay|ok|please|just|sorry|no|oh)\W+)*(?:let me think(?: about (?:it|that))?|(?:just )?(?:one|a) (?:moment|second|sec|minute)|give me (?:a|one) (?:moment|second|sec|minute)|hold on|hang on|wait)(?:\W+(?:please|a (?:moment|second|sec|minute)|one (?:moment|second|sec|minute)|let me think(?: about (?:it|that))?))*\W*", _I)
 _IS_IT_DONE = re.compile(r"\b(?:is|was|has) (?:it|that|this)(?: been)?(?: all)? (?:done|exchanged|changed|sent|through|gone(?: through)?|settled)\b|\b(?:did|have) you (?:already |just )?(?:change|changed|exchange|exchanged|send|sent|do|done) (?:it|that)\b", _I)
 _WHAT_WAS_IT = re.compile(r"\b(?:how much|what) (?:did|have) i (?:just )?(?:pay|paid|spend|spent|get|got|change|changed|send|sent)\b|\b(?:how much|what) (?:did|was) (?:it|that)(?: all)?(?: cost)?\b(?=\W*(?:$|in|all|altogether|with))", _I)
 _NAMES_WHOM = re.compile(r"(?:first and last name|last name|who is it going to|which country|say your .* name)", _I)
@@ -71,7 +72,10 @@ def reply(state: CallState, text: str) -> str | None:
         return None
     if desk.strange:
         desk.strange = False
-        return _say(words.NOT_HELD, _ready(state, desk)[1] if waiting else "")
+        if waiting:  # They want yen now, and no longer what was read out.
+            policy.discard_quotes()
+            desk.clear()
+        return words.NOT_HELD
     ours = heard.of_money or heard.asks or heard.also or desk.changed
     done = policy.confirmed_transfer if is_money(policy.confirmed_transfer or {}) else None
     if desk.asks_what and not waiting:
@@ -94,6 +98,8 @@ def reply(state: CallState, text: str) -> str | None:
         return _say(told, _their_transfer(state))
     if waiting and heard.also:
         return _say("One at a time.", _ready(state, desk)[1])
+    if waiting and not desk.changed and not told and _A_MOMENT.fullmatch(text):
+        return TAKE_YOUR_TIME
     if not desk.changed and not told and (_OFF.search(text) or _NO.search(text) and not _NOT_A_NO.search(text)):
         off = bool(_OFF.search(text)) or desk.offered
         policy.discard_quotes() if waiting or policy.current_quote else None
@@ -107,11 +113,9 @@ def reply(state: CallState, text: str) -> str | None:
         if _WHY.search(text) and re.search(r"\b(?:read|yes|confirm|again|ask)\b", text, _I):
             return _say(WHY_READ_BACK, _ready(state, desk)[1])
         if _SAID_YES.search(text) or _YES_WORD.search(text) and "?" not in text:
-            return _say(CLEAR_YES, _ready(state, desk)[1])
+            return _say("" if policy.line.endswith(TAKE_YOUR_TIME) else CLEAR_YES, _ready(state, desk)[1])
         if _AGAIN.search(text):
             return _ready(state, desk)[1]
-        if re.search(r"\b(?:let me think|one (?:moment|second|minute)|give me a (?:moment|second|minute)|hold on)\b", text, _I):
-            return TAKE_YOUR_TIME
         return None if "?" in text or _ELSEWHERE.search(text) or not ours else _say(CLEAR_YES, _ready(state, desk)[1])
     if not (ours or told) and (_ELSEWHERE.search(text) or "?" in text and not _NAMES_WHOM.search(policy.line)):
         return None
@@ -166,7 +170,7 @@ def _tells(state: CallState, desk: Desk, text: str) -> str:
         return words.source_line(foreign or "EUR")
     if heard.asks == "held":
         held = purse(policy)
-        return NOT_UNTIL if held is None else words.held_line(held, named[0] if named else "")
+        return NOT_UNTIL if held is None else words.held_line(held, *dict.fromkeys(named))
     if heard.asks == "fee":
         trade = policy.prepared
         return f"The fee is {words.dollars(words.in_cents(trade.fee_usd))}." if trade and is_money(trade) else words.HALF_A_PERCENT

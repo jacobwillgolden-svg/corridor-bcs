@@ -813,6 +813,68 @@ def test_other_questions(text, line, call):
     assert call().says(text) == line
 
 
+@pytest.mark.parametrize("gold", [False, True])
+@pytest.mark.parametrize("before, text, gives, gets, every", [
+    (["How many pounds do I have?"], "Sell half.", "90 pounds", "$120", False), (["How many pounds do I have?"], "Sell them.", "180 pounds", "$240", True), (["What's the euro at?"], "Sell half.", "320 euros", "$372.09", False), (["How many euros do I have?"], "Change them into pounds.", "640 euros", "558.12 pounds", True),
+    (["Sell half my pounds.", "Yes."], "Sell the rest.", "90 pounds", "$120", True), (["Sell half my pounds.", "Yes."], "Sell the other half too.", "90 pounds", "$120", True), (["Change half my euros into francs.", "Yes."], "Change the rest too.", "320 euros", "297.67 Swiss francs", True), (["Change 300 dollars into euros.", "Yes."], "Sell half.", "129 euros", "$150", False),
+])
+def test_half_of_what_they_have_just_spoken_of(before, text, gives, gets, every, gold, call, monkeypatch):
+    """The sentence before settles which, and with gold beside it he doesn't ask whether they mean silver."""
+    monkeypatch.setattr(metals, "ON", gold)
+    call = call()
+    for each in before:
+        call.says(each)
+    line = call.says(text)
+    trade = call.policy.prepared
+    assert (trade.gives_said, trade.gets_said, trade.all_of_it) == (gives, gets, every), line
+    assert not gold or not call.policy.metal.at_hand
+
+
+@pytest.mark.parametrize("first, text, gives", [
+    ("Change 300 dollars into euros.", "Yes but only half.", "$150"), ("Change 300 dollars into euros.", "Only half of that.", "$150"), ("Sell 100 pounds.", "Just a quarter of it.", "25 pounds"), ("Sell half my pounds.", "Only half of that.", "45 pounds"), ("Sell all my pounds.", "Only half.", "90 pounds"),
+    ("Sell half my pounds.", "Yes, half of them.", "90 pounds"), ("Send Priya 200 euros.", "Only half.", "100 euros"), ("Change 300 dollars into euros.", "Half of my dollars.", "$1,492.53"),
+])
+def test_half_of_what_is_on_the_table(first, text, gives, call):
+    call = call()
+    call.says(first)
+    line = call.says(text)
+    assert call.policy.prepared.gives_said == gives, line
+    call.says("Yes.")
+    assert len(call.moved) == 1
+
+
+@pytest.mark.parametrize("between, line", [("Hold on.", "Take your time."), ("Wait, let me think.", "Take your time."), ("Send them to Priya.", "One at a time. Please confirm: change $348.84 into euros"), ("Do you have yen?", words.NOT_HELD)])
+def test_what_comes_between_doesnt_change_it(between, line, call):
+    call = call()
+    call.says("Buy 300 euros.")
+    assert call.says(between).startswith(line) and not call.moved
+    if "Shall I exchange it?" not in call.lines[-1]:
+        assert "Shall I exchange it?" in call.says("Yes.")
+    call.says("Yes.")
+    assert len(call.moved) == 1
+
+
+def test_a_currency_he_doesnt_have_puts_the_old_one_away(call):
+    call = call()
+    call.says("Change 100 dollars into euros.")
+    assert call.says("Change 100 dollars into yen.") == words.NOT_HELD
+    call.says("Yes.")
+    assert not call.moved and not call.policy.prepared
+
+
+def test_with_two_of_them_spoken_of_he_doesnt_pick_one(call):
+    call = call()
+    assert call.says("How many euros and pounds do I have?") == "You have 640 euros and 180 pounds."
+    call.says("Sell half.")
+    assert not call.policy.prepared and not call.policy.current_quote
+
+
+def test_how_many_of_each(call):
+    assert call().says("How many dollars and pounds do I have?") == "You have $3,000 and 180 pounds."
+    assert call().says("Do I have any rupees or shekels?") == "You have no Indian rupees and no shekels."
+    assert call("CUST-1004", "1188").says("How many Canadian dollars and how many US dollars do I have?") == "You have 80 Canadian dollars and 900 US dollars."
+
+
 def test_where_the_rate_comes_from_is_no_secret(call, monkeypatch):
     assert call().says("Where does the euro rate come from?").startswith("That's a simulated rate")
     monkeypatch.setattr(rates, "between", lambda gives, gets: rates.Price(Decimal("0.86"), "EUR", "USD", "live", "2026-12-30"))

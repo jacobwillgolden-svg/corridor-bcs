@@ -23,6 +23,7 @@ _ASKED_MUCH = re.compile(r"\bhow (?:much|many)\b|\bwhat amount\b|\bexact amount\
 _OFF = re.compile(r"\b(?:cancel|never ?mind|nvm|forget (?:about )?(?:it|that|the whole thing)|leave it|changed my mind|scratch that|(?:don't|do not) (?:change|exchange|send|do) (?:it|that|anything|any)|not interested|nothing(?=\W*$))\b", _I)
 _TO_THEM = re.compile(r"\b(?:her|him|them|again|another|the same|more)\b", _I)
 _ONLY_A_SUM = re.compile(rf"\W*(?:(?:just|about|yes|no|ok|okay|um+|uh+|hi|hello|please)\W+)*(?:\d[\d,]*(?:\.\d+)?) {ears.MARK}(?:\W+(?:please|then|now|thanks?))*\W*", _I)
+_WHAT_IS_LEFT = re.compile(r"\b(?:rest|remainder|remaining|other half|what's left)\b", _I)
 _COINS_OR_METAL = re.compile(r"\b(?:gold|silver|troy|ounces?|grams?)\b", _I)
 
 
@@ -65,6 +66,7 @@ class Desk:
     spoken_of: tuple[int, str] | None = None  # The last sum they or he spoke of, for "How many shekels is that?"
     last_done: Done | None = None
     recent: bool = False  # Foreign money is what they spoke of last.
+    that_one: bool = False  # "Sell half." Only the sentence before says of what, and it was foreign money.
     named: tuple[str, ...] = ()  # The currencies named outright in the sentence before.
     said_last: tuple[str, ...] = ()
     last_whom: str = ""  # Of the last send, for "send her another 50".
@@ -103,8 +105,9 @@ class Desk:
         which = any(side in FAMILIES for side in (self.gives, self.gets)) and self.at_hand
         heard = self.heard = ears.hear(raw, at_work, asked, frozenset(theirs), known, recent=self.recent and not elsewhere, which=which)
         self.talk.append({"role": "user", "content": _as_dollars(heard.text)})
-        self.said_last = tuple(each.code for each in ears.mentions(heard.text) if each.code not in (*FAMILIES, OTHER))
-        self.other = "asks" if weighing and not heard.asks and not any(part.verb or part.sends or part.gives and part.gets for part in heard.parts) else self._something_else(heard, held)
+        spoke_of, self.said_last = self.said_last, tuple(each.code for each in ears.mentions(heard.text) if each.code not in (*FAMILIES, OTHER))
+        self.that_one = self.recent and not (at_work or elsewhere or weighing or heard.asks or heard.also) and self._of_that_one(heard, spoke_of)
+        self.other = "" if self.that_one else "asks" if weighing and not heard.asks and not any(part.verb or part.sends or part.gives and part.gets for part in heard.parts) else self._something_else(heard, held)
         if self.other:
             self.heard = Heard(text=heard.text)
             self.let_go = self.at_hand and self.other == "wants"
@@ -132,6 +135,27 @@ class Desk:
         self.changed = self._what() != before
         self.recent = self.recent and not elsewhere or heard.of_money or self.at_hand
         self.let_go = self.at_hand and not self.changed and bool(_OFF.search(heard.text))
+
+    def _of_that_one(self, heard: Heard, spoke_of: tuple[str, ...]) -> bool:
+        """"How many pounds do I have?" "Sell half." With one foreign currency in their sentence before, or one just bought, that's the one they mean."""
+        foreign, done = {code for code in spoke_of if code != USD}, self.last_done
+        part = heard.parts[0] if len(heard.parts) == 1 else Part()
+        if part.verb not in (SELL, CHANGE) or part.gives or part.loose or part.back or part.turn or part.number is not None or _COINS_OR_METAL.search(heard.text) or coins.talk(heard.text):
+            return False
+        if len(foreign) == 1 and part.gets not in foreign and (part.share is not None or part.it):
+            part.gives = foreign.pop()
+            if part.share is None and re.search(r"\bthem\b", heard.text, _I):
+                part.share = Fraction(1)
+            return True
+        if foreign or part.share is None or not done or done.kind != EXCHANGE:
+            return False
+        if _WHAT_IS_LEFT.search(heard.text) and done.gives != USD:  # Half of the pounds are gone, and now the rest.
+            part.share, part.gives, part.gets = Fraction(1), done.gives, part.gets or (done.gets if part.verb == CHANGE else "")
+            return True
+        if done.gets != USD:
+            part.it = True
+            return True
+        return False
 
     def _agrees_to_the_offer(self, text: str) -> bool:
         return bool(_YES_WORD.search(text) or re.search(r"\bplease do\b|\bset (?:it|that) up\b", text, _I)) and "?" not in text and not _NO.search(text)
@@ -236,7 +260,9 @@ class Desk:
                 self.number = _part_of(self.number, part.share, self.gives)
             self.said_sums.add((self.number, self.gives))
             return
-        if part.share is not None:
+        if self._less_of_it(part):
+            pass
+        elif part.share is not None:
             self._no_amount()
             self.share = part.share
         elif part.rough:
@@ -349,12 +375,28 @@ class Desk:
         else:
             self.which_side = code
 
+    def _less_of_it(self, part: Part) -> bool:
+        """"Yes, but only half." That's half of the sum on the table, and not of what they hold."""
+        if part.gives or part.gets or part.loose or part.share is None and part.times != 0.5:
+            return False
+        share = part.share if part.share is not None else Fraction(1, 2)
+        if self.number is not None and share < 1:
+            code = USD if self.worth else self.gives if self.of != "gets" else self.gets
+            self.number = _part_of(self.number, share, code if code in (*HELD, USD) else USD)
+            return True
+        if self.share is not None and part.share is None:  # "Half my pounds." "Half of that."
+            self.share *= share
+            return True
+        return False
+
     def _how_much(self, part: Part) -> None:
         if part.rough:
             self._no_amount()
             self.rough = True
         elif part.times and self.number is not None:
             self.number *= Decimal(str(part.times))
+            self._note_own()
+        elif self._less_of_it(part):
             self._note_own()
         elif part.share is not None or part.times == 0.5:
             self._no_amount()

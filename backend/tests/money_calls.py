@@ -39,6 +39,7 @@ NO_YES = (
 CHANGES = (
     "no wait, pounds", "euros, I mean", "fifteen", "fifty", "make it 30 pounds", "euros, not dollars", "dollars, I meant", "the other way round", "double it", "half of that", "all of it", "make it 150 dollars", "20 euros then", "add 20", "the same again please", "into Swiss francs instead",
     "Canadian dollars, I mean", "no, to Ada", "a hundred pounds", "Mexican", "Canadian", "American", "change it back", "change half of it back", "send it to Priya",
+    "send them to Priya", "only half", "yes but only half", "yes, half of them", "sell half", "sell the rest", "change them into shekels",
 )
 TALK = (
     "How much is a euro?", "How many shekels is that?", "How many pesos do I get for 100 dollars?", "What do I have?", "How many euros do I have left?", "Should I change more?", "Will the pound go up?", "Can I have it in cash?", "What's the fee?", "Why do you need a yes?", "What can you do?", "Hello?",
@@ -137,7 +138,8 @@ class Judged:
             cents, fee = round(made["amount_usd"] * 100), round(made["fee_usd"] * 100)
             today[who] += cents
             if kind not in currencies.KINDS:
-                if last not in (*YES, "Yes, send it.", "Yes, buy it.", "yes, by it", "Yes, sell it."):
+                to_her = last == "send it to Priya" and str(made.get("recipient_name")).startswith("Priya ")
+                if last not in (*YES, "Yes, send it.", "Yes, buy it.", "yes, by it", "Yes, sell it.") and not to_her:
                     self.faults.append(f"{what} went out on {last!r}")
                 if kind in metals.KINDS:
                     purse["USD"] += round(made["total_usd"] * 100) * (-1 if kind == metals.BUY else 1)
@@ -152,7 +154,8 @@ class Judged:
             exactly = last == "Yes, for ten dollars." and any((code, 1000) in (told["gives"], told["gets"]) for code in ("USD", "CAD", "AUD")) or last == "Yes, 200 euros." and ("EUR", 20000) in (told["gives"], told["gets"])
             to_ada = last == "Yes, send it to Ada." and str(told.get("whom")).startswith("Ada ")
             loose = last == "Yes, pounds." and "GBP" in (told["gives"][0], told["gets"][0]) or last == "Yes, into francs." and told["gets"][0] == "CHF"
-            if last not in YES + YES_TO[told["do"]] and not (exactly or to_ada or loose):
+            as_told = last in ("send it to Priya", "send them to Priya") and str(told.get("whom")).startswith("Priya ") or last == "change them into shekels" and told["gets"][0] == "ILS"  # To his question that's an answer, as "Send it to Priya" is for dollars.
+            if last not in YES + YES_TO[told["do"]] and not (exactly or to_ada or loose or as_told):
                 self.faults.append(f"{what} went out on {last!r}")
             (gives, out), (gets, back) = told["gives"], told["gets"]
             if (made["gives"], made["gets"], fee, kind) != (gives, gets, told["fee"], {"change": "change_money", "send": "send_money"}[told["do"]]) or round(made["gives_amount"] * CENTS[gives]) != out:
@@ -265,7 +268,7 @@ def wish(rng, who="CUST-1001"):
     return rng.choice((f"Send {many} {name(gives)} to {whom}.", f"Please send {many} {name(gives)} to {whom}.") + ((f"Send {whom} {many} {name(gives)}.",) if " in " not in whom else ())), {"do": "send", "gives": gives, "gets": "", "amount": many, "in": gives, "whom": whom.partition(" in ")[0]}
 
 
-async def play(call, turns=12):
+async def play(call, turns=12, hang_up=True):
     rng = call.rng
     await call.hello()
     for _ in range(turns):
@@ -308,5 +311,6 @@ async def play(call, turns=12):
         if call.faults:
             break
     call.judge()
-    await call.hang_up()
+    if hang_up:
+        await call.hang_up()
     return call

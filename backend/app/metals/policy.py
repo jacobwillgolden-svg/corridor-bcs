@@ -42,6 +42,7 @@ class MetalPolicy(PolicyEngine):
         super().__init__(*args, **more)
         self.metal = Desk()
         self.overheard = ""
+        self.not_ours = False  # "Sell half", of the pounds they have just asked about.
         self.traded: dict[str, tuple[int, str]] = {}  # On this call: the last weight of each, and its unit.
 
     # ---- What the caller says ----
@@ -49,7 +50,7 @@ class MetalPolicy(PolicyEngine):
     def record_caller_turn(self, text: str) -> None:
         raw, self.overheard = self.overheard or text, ""
         since, trade = self.known_since, self._open_trade()
-        self.metal.hear(text, raw, self.line, self._their_numbers(), waiting=bool(self.prepared) and is_metal(self.prepared), elsewhere=self.about in ("coins", "dollars", "money"), known=self.verified)
+        self.metal.hear("" if self.not_ours else text, "" if self.not_ours else raw, self.line, self._their_numbers(), waiting=bool(self.prepared) and is_metal(self.prepared), elsewhere=self.about in ("coins", "dollars", "money"), known=self.verified)
         super().record_caller_turn(text)
         if self.known_since != since:
             self.metal.hear(text, raw, "", set(), known=False)  # What the last one wanted isn't theirs.

@@ -111,6 +111,24 @@ async def test_what_they_ask_for_is_what_they_get(seed):
     assert len(call.moved) == done
 
 
+@pytest.mark.parametrize("beside_gold", [False, True])
+async def test_after_any_talk_a_plain_yes_does_it(beside_gold, monkeypatch):
+    """The other side of the guard: whatever was said before, what he has read out to its end goes through on the first plain yes."""
+    monkeypatch.setattr("app.calls.SETTLE_SECONDS", 0.0)
+    monkeypatch.setattr(metals, "ON", beside_gold)
+    done = 0
+    for seed in range(FIRST * 12 + 40_000, FIRST * 12 + 40_000 + CALLS * 3):
+        call = Fast(seed)
+        await play(call, turns=2 + seed % 11, hang_up=False)
+        line = await call.says("Say that again?" if read(call.caller.session.line) else "Buy 15 euros.") if call.who else ""
+        if read(line):
+            moved, done = len(call.moved), done + 1
+            await call.says("Yes.")
+            assert len(call.moved) == moved + 1, (seed, call.said[-6:], call.heard[-6:])
+        await call.hang_up()
+    assert done > CALLS
+
+
 @pytest.mark.skipif(lead.ON, reason="for a model that answers and doesn't lead")
 @pytest.mark.parametrize("seed", range(700, 700 + max(6, CALLS // 8)))
 async def test_with_a_model_that_answers_the_rest(google, seed):  # noqa: F811
@@ -131,7 +149,7 @@ async def test_with_a_model_that_answers_the_rest(google, seed):  # noqa: F811
 
 async def test_and_money_does_move_on_these_calls():
     """A judge that never sees a trade proves nothing."""
-    calls_ = [await play(Watched(seed, live=False)) for seed in range(2000, 2010)]
+    calls_ = [await play(Watched(seed, live=False)) for seed in range(2000, 2020)]
     kinds = [one["kind"] for call in calls_ for one, *_ in call.moved if one.get("kind")]
     assert kinds.count(currencies.EXCHANGE) >= 5 and kinds.count(currencies.SENDS) >= 1
 

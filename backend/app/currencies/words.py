@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.currencies import SENDS, rates
-from app.currencies.money import FAMILIES, HELD, USD, WHICH, among_dollars, list_of, name, said, single
+from app.currencies.money import AUD, CAD, FAMILIES, HELD, USD, WHICH, among_dollars, list_of, name, said, single
 from app.seed import SPOKEN_CURRENCY
 
 # The lines that would be recorded. The last two are the ones for gold and silver, so one recording serves both.
@@ -143,13 +143,14 @@ def source_line(code: str) -> str:
 # ---- What they hold ----
 
 
-def held_line(held: dict[str, int], only: str = "", more: bool = False) -> str:
+def held_line(held: dict[str, int], *only: str, more: bool = False) -> str:
     """"You also have 500 euros, 120 pounds and 1,500 Mexican pesos.\""""
     if only:
-        members = [code for code in FAMILIES.get(only, (only,)) if code != USD and held.get(code)]
+        members = [code for each in only for code in FAMILIES.get(each, (each,)) if held.get(code)]
         if not members:
-            return f"You have no {name(only, True)}." if only != "dollars" else "You have US dollars only, and no other ones."
-        return f"You have {list_of([said(held[code], code) for code in members])}."
+            return f"You have no {' and no '.join(name(each, True) for each in only)}."
+        us = CAD in members or AUD in members
+        return f"You have {list_of([said(held[code], code, us) for code in members])}."
     has = [said(held[code], code) for code in HELD if held.get(code)]
     if not has:
         return "You have no foreign money yet."
