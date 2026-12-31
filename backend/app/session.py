@@ -1500,7 +1500,8 @@ class CallSession:
             if name == "prepare_transfer" and quote_id not in (None, self._quote_shown):  # "Panama, or Colombia? Panama then." The card still said Colombia.
                 await self.transport.send_event(shown.step("get_quote", {"allowed": True, **(self.policy.payments.get_quote(quote_id) or {})}))
             self._quote_shown = quote_id or self._quote_shown
-            await self.transport.send_event(shown.step(name, result))
+            sent = self.policy.payments.get_quote(str(result.get("quote_id"))) if name == "confirm_transfer" and result.get("allowed") else None
+            await self.transport.send_event(shown.step(name, result, sent))
             if item.get("dropped"):
                 await self.transport.send_event({"type": "dropped"})  # A price from before the ID. He looks it up again.
             await self.transport.send_event({"type": "stage", "stage": self.policy.stage})

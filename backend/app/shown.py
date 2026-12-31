@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.coins import SWAP
+from app.coins import BUY, SWAP
 from app.policy import WHO_FIRST
 from app.redaction import redact
 from app.seed import COINS, DESTINATION_LIST, UNSUPPORTED
@@ -105,6 +105,11 @@ _QUOTE = (
     "from_coin", "from_amount", "pay_from",
     "desk_rate", "rate_source", "rate_as_of", "expires_at",
 )  # fmt: skip
+_RECEIPT = (  # Only what the page may show. No account, no customer, no full address.
+    "kind", "destination_name", "amount_usd", "fee_usd", "receive_amount", "receive_currency",
+    "rate", "rate_source", "rate_as_of", "route", "eta_minutes",
+    "coin", "coin_name", "coin_amount", "network", "from_coin", "from_amount", "pay_from",
+)  # fmt: skip
 _ON_THE_NETWORK = ("network", "network_asked", "fee_usd", "eta_minutes", "route", "keeps")  # Settled at prepare, by the address.
 
 
@@ -113,7 +118,18 @@ def words(text: str) -> str:
     return re.sub(r"\[redacted-[a-z]+\]", "••••", redact(text))
 
 
-def step(name: str, result: dict[str, Any]) -> dict[str, Any]:
+def receipt(sent: dict[str, Any], quote: dict[str, Any]) -> dict[str, Any]:
+    """What was sent, whole, so the page can show and print it without putting it together from earlier steps. `sent` is the transfer as it was
+    booked. Only the rate and where it comes from are still the quote's. The end of a coin's address came with the read-back."""
+    facts = {**quote, **{key: value for key, value in sent.items() if value is not None}}
+    slip = {key: facts[key] for key in _RECEIPT if facts.get(key) not in (None, "")}
+    slip.update(reference=str(sent.get("payment_id") or ""), sent_at=sent.get("created_at"), to=str(sent.get("recipient_name") or ""), simulated=True)
+    if facts.get("kind") in (None, "", BUY):  # Here the fee is on top, and all of it in dollars.
+        slip["total_usd"] = round(float(facts["amount_usd"]) + float(facts["fee_usd"]), 2)
+    return slip
+
+
+def step(name: str, result: dict[str, Any], quote: dict[str, Any] | None = None) -> dict[str, Any]:
     allowed = bool(result.get("allowed"))
     event: dict[str, Any] = {
         "type": "tool",
@@ -155,6 +171,8 @@ def step(name: str, result: dict[str, Any]) -> dict[str, Any]:
     if name in {"prepare_transfer", "confirm_transfer"} and allowed:
         # Who it goes to, as he reads it back, so the page can name them too.
         event["result"]["to"] = str(result.get("recipient_name") or "")
+    if name == "confirm_transfer" and allowed and quote:
+        event["result"]["receipt"] = receipt(result, quote)
     if name in {"prepare_transfer", "confirm_transfer"} and allowed and result.get("kind"):
         event["result"]["kind"] = result["kind"]
         event["result"]["address_end"] = str(result.get("address_end") or "")
