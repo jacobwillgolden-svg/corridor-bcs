@@ -2,7 +2,7 @@
 
 **A caller can hold nine foreign currencies beside their dollars, change them, and send them to somebody as they are, without an exchange.** It works in both ways of leading,
 with the model and with the script. The rules that guard a transfer guard it too, and it is the same code. It is off by default: `CURRENCIES=1` switches it on, with or without
-`METALS`. With it off, @@OFF@@
+`METALS`. With it off, all 8,012 existing tests do the same as on `claude/gold-and-silver`, compared by name, and he answers as before.
 
 Three things are still open:
 
@@ -81,7 +81,47 @@ An account with US and Canadian dollars and Colombian pesos on it:
 > **Caller:** Yes.
 > **Clerk:** Done. It's on your account. Anything else?
 
-@@PROOF@@
+## Proof
+
+The judge of the random calls goes only by what was heard, what was read out and what moved, with rates and arithmetic of its own. In the first three rows half of the calls have gold beside them, and in half of the first two the rate moves between two read-backs.
+
+| What was played | Calls | Trades | Faults |
+| --- | --- | --- | --- |
+| With the script, through the real session: slips, changes of mind, tricks, somebody else on the phone, cut-offs, prices that ran out | 560 | 1,194 | 0 |
+| The same without the session around it | 5,600 | 14,859 | 0 |
+| Led by a model that lies and tries every tool | 400 | 540 | 0 |
+| Live, with a model that only answers | 40 | 82 | 0 |
+| Without tricks, up to 4 wishes each with the slips of a microphone: read out and done is what they asked for | 400 | 1,433 | 0 |
+| Unit tests | 433 | | 0 |
+
+In each of them these held: every currency adds up to the last unit, nothing moved without a read-back of exactly these figures heard to its end and a clear yes right after it, one yes moved one trade, nothing was rounded for the caller, and no limit was passed.
+
+**The other side of the guard** has a check too: after 2,800 random talks he read a trade out to its end in 2,186, and each of these went through on the first plain yes.
+
+**The judge itself** was tested by breaking the rules on purpose: a yes that was none, a yes to a read-back that was cut off, another sum than the one read out, a limit passed, a sum rounded for the caller, a fee too small. It finds all six.
+
+The figures are from the final code. Earlier rounds, and trying him by hand, found slips in the new code. They are put right, and nearly all have a test of their own.
+
+**The whole suite**, one after the other, compared by name with `claude/gold-and-silver` at 975cb1d:
+
+| Run | Passed | Failed | Against the base |
+| --- | --- | --- | --- |
+| Everything, both off | 7,885 | 0 | the same 8,012 do the same, none is missing; of 560 new ones 489 pass and 71 need the model's lead |
+| Everything, `METALS=1` | 7,885 | 0 | the same, and one that had failed there passes |
+| Everything, `CURRENCIES=1` | 7,881 | 4 | four old ones answer differently, see below |
+| Everything, both on | 7,881 | 4 | the same four |
+| `AGENT_LEADS=1`, the files for a call that the model leads, both off | 1,010 | 0 | the same |
+| The same and gold's, `METALS=1` | 1,057 | 0 | the same |
+| The same with `CURRENCIES=1`, without and with `METALS=1` | 1,009 and 1,056 | 1 | one of the four |
+| `CURRENCIES=1 AGENT_LEADS=1`, `tests/test_currencies_lead.py` | 55, and the 400 calls above | 0 | new |
+
+**The four that answer differently with `CURRENCIES=1`,** all as intended:
+
+- `test_script.py::test_call[over the limit, then less]` and `[over the limit, still over]`: CUST-1004 has Canadian dollars now, so "send 500 dollars" gets "US or Canadian dollars?" first (question 4 below).
+- `test_lead_says.py::...[hello-he may not]`: "The dollar's buying 83 rupees today" was a guess before. Now he knows the rate, and it's right.
+- `test_metals.py::test_with_the_switch_off_nothing_is_left_of_it`: looks for today's rules by their name, and with foreign money on they have another one.
+
+The one that had failed on the base with `METALS=1`, `test_twice.py::...[plan4-3]`, has to do with time. Alone it passed there three times out of three.
 
 ## The price
 
@@ -195,12 +235,12 @@ Everything else he says here has a figure in it and is made anew, like today's r
 1. **Try the real rate, then switch it on for a trial?** My pick: yes, in that order. It takes the `curl` above and one restart.
 2. **Half a percent for changing, and only the flat part for sending?** My pick: yes. It makes changing first and sending then a little cheaper than sending dollars: for $232.56 to India that's $1.52 against $1.86. If that bothers you, take the alternative above.
 3. **Should an exchange count for the day's limit like a transfer?** My pick: yes, as you asked. Then buying euros and sending them uses the limit twice. On CUST-1004, with $200 a day, that's soon full.
-4. **Should "What can you do?" name it?** My pick: yes, once the page shows it. With `CURRENCIES=1` the script says it already.
+4. **With Canadian dollars on the account too, should he ask "US or Canadian dollars?" before each transfer in "dollars"?** My pick: yes, as you asked: he never guesses. The other way would be to take US dollars unless they say Canadian. Among the demo accounts it's only CUST-1004.
 
 ## On and off
 
 `CURRENCIES=1` in the environment and a restart switch it on, for both ways of leading. Empty switches it off, also after a restart. Nothing has to be migrated: the made-up accounts are filled at the start of each visitor's day.
-`LIVE_RATES=0` keeps all rates simulated. The constants are in `backend/app/currencies/purse.py` (holdings) and `rates.py` (fee, smallest exchange, reference for Mexican pesos).
+`LIVE_RATES=0` keeps all rates simulated. With the switch on, the script names foreign money when they ask "What can you do?" The constants are in `backend/app/currencies/purse.py` (holdings) and `rates.py` (fee, smallest exchange, reference for Mexican pesos).
 
 ## For whoever joins this with the other branches
 
@@ -220,9 +260,10 @@ the model, `page.py` has the events. These places in existing files call it:
 | `seed.py`, `config.py`, `stock.py` | one line each: the holdings, the words for speech to text, the lines to record |
 | `README.md`, `.env.example` | the setting, and the command for the tests |
 
-**What collides.** With `main` nothing does. With `claude/metals-page` (at b9a66ad) four places do, and in each both sides stay: the row for the setting in `README.md`, and the line `from app import ...` in `lead.py`, `session.py`
+**What collides.** With `main` nothing does. With `claude/metals-page` (at 35747fa) four places do, and in each both sides stay: the row for the setting in `README.md`, and the line `from app import ...` in `lead.py`, `session.py`
 and `stock.py`, where that branch adds `teller` and this one `currencies`. `claude/teller-words` and the branches made from it add a fifth, the setting in `.env.example`.
-@@JOIN@@
+
+I tried that join in a copy that isn't pushed. The tests for foreign money and for gold pass there with every switch on, `TELLER_WORDS` too, apart from the one of the four that looks for the rules by their name. The whole suite hasn't been run on it.
 
 If a branch changes his wording, only `currencies/words.py` and the notes in `currencies/lead.py` need a look. The page needs `currencies/page.py` only.
 
