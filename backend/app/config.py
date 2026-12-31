@@ -37,6 +37,12 @@ def _float(name: str, default: float) -> float:
         return default
 
 
+def _dial_sound(where: str) -> str:
+    """What isn't understood turns it off: whoever wrote something there wanted less of it."""
+    where = where.strip().lower()
+    return where if where in ("", "computers") else "off"
+
+
 def _second_voice(name: str) -> str:
     """The one other voice model he may go on with. What was written there instead isn't logged: it may be a key in the wrong place."""
     if name in ("", "gemini-3.8-flash-lite-tts"):
@@ -97,6 +103,8 @@ QUIET_SECONDS = _float("QUIET_SECONDS", 45.0)  # The page reports every few seco
 MAX_TURNS = _int("MAX_TURNS", 60)  # Things said in one call. Each one costs a few Gemini requests.
 MAX_TEXT_CHARS = _int("MAX_TEXT_CHARS", 500)
 MAX_AUDIO_BYTES = _int("MAX_AUDIO_BYTES", 16_000 * 2 * 20)
+# Where the telephone's dial is heard: empty is everywhere, "computers" not on phones and tablets, "off" nowhere.
+DIAL_SOUND = _dial_sound(os.getenv("DIAL_SOUND", ""))
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(ROOT / "corridor.db")))
 DAILY_CAPS_FILE = Path(os.getenv("DAILY_CAPS_FILE", "").strip() or DATABASE_PATH.parent / "daily_caps.json")
 SAID_DIR = os.getenv("SAID_DIR", "").strip()  # Lines Google's voice has made. Empty: not kept.

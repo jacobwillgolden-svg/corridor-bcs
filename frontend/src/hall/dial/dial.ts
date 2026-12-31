@@ -154,6 +154,7 @@ export function dial(): Dial {
     }
     draw(shines);
     if (moves && !gone) frame = requestAnimationFrame(run);
+    else if (turn.still && !hand) sound.rests();
   }
   function go() {
     if (frame || gone) return;

@@ -235,6 +235,7 @@ All settings are environment variables. `.env.example` lists the common ones.
 | `TTS_SECOND` | empty | `gemini-3.8-flash-lite-tts` lets a second Google voice model, Gemini Flash-Lite TTS, go on when the first has used up its day. |
 | `TTS_LINES_PER_DAY` / `TTS_LINES_PER_MINUTE` | 100 / 10 | New lines each voice model may make. Google AI Studio shows what an account has. Under 5 a day or 2 a minute he hardly speaks. |
 | `DATABASE_PATH` | `corridor.db` | Call log. Daily counts are kept next to it, so a restart doesn't reset them. |
+| `DIAL_SOUND` | empty | Where the telephone's dial is heard: empty is everywhere, `computers` not on phones and tablets, `off` nowhere. It still turns. |
 | `SAID_DIR` | empty | Folder where lines the voice has made are kept. Without it only the latest 60 are, until the next restart. |
 
 The call and talk limits restart at midnight UTC. The count of Google voice requests follows Google's own day, which
@@ -270,7 +271,8 @@ other things can wait for. With less motion wanted, or at a press of the page's 
 The telephone's dial can be turned (`frontend/src/hall/dial/`): by hand to the stop, or with a tap on a hole, and it runs back at the pace of a real one. When a
 call starts it spins one short digit by itself, and the call waits for none of it. `turn.ts` is the motion, `dial.ts` draws the holes over the picture, and
 `sound.ts` puts the clicks together out of one small file. They were built from a CC0 clock ([Clock (tic tac)](https://commons.wikimedia.org/wiki/File:Clock_(tic_tac).ogg))
-and code, obey the hall's sound button and are silent while the microphone is open. `moments.ts` tells which digit was dialled. The dial is only for play: nothing
+and code, obey the hall's sound button and are silent while the microphone is open and while he speaks. During a call the dial is heard through the call's own sound
+context and leaves it alone (`quiet.ts`); `DIAL_SOUND` on the server silences it. `moments.ts` tells which digit was dialled. The dial is only for play: nothing
 needs it, so the keyboard passes it by.
 
 Five pendulum clocks stand in it, with the real time in New York, where the dollars start, and in São Paulo, London, Mumbai and Sydney,

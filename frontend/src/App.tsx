@@ -18,6 +18,7 @@ import {
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
 import { afterHisTurn, afterReadOut, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
 import type { Noises as TillNoises } from "./hall/Noises";
+import { bringSound } from "./audio";
 import { quiet } from "./hall/dial/quiet";
 import type { Note } from "./note/note";
 import { Kept, type Sent } from "./note/Kept";
@@ -367,7 +368,7 @@ export default function App() {
   /** The second half of a double tap. It lands on what has taken the button's place: "End call" where "Start a call" was. */
   const tappedTwice = () => performance.now() - turned.current < DOUBLE_TAP_MS;
 
-  function beginCall(first = "") {
+  function beginCall(first = "", early = false) {
     if (callRef.current || tappedTwice()) return;
     turned.current = performance.now();
     document.getElementById("calling")?.remove(); // The last word of a call that was over before the page was up.
@@ -376,6 +377,8 @@ export default function App() {
     called(true);
     setOnCall(true);
     try {
+      const sound = quiet.begins(early); // The telephone's dial spins once as the call begins, and is heard through the same.
+      if (sound) bringSound(sound);
       callRef.current = callDesk(
         {
           ready: (next, quoteSeconds, closed, opens, theirs) => {
@@ -527,6 +530,7 @@ export default function App() {
             noteRef.current?.set({ voice: level });
           },
           ended: (why, spoke) => {
+            quiet.ends();
             words.over();
             called(false);
             callRef.current = null;
@@ -547,6 +551,7 @@ export default function App() {
       );
       if (first) say(first, true);
     } catch {
+      quiet.ends();
       called(false);
       setOnCall(false);
       setNotice(CUT_OFF.start ?? null);
@@ -563,7 +568,7 @@ export default function App() {
     isUp();
     const card = document.getElementById("calling");
     if (card?.hidden) card.remove();
-    whenCalled(beginCall);
+    whenCalled(() => beginCall("", true));
     void firstHours.then(knowHours);
   }, []);
 

@@ -8,8 +8,8 @@ const VIEWS = JSON.parse(await readFile(new URL("../../src/hall/dial/dial.json",
 const PLANES = Object.fromEntries(Object.values(VIEWS).map(({ size, plane }) => [size[0], plane]));
 
 /** The first screen with a dial that can be turned. It keeps what it's told of digits, and how many sounds were started. */
-async function withDial(open: Parameters<Parameters<typeof inBrowser>[1]>[0], size: "laptop" | "phone", before = () => {}): Promise<Page> {
-  const page = await open({ size, draws3D: true });
+async function withDial(open: Parameters<Parameters<typeof inBrowser>[1]>[0], size: "laptop" | "phone", before = () => {}, api = {}): Promise<Page> {
+  const page = await open({ size, draws3D: true, api });
   await page.evaluate(before);
   await settles(page, () => (document.querySelector(".first-view .dial-hand") ? "" : "the dial can't be turned"), undefined, 20);
   await page.evaluate(() => {
@@ -28,12 +28,12 @@ const digits = (page: Page) => page.evaluate(() => (window as any).digits as str
 const dialled = (page: Page, what: string) => settles(page, (what) => ((window as any).digits === what ? "" : `it has dialled "${(window as any).digits}", not "${what}"`), what, 6);
 
 /** Where the hole of a digit is in the window, so many degrees on its way to the stop. */
-const hole = (page: Page, digit: number, on = 0) => page.evaluate(([planes, digit, on]) => {
-  const canvas = document.querySelector<HTMLCanvasElement>(".first-view .dial-turns")!, box = canvas.getBoundingClientRect();
+const hole = (page: Page, digit: number, on = 0, inside = ".first-view") => page.evaluate(([planes, digit, on, inside]) => {
+  const canvas = document.querySelector<HTMLCanvasElement>(`${inside} .dial-turns`)!, box = canvas.getBoundingClientRect();
   const p = (planes as Record<string, number[]>)[canvas.width]!, way = ((62 + 30 * (((digit as number) + 9) % 10) - (on as number)) * Math.PI) / 180;
   const x = 0.222 * Math.cos(way), y = 0.222 * Math.sin(way), z = p[6]! * x + p[7]! * y + p[8]!;
   return [box.left + ((p[0]! * x + p[1]! * y + p[2]!) / z / canvas.width) * box.width, box.top + ((p[3]! * x + p[4]! * y + p[5]!) / z / canvas.height) * box.height];
-}, [PLANES, digit, on] as const) as Promise<Place>;
+}, [PLANES, digit, on, inside] as const) as Promise<Place>;
 
 inBrowser("the telephone's dial is turned by hand, a tap dials by itself, and half a turn counts for less", async (open) => {
   const page = await withDial(open, "laptop");
@@ -119,4 +119,120 @@ inBrowser("the dial comes after the first screen, and never on a line that has t
   await pause(5000);
   assert.deepEqual(asked.filter((path) => /\/dial-/.test(path)), []);
   assert.equal(await page.evaluate(() => document.querySelectorAll(".dial-hand").length), 0);
+});
+
+/** Writes down which sound contexts are made and what is done with each, and by whom. `stands`: the clock of the call's stands still. */
+const watchesSound = () => {
+  const w = window as any, Real = window.AudioContext, dials = () => /\/dial-/.test(new Error().stack ?? "");
+  [w.made, w.done] = [[], []];
+  const notes = (what: string, one: any) => w.done.push({ what, n: w.made.indexOf(one), dial: dials() });
+  window.AudioContext = class extends Real {
+    constructor(options?: AudioContextOptions) {
+      super(options);
+      w.made.push(this);
+      notes("made", this);
+    }
+    get currentTime() {
+      return w.stands && this === w.made[1] ? 1 : super.currentTime;
+    }
+    resume() {
+      notes("resume", this);
+      return super.resume();
+    }
+    suspend() {
+      notes("suspend", this);
+      return super.suspend();
+    }
+    close() {
+      notes("close", this);
+      return super.close();
+    }
+  };
+};
+type Done = { what: string; n: number; dial: boolean };
+const done = (page: Page) => page.evaluate(() => (window as any).done.splice(0) as Done[]);
+const noises = (page: Page) => page.evaluate(() => (window as any).noises as number);
+const READY = { type: "ready", seconds: 300, quote_seconds: 90, mode: "live", opens: "2026-12-26T00:00:00Z" };
+
+for (const [size, mic] of [["phone", true], ["phone", false], ["laptop", false]] as const)
+  inBrowser(`during a call the dial makes, wakes, stops and closes no sound context: ${size}, microphone ${mic ? "on" : "off"}`, async (open) => {
+    const page = await withDial(open, size, watchesSound), line = await (page as any).context().newCDPSession(page);
+    const tap = async (digit: number, inside?: string) => {
+      const [x, y] = await hole(page, digit, 0, inside);
+      if (size === "phone") await line.send("Input.synthesizeTapGesture", { x, y });
+      else await page.mouse.click(x, y);
+    };
+    await tap(2);
+    await dialled(page, "2");
+    assert.ok((await noises(page)) > 5, "the dial isn't heard before the call");
+    await page.evaluate(() => ((window as any).noises = 0));
+    await page.click(".start-row .primary"); // At once, so that the dial's own still runs.
+    const before = await done(page), itsOwn = before.filter(({ n }) => n === 0), called = before.findIndex(({ what, n }) => what === "made" && n === 1);
+    assert.deepEqual([itsOwn[0]!.what, itsOwn.at(-1)!.what, itsOwn.every(({ dial }) => dial)], ["made", "suspend", true]);
+    assert.ok(called > before.findLastIndex(({ n }) => n === 0), "the dial's own isn't stopped before the call's is made");
+    assert.deepEqual(before.slice(called).filter(({ dial }) => dial), []);
+    await dialled(page, "21");
+    assert.ok((await noises(page)) > 5, "the short digit isn't heard");
+    await settles(page, () => ((window as any).desk.line?.onmessage ? "" : "the page hasn't called the server"), undefined, 5);
+    await says(page, [{ ...READY, mic, closed: mic ? "" : "off" }]);
+    await pause(2300); // His first word is over, and the dial's sleep would have come.
+    await page.evaluate(() => ((window as any).noises = 0));
+    await tap(3, ".hall-call");
+    await dialled(page, "213");
+    assert.equal((await noises(page)) > 5, !mic, "it's heard only while the microphone is shut");
+    const during = await done(page);
+    assert.deepEqual(during.filter(({ dial, n }) => dial || n === 0), [], "the dial had its hand on a sound context");
+
+    await page.evaluate(() => (window as any).desk.line.onmessage({ data: '{"type":"ended","why":"over"}' }));
+    await settles(page, () => (document.querySelector(".start-row .primary") ? "" : "the call isn't over"), undefined, 6);
+    await pause(2500); // The picture has gone all the way back.
+    assert.ok((await done(page)).some(({ what, n }) => what === "close" && n === 1), "the call's context stays open");
+    await page.evaluate(() => ((window as any).noises = 0));
+    await tap(4);
+    await dialled(page, "2134");
+    assert.ok((await noises(page)) > 5, "the dial isn't heard after the call");
+    await pause(2300);
+    const after = await done(page);
+    assert.deepEqual(after.filter(({ n }) => n !== 0), [], "it has touched the call's");
+    assert.equal(after.at(-1)!.what, "suspend", "it doesn't go to sleep");
+    const many = await page.evaluate(() => (window as any).made.length);
+    await page.click(".start-row .primary");
+    await pause(600);
+    assert.equal((await done(page)).find(({ what }) => what === "made")?.n, many, "the next call has no fresh context");
+  });
+
+inBrowser("when the call's clock stands still, the dial's own is asleep, so that all of it stops at once", async (open) => {
+  const page = await withDial(open, "phone", watchesSound);
+  await page.mouse.click(...(await hole(page, 2)));
+  await dialled(page, "2");
+  await page.click(".start-row .primary");
+  await settles(page, () => ((window as any).desk.line?.onmessage ? "" : "the page hasn't called the server"), undefined, 5);
+  await says(page, [{ ...READY, mic: false, closed: "off" }, { type: "agent", text: "Payments desk." }, { type: "state", state: "speaking" }]);
+  await page.evaluate(() => {
+    const w = window as any, suspend = w.made[1].suspend;
+    w.made[1].suspend = function () {
+      w.dials ??= w.made[0].state;
+      w.stands = false;
+      return suspend.call(this);
+    };
+    w.desk.speaks(8);
+    w.stands = true;
+  });
+  await settles(page, () => (!(window as any).dials ? "the call doesn't stop its sound" : ""), undefined, 8);
+  assert.equal(await page.evaluate(() => (window as any).dials), "suspended");
+});
+
+for (const [heard, size] of [["off", "laptop"], ["computers", "phone"]] as const)
+  inBrowser(`the server can silence the dial: "${heard}" on a ${size}`, async (open) => {
+    const page = await withDial(open, size, watchesSound, { "/api/dial": { heard } });
+    await page.mouse.click(...(await hole(page, 2)));
+    await dialled(page, "2");
+    assert.deepEqual([await noises(page), (await done(page)).length, asked.filter((path) => /\/dial-.*mp3/.test(path)).length], [0, 0, 0]);
+  });
+
+inBrowser("silenced on phones, the dial is still heard on a computer", async (open) => {
+  const page = await withDial(open, "laptop", watchesSound, { "/api/dial": { heard: "computers" } });
+  await page.mouse.click(...(await hole(page, 2)));
+  await dialled(page, "2");
+  assert.ok((await noises(page)) > 5);
 });

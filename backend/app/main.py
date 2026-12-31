@@ -16,7 +16,7 @@ from starlette.exceptions import HTTPException
 from starlette.requests import HTTPConnection
 
 from app import stock, tls, tracing
-from app.config import CALL_SECONDS, FRONTEND_DIST, STILL_THERE_SECONDS, use_fake_model
+from app.config import CALL_SECONDS, DIAL_SOUND, FRONTEND_DIST, STILL_THERE_SECONDS, use_fake_model
 from app.backup import gemini_out
 from app.built_page import BuiltPage, plain
 from app.fake_gemini import start_fake
@@ -117,6 +117,12 @@ def hours(request: Request) -> Response:
     """Whether he can listen to this visitor now, so the page doesn't ask for a microphone nobody will hear."""
     closed = "" if _next_is_live() else talk_refused(_address(request))
     return JSONResponse({"mic": not closed, "why": closed, "opens": opens_at()}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/dial")
+def dial() -> Response:
+    """Where the telephone's dial makes a sound. A setting of the server's, so that turning it off needs no new version of the page."""
+    return JSONResponse({"heard": DIAL_SOUND}, headers={"Cache-Control": "no-store"})
 
 
 ONE_EACH = "There's already a call from your connection, maybe in another tab. End that one, then call again."
