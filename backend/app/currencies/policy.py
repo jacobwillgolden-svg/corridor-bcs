@@ -450,9 +450,9 @@ def yes_words(text: str, trade: Any) -> str:
         if (ears._share(no) or 0) != 1 or not trade.all_of_it:
             return no
         text = ears._ALL.sub(" ", text)
-    text = _THE_EXCHANGE.sub("do it", text)
-    if re.search(r"\bsend\b", text, re.IGNORECASE):
+    if re.search(r"\bsend\b", text, re.IGNORECASE) or re.search(r"\bbuy\b", text, re.IGNORECASE) and trade.gives != USD or re.search(r"\bsell\b", text, re.IGNORECASE) and trade.gets != USD:
         return no
+    text = _THE_EXCHANGE.sub("do it", text)
     return re.sub(r"\b(?:exchange|change|convert|swap)\b(?=\W*$)", "do it", text, flags=re.IGNORECASE)
 
 

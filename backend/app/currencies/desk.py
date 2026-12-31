@@ -35,6 +35,8 @@ _ELSEWHERE = re.compile(  # What the script, or the model, has an answer to.
 _IS_IT_DONE = re.compile(r"\b(?:is|was|has) (?:it|that|this)(?: been)?(?: all)? (?:done|exchanged|changed|sent|through|gone(?: through)?|settled)\b|\b(?:did|have) you (?:already |just )?(?:change|changed|exchange|exchanged|send|sent|do|done) (?:it|that)\b", _I)
 _WHAT_WAS_IT = re.compile(r"\b(?:how much|what) (?:did|have) i (?:just )?(?:pay|paid|spend|spent|get|got|change|changed|send|sent)\b|\b(?:how much|what) (?:did|was) (?:it|that)(?: all)?(?: cost)?\b(?=\W*(?:$|in|all|altogether|with))", _I)
 _TO_THEM = re.compile(r"\b(?:her|him|them|again|another|the same|more)\b", _I)
+_ONLY_A_SUM = re.compile(rf"\W*(?:(?:just|about|yes|no|ok|okay|um+|uh+|hi|hello|please)\W+)*(?:\d[\d,]*(?:\.\d+)?) {ears.MARK}(?:\W+(?:please|then|now|thanks?))*\W*", _I)
+_ONLY_A_CURRENCY = re.compile(rf"\W*({ears.MARK})\W*", _I)
 _COINS_OR_METAL = re.compile(r"\b(?:gold|silver|troy|ounces?|grams?)\b", _I)
 _NAMES_WHOM = re.compile(r"(?:first and last name|last name|who is it going to|which country|say your .* name)", _I)
 
@@ -58,8 +60,10 @@ class Desk:
     kind: str = ""  # EXCHANGE or SENDS.
     gives: str = ""  # A currency, or "dollars" or "pesos" when it isn't clear yet which.
     gets: str = ""
+    verb: str = ""  # The last word that said which way.
     number: Decimal | None = None
     of: str = ""  # Which side the number belongs to. Nothing: nobody knows, and he asks.
+    side: str = ""  # The side of the last amount, when that one wouldn't do. "How much, in euros?" Then a number alone is euros.
     share: Fraction | None = None
     worth: bool = False  # A send for so many dollars out of what they hold.
     rough: bool = False
@@ -70,6 +74,8 @@ class Desk:
     offered: str = ""  # What he has offered to do first, in words that he can hear himself.
     at_hand: bool = False
     asked_about: tuple[int, str] | None = None  # "How much is 100 euros?" "Okay, change that."
+    asks_what: bool = False  # "200 euros, please." And what about them?
+    sum_now: bool = False
     spoken_of: tuple[int, str] | None = None  # The last sum they or he spoke of, for "How many shekels is that?"
     last_done: Done | None = None
     recent: bool = False  # Foreign money is what they spoke of last.
@@ -102,9 +108,11 @@ class Desk:
             self.clear()
             self.forget_said()
         self.changed = self.answered = self.let_go = False
+        self.sum_now = False
         before, elsewhere = self._what(), elsewhere if elsewhere in ("dollars", "coins", "metal") else ""
         his = ears.plain(line or "")
-        self.named = tuple(dict.fromkeys([*self.said_last, *(each.code for each in ears.mentions(his) if each.code not in (*FAMILIES, OTHER))]))
+        told = " ".join(part for part in ears.sentences(his) if not (part.endswith("?") and re.search(r"\bor\b", part)))  # "US or Canadian dollars?" settles nothing.
+        self.named = tuple(dict.fromkeys([*self.said_last, *(each.code for each in ears.mentions(told) if each.code not in (*FAMILIES, OTHER))]))
         question = (_LAST_QUESTION.findall(line or "") or [""])[-1]
         at_work = self.at_hand or waiting
         asked = at_work and bool(_ASKED_MUCH.search(question)) or self.at_hand and self.number is not None and not self.of
@@ -117,7 +125,7 @@ class Desk:
         if self.other:
             self.heard = Heard(text=heard.text)
             self.let_go = self.at_hand and self.other == "wants"
-            self.recent = self.recent and self.other != "wants"
+            self.recent, self.asks_what = self.recent and self.other != "wants", False
             return
         if self.last_done and self.last_done.kind == EXCHANGE and not (self.at_hand or elsewhere or heard.wish or heard.asks) and _THE_SAME.search(heard.text):
             done = self.last_done
@@ -132,6 +140,7 @@ class Desk:
             if heard.parts:
                 self.offered = ""
         self.later = heard.later or self.later
+        self.asks_what = self.sum_now
         self.settle(held)
         self.changed = self._what() != before
         self.recent = self.recent and not elsewhere or heard.of_money or self.at_hand
@@ -150,7 +159,7 @@ class Desk:
             return "wants" if ears.verb_of(text) else "asks"
         if coins.talk(text) and not self.offered:
             return "wants" if coins.asked_for(text) else "asks"
-        if any(part.sends for part in heard.parts) and not any(part.it and not part.gives and (self.last_done or self.at_hand) for part in heard.parts) and not self._may_be_either(held) and not (self.recent and self._once_more(heard)):
+        if any(part.sends for part in heard.parts) and not any(part.it and not part.gives and (self.last_done or self.at_hand or self.asks_what) for part in heard.parts) and not self._may_be_either(held) and not (self.recent and self._once_more(heard)):
             return "wants"
         if heard.wish and not self.at_hand and not self._begins(heard):
             return "asks"  # "Make it 300", of a transfer.
@@ -171,7 +180,7 @@ class Desk:
                 return True
             if self.last_done and (part.back or part.turn or part.it and part.verb):
                 return True
-            if self.asked_about and part.it and part.verb:
+            if self.asked_about and (part.it or self.asks_what) and part.verb:
                 return True
             if re.search(r"\b(?:change|exchange|convert)\w*\s+(?:my |some |about )?(?:\d[\d,.]* )?x(?:DOLLARS|USD)", heard.text, _I) and part.gives:
                 return True
@@ -187,7 +196,10 @@ class Desk:
             return
         if part.sends or self.kind == SENDS and self.at_hand and not self._is_an_exchange(part):
             self._take_send(part)
-        elif elsewhere == "dollars" and not self.at_hand and not part.verb and part.loose and part.number is not None:
+        elif not self.at_hand and not part.verb and part.loose:
+            if part.number is None or elsewhere != "dollars":
+                self._only_a_sum(part)  # "He owes me 200 euros." "200 euros, please."
+                return
             self._take_send(Part(sends=True, gives=part.loose, number=part.number, of="gives", of_code=part.of_code))  # "How much would you like to send?" "200 euros."
         else:
             self._take_exchange(part)
@@ -200,6 +212,11 @@ class Desk:
     def _is_an_exchange(part: Part) -> bool:
         """Said while a send is on the table: "No, change 200 euros into dollars", and not "make it pounds"."""
         return bool(part.gives and part.gets) or bool(part.verb and part.number is not None and (part.gives or part.gets))
+
+    def _only_a_sum(self, part: Part) -> None:
+        """Nothing but a sum is something to ask about. Inside a story it's nothing."""
+        if part.number is not None and part.loose in (*HELD, USD) and _ONLY_A_SUM.fullmatch(self.heard.text) and (many := units(part.number, part.loose)):
+            self.asked_about, self.sum_now = (many, part.loose), True
 
     def _take_send(self, part: Part) -> None:
         from app.script import read_call
@@ -221,6 +238,11 @@ class Desk:
         code = part.gives or part.loose or part.gets
         if code and not (code in FAMILIES and self.gives in FAMILIES[code]):
             self.gives = code
+        if fresh and part.it and not part.gives and self.asked_about and self.asked_about[1] != USD and not (done and self.spoken_of == (done.gets_units, done.gets)):
+            self.gives, self.number, self.of = self.asked_about[1], Decimal(self.asked_about[0]) / one(self.asked_about[1]), "gives"
+            self.asked_about = None
+            self._note_own()
+            return
         if fresh and part.it and not part.gives and done:
             self.gives, self.number, self.of = done.gets or done.gives, Decimal(done.gets_units or done.gives_units) / one(done.gets or done.gives), "gives"
             if part.share is not None and part.share < 1:
@@ -251,10 +273,10 @@ class Desk:
             waits = self.later
             self.clear()
             self.later = waits
-        was_on, self.kind, self.at_hand = not fresh, EXCHANGE, True
+        was_on, self.kind, self.at_hand, self.verb = not fresh, EXCHANGE, True, part.verb or self.verb
         if fresh and done and not both and (part.back or part.turn or part.it and part.verb and not (asked and not part.back)):
             return self._from_the_last(part, done)
-        if fresh and asked and part.it and part.verb and not part.gives:
+        if fresh and asked and (part.it or self.asks_what) and part.verb and not (part.gives or part.number):
             self.gives, self.gets = (asked[1], part.gets or (USD if asked[1] != USD else "")) if part.verb != ears.BUY else (part.gives or USD, asked[1])
             self.number, self.of = Decimal(asked[0]) / one(asked[1]), "gives" if part.verb != ears.BUY else "gets"
             self._note_own()
@@ -323,10 +345,12 @@ class Desk:
                 elif self.number is not None and not self.of:
                     self.of = side  # "300 dollars, or 300 euros?" "Euros."
                 return
-        if not self.gives and not self.gets:
-            self.gives = code if part.number is not None or part.share is not None else ""
-            self.gets = "" if self.gives else code
-            part.of = "gives" if self.gives else ""
+        if not self.gives and not self.gets:  # "Buy fifty, no, fifteen euros."
+            side = "gets" if self.verb == ears.BUY or self.verb != SELL and part.number is None and part.share is None else "gives"
+            setattr(self, side, code)
+            if self.verb == SELL:
+                self.gets = USD if code not in (USD, DOLLARS) else ""
+            part.of = side if part.number is not None else ""
         elif not self.gets:
             self.gets = code
             part.of = part.of or "gets"
@@ -354,7 +378,7 @@ class Desk:
             self.number += part.number
             self._note_own()
         elif part.number is not None:
-            keeps = "" if part.of_code or self.number is None or not self.of else self.of  # "Make it 500", of 300 dollars.
+            keeps = "" if part.of_code else self.of if self.number is not None else self.side  # "Make it 500", of 300 dollars.
             of = part.of or keeps
             self._no_amount()
             self.number, self.of = part.number, of
@@ -393,16 +417,23 @@ class Desk:
     # ---- Housekeeping ----
 
     def _what(self) -> tuple[Any, ...]:
-        whom = self.whom() if self.kind == SENDS and self.at_hand else None
-        return self.kind, self.gives, self.gets, self.number, self.of, self.share, self.worth, self.rough, self.bad, self.which_side, (whom.name, whom.country) if whom else ()
+        whom = self.recipient() if self.kind == SENDS and self.at_hand else ()
+        return self.kind, self.gives, self.gets, self.number, self.of, self.share, self.worth, self.rough, self.bad, self.which_side, whom
+
+    def ask_again(self) -> None:
+        """That amount won't do, and he asks for another one in the same currency."""
+        side = "gives" if self.share is not None else self.of
+        self._no_amount()
+        self.side = side
 
     def _no_amount(self) -> None:
+        self.side = ""
         self.number, self.of, self.share = None, "", None
         self.rough = self.bad = self.worth = False
 
     def clear(self) -> None:
         self._no_amount()
-        self.kind = self.gives = self.gets = self.later = self.which_side = self.offered = ""
+        self.kind = self.gives = self.gets = self.verb = self.later = self.which_side = self.offered = ""
         self.at_hand = False
 
     def _note(self, part: Part) -> None:
@@ -508,7 +539,7 @@ class Desk:
         if self.number is not None and not self.of:
             return words.ask_unit(self.number, self.gives, self.gets)
         if self.number is None and self.share is None:
-            return words.ask_much(self.gives, self.gets)
+            return words.ask_much(getattr(self, self.side)) if self.side else words.ask_much(self.gives, self.gets)
         return ""
 
     def _missing_whom(self, held: dict[str, int] | None) -> str:
@@ -602,6 +633,8 @@ def reply(state: CallState, text: str) -> str | None:
         return _say(words.NOT_HELD, _ready(state, desk)[1] if waiting else "")
     ours = heard.of_money or heard.asks or heard.also or desk.changed
     done = policy.confirmed_transfer if is_money(policy.confirmed_transfer or {}) else None
+    if desk.asks_what and not waiting:
+        return words.ASK_WAY
     if not (ours or waiting or desk.at_hand):
         if done and _WHAT_WAS_IT.search(text):
             return words.paid_line(done)
@@ -767,19 +800,20 @@ def _next(state: CallState, desk: Desk, told: str) -> str | None:
 
     policy: MoneyRules = state.policy  # type: ignore[assignment]
     if not desk.at_hand:
-        return told or (words.WHICH_ONES if desk.heard.of_money else None)
+        only = _ONLY_A_CURRENCY.fullmatch(desk.heard.text)
+        return told or (words.rate_line(only[1][1:]) if only and only[1][1:] in HELD else None)
     held = purse(policy)
     if desk.bad:
-        desk._no_amount()
+        desk.ask_again()
         return _say("It has to be more than zero.", desk.missing(held))
     if desk.rough:
-        desk._no_amount()
+        desk.ask_again()
         return _say(EXACT, desk.missing(held))
     if desk.gives and desk.gives == desk.gets and desk.gives not in FAMILIES:
         desk.gets = ""
         return _say(words.SAME_MONEY, words.ASK_INTO)
     if desk.number is not None and desk.of and desk.many() is None:
-        desk._no_amount()
+        desk.ask_again()
         return _say(EXACT, desk.missing(held))  # Finer than there is: a hundredth of a Colombian peso.
     if ask := desk.missing(held):
         return _say(told, ask)
@@ -817,10 +851,10 @@ def _refused(policy: MoneyRules, desk: Desk, result: dict[str, Any]) -> str:
 
     reason, held = str(result.get("reason") or ""), purse(policy)
     if reason == "over limit":
-        desk._no_amount()
+        desk.ask_again()
         return over_limit(result, desk.kind != SENDS)
     if reason.startswith("under the smallest"):
-        desk._no_amount()
+        desk.ask_again()
         return _say(SMALLEST, desk.missing(held))
     if "review by a person" in reason:
         desk.clear()
@@ -850,7 +884,7 @@ def _short(policy: MoneyRules, desk: Desk, result: dict[str, Any], held: dict[st
         desk.clear()
         return f"You have no {name(short, us)}."
     there = held.get(short, 0)
-    desk._no_amount()
+    desk.ask_again()
     return _say("There isn't enough for that.", f"You have {said(there, short, us and short == USD)}.", desk.missing(held))
 
 

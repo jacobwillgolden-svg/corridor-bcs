@@ -44,12 +44,15 @@ _SENT = "said a transfer was sent before the state machine confirmed it"
 def check(state: CallState, sentence: str) -> tuple[str, str]:
     """Why it can't be said, or nothing, and what is left of it for the other rules. An empty rest: it's code's own sentence, and so."""
     from app.currencies.policy import MoneyRules
+    from app.guard import sentences
 
     policy = state.policy
     if not isinstance(policy, MoneyRules):
         return "", sentence
     if sentence.strip() in policy.money.ours:
         return "", ""
+    if policy.prepared and sentence.strip() in sentences(policy.prepared.readback):
+        return "", sentence
     if _reads_out_the_notes(sentence):
         return "read out its own workings", sentence
     text = ears.plain(sentence)
@@ -76,7 +79,7 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
         return "promised what this desk doesn't do", sentence
     if _NO_FEE.search(text) and not _KEEPING.search(text) and not _is_free(trade or done, text):
         return "said a fee that does not match the fee on this call", sentence
-    if _of_a_transfer(state, foreign) and not all(_is_known(policy, text, each, trade, all_done) for each in foreign if each.number is not None):
+    if _of_a_transfer(state, foreign) and not _HOLDS.search(text):
         return "", sentence  # What somebody receives. The other guard knows that sum.
     if wrong := _sums_wrong(policy, text, named, trade, all_done):
         return wrong, sentence
@@ -121,7 +124,7 @@ def _of_a_transfer(state: CallState, foreign: list[Mention]) -> bool:
 
     policy = state.policy
     around = [one_ for one_ in (policy.current_quote, vars(policy.prepared) if policy.prepared else None, policy.confirmed_transfer) if one_ and not is_money(one_)]
-    pays = {str(one_.get("receive_currency")) for one_ in around} | set(state.rates)
+    pays = {str(one_.get("receive_currency")) for one_ in around} | (set(state.rates) if state.ways else set())
     pays |= {CORRIDORS[one_["corridor_id"]]["receive_currency"] for one_ in around if one_.get("corridor_id") in CORRIDORS}
     return any(each.code in pays or each.code in FAMILIES and pays & set(FAMILIES[each.code]) for each in foreign)
 
@@ -265,6 +268,10 @@ _ALONE = re.compile(rf"(?<![\w$.,-])(\d[\d,]*(?:\.\d+)?)(?!\d|[.,]\d)(?!\s?(?:%|
 _FOR_ONE = re.compile(rf"\W*(?:to|for|per|against|a|an)\s+(?:(?:the|a|an|one|1|every|each)\s+)?{MARK}", _I)  # "0.95 to the dollar" is a rate, whatever else the figure has been.
 
 
+_STANDS_AT = re.compile(r"(?:\bat|\brate(?: \w+)? (?:is|of)|\btrades?(?: at)?|\bis|\bare|'s|\bworth|\bto|\bfrom|\bhits?|\babout|\baround)\s+$", _I)
+_AND_THAT_IS_ALL = re.compile(r"\W*(?:$|\b(?:today|now|right now|at the moment|this|and|but|or|so)\b)", _I)
+
+
 def _alone_wrong(state: CallState, text: str, named: list[Mention], trade: Any, done: list[Any]) -> str:
     """"The pound's at 0.5 to the dollar." A figure with no currency of its own, in a sentence about foreign money: it's a rate, or one that has been named."""
     policy, codes = state.policy, {code for each in named for code in _which(each.code)}
@@ -276,6 +283,8 @@ def _alone_wrong(state: CallState, text: str, named: list[Mention], trade: Any, 
             continue
         number = Decimal(alone[1].replace(",", ""))
         a_rate = _FOR_ONE.match(text[alone.end() :])
+        if not a_rate and not (_STANDS_AT.search(text[: alone.start()]) and _AND_THAT_IS_ALL.match(text[alone.end() :])):
+            continue  # "It has been around since 1999."
         if not any(_near(number, value, loose=True) for value in likely) and (a_rate or not any(_near(number, value) for value in known)):
             return _FOREIGN
     return ""

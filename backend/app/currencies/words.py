@@ -11,6 +11,7 @@ from app.currencies.money import FAMILIES, HELD, USD, WHICH, among_dollars, list
 from app.seed import SPOKEN_CURRENCY
 
 # The lines that would be recorded. The last two are the ones for gold and silver, so one recording serves both.
+ASK_WAY = "Would you like to buy that, change it or send it?"
 ASK_INTO = "Into which currency?"
 ASK_FROM = "From which currency?"
 ASK_FOR = "For which currency?"
@@ -26,7 +27,7 @@ NOT_THERE = "I can't send it there. Which country would work instead?"
 THIS_TOO = "And I change dollars into foreign money and back, and send it."
 DONE = "Done. It's on your account. Anything else?"
 DONE_DOLLARS = "Done. The dollars are in your balance. Anything else?"
-LINES = (ASK_INTO, ASK_FROM, ASK_FOR, WHICH_ONES, NOT_HELD, NO_CASH, NO_COINS, HALF_A_PERCENT, IS_DONE, SAME_MONEY, NO_PICKS, NOT_THERE, THIS_TOO, DONE, DONE_DOLLARS)
+LINES = (ASK_WAY, ASK_INTO, ASK_FROM, ASK_FOR, WHICH_ONES, NOT_HELD, NO_CASH, NO_COINS, HALF_A_PERCENT, IS_DONE, SAME_MONEY, NO_PICKS, NOT_THERE, THIS_TOO, DONE, DONE_DOLLARS)
 
 
 def dollars(cents: int, us: bool = False) -> str:

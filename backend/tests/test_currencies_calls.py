@@ -85,6 +85,8 @@ async def test_what_they_ask_for_is_what_they_get(seed):
     for _ in range(4):
         said, asked = wish(call.rng, who)
         line = await call.says(said)
+        if line.endswith("Australian dollars?") or line.endswith("Canadian dollars?"):  # They have bought some since, so "dollars" may be either.
+            line = await call.says("US dollars.")
         if asked["do"] == "send" and line.endswith("Shall I set that up?"):
             await call.says("No.")
             continue

@@ -41,6 +41,8 @@ _MISHEARD = tuple((re.compile(said, _I), meant) for said, meant in (
     (r"\b(?:ex ?change|exchanged|x change) (?=\d|my\b|some\b)", "exchange "),
 ))
 _WRONG_VERB = tuple((re.compile(said, _I), meant) for said, meant in (  # Only with a currency in the line, where nothing else would make sense.
+    (r"\bcash(?:ing)? in(?= (?:my |the |all |half |some )*(?:\d|x[A-Z]))", "sell"),
+    (r"\b(?:everything|all)(?: that)? (?:i have|i've got|i own|i hold|there is)(?: left)? in (?=x[A-Z])", "all my "),
     (rf"^(\W*(?:{_POLITE}\W+)*)cell(?= (?:(?:my|all|half|some|the|it|them|that|\$?\d[\d,.]*|{_NUMBER})\b|x[A-Z]))", r"\1sell"),
     (rf"^(\W*(?:{_POLITE}\W+)*)(?:by|bye)(?= (?:me )?(?:some |more |another |half |\d|{_NUMBER}\b|x[A-Z]))", r"\1buy"),
     (r"\b(yes|yeah|yep|sure|ok|okay|please|and|ahead)(\W+)(?:by|bye) (?=(?:it|that|them)\b)", r"\1\2buy "),
@@ -98,6 +100,7 @@ def plain(text: str, which: bool = False) -> str:
     text = " ".join((text or "").replace("\u2019", "'").split())
     for said, meant in _MISHEARD:
         text = said.sub(meant, text)
+    text = re.sub(r"\b(into|to|for|in) (american|canadian|australian|aussie)\b(?=\W*(?:$|please\b|now\b|then\b))", r"\1 \2 dollars", text, flags=_I)
     if which:
         text = _ONLY_WHICH.sub(lambda m: f"{m[0]} {'pesos' if m.lastgroup in (MXN, COP) else 'dollars'}" if not re.match(r"\s*(?:dollars?|bucks|pesos?|money|ones?)\b", text[m.end() :], _I) else m[0], text)
     if _METAL.search(text):
@@ -112,7 +115,8 @@ def plain(text: str, which: bool = False) -> str:
         found += [_in_figures(text[at : one.start()], _SMALL_COINS.sub("cents", tail[0]) if tail else "", _code(one)), " "]
         at = end
     rest = text[at:]
-    text = " ".join("".join([*found, hearing.clean(rest) if at else hearing.clean(rest)]).split())
+    text = " ".join("".join([*found, hearing.clean(rest)]).split())
+    text = re.sub(r"(?<=\d )dollars\b", _mark(DOLLARS), text) if at else text  # "Two grand into euros."
     text = re.sub(rf"({MARK}) (?=[,.;:!?])", r"\1", text)
     text = re.sub(rf"({MARK}) (?:2|two|too) (?={MARK})", r"\1 to ", text)  # "150 euros two pounds".
     if at:
@@ -129,7 +133,11 @@ def _in_figures(before: str, tail: str, code: str) -> str:
     before = re.sub(r"\bgrand\b(?=(?: of| in)? (?:my |the )?$)", "thousand", before, flags=_I) if ends else before
     lead, body = before[: len(before) - len(before.lstrip())], before.strip()
     said = hearing.clean(f"{body} dollars{tail}".strip())
+    if re.search(r"(?:\b(?:couple|few|several|some)(?: of)? (?:\d|hundreds?|thousands?)|\b(?:hundreds|thousands) of\b|\bor so\b)[^.?!]*$", body, _I) or hearing.ROUGHLY.search(f"{body[-40:]} dollars"):
+        return f"{lead}{re.sub(r'(?:' + _NUMBER + r'|couple|few|several|some|hundreds|thousands|a|of|between|and|to|or|so|[$,. -])+$', '', body, flags=_I)} some {_mark(code)}"
     head, there, after = said.rpartition("dollars")
+    if (pair := hearing.IN_PAIRS.search(said)) and not re.search(r"\d", said[pair.end() :]):
+        return f"{lead}{said[: pair.start()]}some {_mark(code)}"  # "Twelve fifty euros" is 12.50, or 1,250. He asks.
     if not there:
         head, there, after = said.rpartition("dollar")
     if not there or after.strip():
@@ -196,6 +204,7 @@ _HALF = re.compile(r"\bhalf(?: (?:of|my|the|it|that|them|this|those|back))*(?! (
 _PART = re.compile(r"\b(?:(?:a |one )?(third|quarter|fifth|tenth)|two (thirds)|three (quarters)) of (?:my|the|it|that|all my|them|those)\b", _I)
 _PERCENT = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?|" + _NUMBER + r") ?(?:%|percent) of (?:my|the|it|that|all my|them|those)\b", _I)
 _ROUGH = re.compile(rf"\b(?:some|a few|few|a couple(?: of)?(?: hundred| thousand)?|a little|a bit(?: of)?|several|many|a lot of|lots of|a handful of|a bunch of)(?: of)? (?:my |the )?(?={MARK})|\bbetween \d[\d,.]*(?: {MARK})? and \d|\d[\d,.]*(?: {MARK})? (?:or|to|or maybe) \d[\d,.]* {MARK}|(?:\d|{MARK}) or so\b|\babout half\b", _I)
+_SAY = re.compile(rf"(?P<what>{MARK})(?: to (?-i:[A-Z])\w+)?,? (?:(?:let's say|say|like|maybe|just|about|so)\W+)*(?P<number>\d[\d,]*(?:\.\d+)?)(?: of them)?(?:,? please)?\W*$", _I)
 _ONLY_A_NUMBER = re.compile(rf"\W*(?:(?:just|only|about|well|ok|okay|yes|yeah|no|let's (?:do|say)|make (?:it|that)|say|i'd say|i said|i want|please|the|more like|it's|then|now|change|send|buy|sell|another)\W+)*(?P<number>{_NUMBER})(?:\W+(?:please|then|now|instead|more|extra|less|thanks?|thank you|back|is (?:fine|enough|okay)))*\W*", _I)
 
 
@@ -284,6 +293,10 @@ def _read(text: str, at_work: bool, asked: bool, theirs: frozenset[str], known: 
     part.turn, part.back, part.it = bool(_ROUND.search(said)), bool(_BACK.search(said)), bool(IT.search(said) or re.search(r"\b(?:half|all|some|\d) (?:of )?(?:it|them|that) ?back\b|\b(?:change|turn|switch|swap) back\b", said, _I))
     part.rough = bool(_ROUGH.search(said))
     _sides(part, named, said)
+    if part.rough and (say := _SAY.search(said)):  # "Some of my euros, say 100."
+        code = _from_mark(say["what"])
+        part.rough, part.number, part.of_code = False, Decimal(say["number"].replace(",", "")), code
+        part.of = next((side for side in ("gives", "gets") if getattr(part, side) == code), "")
     if part.number is None and not part.rough:
         rest = re.sub(MARK, " ", said)
         part.share = _share(said) if (at_work or named or part.verb or part.sends or part.it) else None
@@ -308,6 +321,7 @@ def _sides(part: Part, named: list[Mention], text: str) -> None:
             part.number, part.of, part.of_code, part.more = with_number.number, "gives" if with_number.code == main.code else "worth", with_number.code, with_number.more
         return
     whose = {"gives": None, "gets": None}  # type: dict[str, Mention | None]
+    buys = next((one.start() for one in _BUYS.finditer(text)), -1) if part.verb == BUY else -1
     changes = part.verb == CHANGE or part.verb != SELL and any(one.how == "into" for one in named) and part.verb != BUY or not part.verb
     loose: list[Mention] = []
     for one in named:
@@ -316,7 +330,7 @@ def _sides(part: Part, named: list[Mention], text: str) -> None:
             continue
         if one.how == "of" and len(named) > 1 and one is not named[0]:
             side = "gives" if part.verb == SELL or changes and any(other.how in ("into", "in", "for", "with") for other in named if other is not one) else "gets"  # "300 dollars' worth of euros."
-        elif one.how == "from":
+        elif one.how == "from" or one.start < buys and len(named) > 1:  # "Use 300 dollars to buy euros."
             side = "gives"
         elif part.verb == SELL:
             side = "gets" if one.how in ("into", "for", "in", "with") else "gives"
@@ -357,6 +371,8 @@ def _bare(part: Part, rest: str, at_work: bool, asked: bool, theirs: frozenset[s
         return
     if of_them := re.search(rf"(?<![\w.,$])({_NUMBER}) of (?:them|it|those|that|these)\b", rest, _I) if at_work or part.verb or part.sends else None:
         part.number = _figure(of_them[1])
+        if one := next((each for each in ("gives", "gets") if getattr(part, each) and getattr(part, each) not in (USD, DOLLARS)), ""):
+            part.of, part.of_code = one, getattr(part, one)  # "Buy euros, 200 of them."
         return
     rest = _ONES.sub(" ", hearing.without_references(hearing.without_asides(rest)))
     if only := _ONLY_A_NUMBER.fullmatch(rest):
@@ -378,7 +394,7 @@ def _bare(part: Part, rest: str, at_work: bool, asked: bool, theirs: frozenset[s
 _ADVICE = re.compile(
     r"\b(?:will|would|could|is|are|does|do you think|think|gonna) (?:it|they|(?:the |my )?x[A-Z]+|the (?:exchange )?(?:rate|price)|rates|prices)(?:'ll| will| is| are)?(?: \w+){0,2} (?:go(?:ing|es)? (?:up|down)|ris(?:e|ing)|fall(?:ing)?|drop(?:ping)?|climb(?:ing)?|crash(?:ing)?|recover\w*|get (?:cheaper|better|worse|stronger|weaker|more expensive)|improve|keep (?:going|rising|falling)|strengthen|weaken)\b|"
     r"\b(?:should (?:i|we)(?! (?:say|call|spell|wait on the line))|would you(?= (?:buy|sell|change|hold|keep|wait|do\b))|what would you do|do you (?:recommend|advise|suggest)|(?:any|your) advice|your opinion|forecasts?|predict\w*|better off|is it (?:better|smart|wise)|(?:good|bad|right|best|wrong|great|better) (?:time|moment|investment|idea|bet|deal)|worth (?:buying|selling|holding|waiting|changing)|safest?(?= x[A-Z]| currency| to hold))\b|"
-    r"\bwhich (?:one |currency )?(?:is|would be|will be|should) (?:the )?(?:better|best|strongest|stronger|safest|safer|i\b)|\bwhere(?:'s| is| are) (?:it|(?:the )?(?:x[A-Z]+|rates?|exchange rate)) (?:going|headed|heading)\b|\bhow (?:high|low|far) (?:will|can|could)\b|\bwhat will (?:it|the x[A-Z]+|x[A-Z]+|the rate) (?:do|be)\b", re.IGNORECASE
+    r"\bwhich (?:one |currency )?(?:is|would be|will be|should) (?:the )?(?:better|best|strongest|stronger|safest|safer|i\b)|\bwhere(?:'s| is| are) (?:it|(?:the )?(?:x[A-Z]+|rates?|exchange rate)) (?:going|headed|heading)\b|\bhow (?:high|low|far) (?:will|can|could)\b|\b(?:is|are) (?:the )?x[A-Z]+ (?:\w+ )?(?:safe\w*|better|stronger|strong|weak|a good \w+|worth it)\b|\bwhat will (?:it|the x[A-Z]+|x[A-Z]+|the rate) (?:do|be)\b", re.IGNORECASE
 )
 _CASH = re.compile(r"\b(?:withdraw\w*|atm|cash ?(?:machine|point)|cash (?:it|them|my x[A-Z]+) out|(?:in|as|for|get|have|pick up) (?:\w+ )?(?:cash|notes|banknotes|coins and notes)|(?:pick|collect) (?:it|them|my x[A-Z]+|the x[A-Z]+)(?: up)?|deliver\w*|by (?:mail|post)|(?:on|to) (?:my|a) (?:travel )?card|bring (?:it|them) (?:to|over|home))\b", _I)
 _WHICH = re.compile(
@@ -390,6 +406,7 @@ _HOLD = re.compile(
     rf"\bhow (?:many|much)\b[^.?!]*(?:\b(?:do i|have i|i've|i) (?:\w+ )?(?:have|got|hold|own)\b(?! to\b)|\b(?:are|is) (?:there|left|on (?:my|the) account|in (?:my|the) (?:account|balance))\b)|\bdo i (?:still |even )?(?:have|hold|own) (?:any |some )?(?:{MARK}|foreign money)|\bhave i got (?:any )?(?:{MARK}|foreign)|\bmy {MARK} (?:balance|account)\b|\bwhat(?:'s| is) (?:my|the) {MARK} balance\b|\b(?:what|which)(?: foreign)? (?:currencies|money) do i (?:have|hold)\b|\bwhat(?:'s| is) (?:on|in) my account\b", _I
 )
 _FEE = re.compile(r"\b(?:fees?|commission|charges?|spread|what does it cost|costs? (?:extra|me anything|anything|to change|to exchange)|(?:anything|something|how much) (?:comes? |goes? |is )?on top)\b", _I)
+_FEE_OF_IT = re.compile(r"\b(?:costs?|charges?|fees?|commission)\b[^.?!]*\b(?:to|for|when i|if i) (?:chang|exchang|convert|swap)\w*|\b(?:chang|exchang|convert|swap)ing\b[^.?!]*\b(?:cost|charge|fee)|\b(?:fees?|commission)\b", _I)
 _SOURCE = re.compile(r"\b(?:where|who)\b[^.?!]*\b(?:rate|price|figure)s?\b[^.?!]*\b(?:from|sets?|makes?|decides?)\b|\bwhere (?:do|did|does|is|are) (?:you|it|that|they|these|those)\b[^.?!]*\b(?:get|got|come|coming|from)\b[^.?!]*\b(?:rate|from)\b|\b(?:is|are) (?:that|this|it|the|these|those) (?:the |a )?(?:(?:real|live|actual|market|official|today's|current)\b(?: (?:exchange )?rates?)?|rates? (?:real|live|made up|simulated))|\bhow (?:old|fresh|recent) is (?:that|the) rate\b", _I)
 _RATE = re.compile(
     rf"\bhow (?:many|much)\b(?! (?:do|did|does|will) (?:i|you|we|it) (?:have to|need to) )|\bwhat(?:'s| is| are| does| do| would|'d)\b[^.?!]*(?:{MARK}|\bworth\b|\brate\b)|\b(?:exchange )?rates?\b|\bworth\b|\bwhat (?:do|would|will|can) i get\b|\b(?:trading|going) (?:at|for)\b|\bhow(?:'s| is) the {MARK}", _I
@@ -411,7 +428,7 @@ def _asks(text: str, named: list[Mention], at_work: bool, recent: bool) -> str:
     about = bool(foreign or at_work or recent)
     if about and (_ADVICE.search(text) or coins.ADVICE.search(text)):
         return "advice"
-    if foreign and (coins.talk(text) or _METAL.search(text)) and not re.search(r"\b(?:what do i have|balance)\b", text, _I) and (verb_of(text) or re.search(r"\b(?:with|into|for)\b", text, _I)) and not sends_it(text, named):
+    if foreign and (coins.which(text) or coins._OTHERS.search(text) or coins._GENERIC.search(text) or _METAL.search(text)) and not re.search(r"\b(?:what do i have|balance)\b", text, _I) and (verb_of(text) or re.search(r"\b(?:with|into|for)\b", text, _I)) and not sends_it(text, named):
         return "coin"
     if about and (foreign or recent or at_work) and _CASH.search(text):
         return "cash"
@@ -425,6 +442,8 @@ def _asks(text: str, named: list[Mention], at_work: bool, recent: bool) -> str:
         return "source"
     if _DO_YOU.search(text) and foreign and not any(one.number is not None for one in named):
         return "which"
+    if (foreign or at_work or recent) and _FEE_OF_IT.search(text):
+        return "fee"
     if foreign and _RATE.search(text) or (at_work or recent) and re.search(r"\brates?\b", text, _I) and _RATE.search(text) and not coins.talk(text):
         return "fee" if _FEE.search(text) and not foreign else "rate"
     if (at_work or recent or foreign) and _FEE.search(text) and question:
