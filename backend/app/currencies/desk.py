@@ -150,7 +150,7 @@ class Desk:
             return "wants" if ears.verb_of(text) else "asks"
         if coins.talk(text) and not self.offered:
             return "wants" if coins.asked_for(text) else "asks"
-        if any(part.sends for part in heard.parts) and not any(part.it and not part.gives for part in heard.parts) and not self._may_be_either(held) and not (self.recent and self._once_more(heard)):
+        if any(part.sends for part in heard.parts) and not any(part.it and not part.gives and (self.last_done or self.at_hand) for part in heard.parts) and not self._may_be_either(held) and not (self.recent and self._once_more(heard)):
             return "wants"
         if heard.wish and not self.at_hand and not self._begins(heard):
             return "asks"  # "Make it 300", of a transfer.
@@ -182,6 +182,9 @@ class Desk:
             self.strange = True
             return
         self.said_codes |= set(part.named)
+        if part.sends and part.it and not part.gives and self.at_hand and self.kind == EXCHANGE:
+            self.later, self.heard.also = self.heard.text, True  # "Send it to Priya", before it's changed. That comes after it.
+            return
         if part.sends or self.kind == SENDS and self.at_hand and not self._is_an_exchange(part):
             self._take_send(part)
         elif elsewhere == "dollars" and not self.at_hand and not part.verb and part.loose and part.number is not None:
@@ -428,6 +431,23 @@ class Desk:
         if kind == SENDS:
             self.talk = []
 
+    def first_buy(self, code: str, many: int) -> None:
+        """There isn't enough of it to send. He offers to buy the rest, and what they wanted comes after that."""
+        whom, where = self.recipient()
+        self.later = f"send {self.much()} to {whom} in {where}"
+        self.offered = f"buy {Decimal(many) / one(code):f} {name(code)}"
+        self.told.add((many, code))
+
+    def take_up_what_is_left(self, held: dict[str, int]) -> None:
+        """"Change 100 dollars into euros and send them to Priya." The first is done, so the second is on the table now."""
+        later, done = self.later, self.last_done
+        if not later or not done:
+            return
+        self.later = ""
+        if not (ears.verb_of(later) or ears._SENDS.search(later)):
+            later = f"{'send' if done.kind == SENDS else 'buy' if done.gives == USD else 'sell'} {later}"
+        self.hear(later, "", set(), held)
+
     # ---- What it comes to ----
 
     def many(self) -> int | None:
@@ -476,6 +496,8 @@ class Desk:
                 if getattr(self, side) in FAMILIES:
                     return words.ask_which(getattr(self, side), self.could_be(side, held))
         if self.kind == SENDS:
+            if not self.gives:
+                return words.ASK_FROM
             if self.number is None and self.share is None:
                 return f"How much, in {name(self.gives, True)}?"
             return self._missing_whom(held)
@@ -724,15 +746,12 @@ def _yes(state: CallState, desk: Desk) -> str:
     from app.config import CLEAR_YES
     from app.script import NOT_HEARD, RAN_OUT
 
-    policy, prepared, later = state.policy, state.policy.prepared, desk.later
+    policy, prepared = state.policy, state.policy.prepared
     result = _use(state, "confirm_transfer", transfer_id=prepared.transfer_id if prepared else "")
     if result.get("allowed"):
         done = words.done_line(result)
-        if later and not result.get("idempotent"):
-            desk.later = ""
-            _hears_itself(policy, desk, later if ears.verb_of(later) or ears._SENDS.search(later) else f"{'send' if result['kind'] == SENDS else 'buy' if result['gives'] == USD else 'sell'} {later}")
-            if desk.at_hand:
-                return _say(done.removesuffix(" Anything else?"), "Now the other one.", _next(state, desk, "") or "")
+        if desk.at_hand and not result.get("idempotent"):
+            return _say(done.removesuffix(" Anything else?"), "Now the other one.", _next(state, desk, "") or "")
         return done
     reason = str(result.get("reason"))
     if reason == "expired quote":
@@ -740,10 +759,6 @@ def _yes(state: CallState, desk: Desk) -> str:
     if "limit" in reason or "enough" in reason:
         return _refused(policy, desk, result)
     return _say(NOT_HEARD if "played" in reason else CLEAR_YES, _ready(state, desk)[1])
-
-
-def _hears_itself(policy: MoneyRules, desk: Desk, text: str) -> None:
-    desk.hear(text, "", set(), purse(policy))
 
 
 def _next(state: CallState, desk: Desk, told: str) -> str | None:
@@ -829,11 +844,7 @@ def _short(policy: MoneyRules, desk: Desk, result: dict[str, Any], held: dict[st
     """There isn't that much. Of a send he offers to buy the rest first, if their dollars would do."""
     short = str(result.get("short_of") or desk.gives)
     if desk.kind == SENDS and short == desk.gives and (offer := policy.offer_for(short, policy.needs)):
-        many, line = offer
-        whom, where = desk.recipient()
-        desk.later = f"send {desk.much()} to {whom} in {where}"
-        desk.offered = f"buy {Decimal(many) / one(short):f} {name(short)}"
-        return line
+        return offer[1]
     us = any(code in (CAD, AUD) for code in (desk.gives, desk.gets))
     if short in HELD and not held.get(short):
         desk.clear()

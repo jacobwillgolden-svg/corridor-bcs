@@ -57,7 +57,7 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
     done = policy.confirmed_transfer if is_money(policy.confirmed_transfer or {}) and not policy.prepared else None
     named = ears.mentions(text)
     foreign = [each for each in named if each.code not in (DOLLARS, USD, OTHER)]
-    asks = text.endswith("?")
+    asks, all_done = text.endswith("?"), _done_here(state)
     if done and not asks and _only_says_its_done(policy, text, done, named):
         return "", ""
     if asks and _offers_a_choice(policy, named):
@@ -66,7 +66,7 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
         return "", sentence
     if not asks and not done and foreign and _GOT.search(text) and any(each.number is not None for each in foreign) and not _NOT_SO.search(text):
         return _SENT, sentence
-    if not asks and _DID.search(text) and not _NOT_SO.search(text) and not (done or _of_a_transfer(state, foreign)):
+    if not asks and (did := _DID.search(text)) and not _NOT_SO.search(text) and not (_has_been_done(state, did[0], foreign) or _of_a_transfer(state, foreign)):
         return _SENT, sentence
     if not asks and (advice := _ADVICE.search(text) or _ADVISES.search(text)) and not _BEFORE_IT.search(text[: advice.start()]):
         return "gave tax, legal, or investment advice", sentence
@@ -76,13 +76,37 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
         return "promised what this desk doesn't do", sentence
     if _NO_FEE.search(text) and not _KEEPING.search(text) and not _is_free(trade or done, text):
         return "said a fee that does not match the fee on this call", sentence
-    if _of_a_transfer(state, foreign) and not all(_is_known(policy, text, each, trade, done) for each in foreign if each.number is not None):
+    if _of_a_transfer(state, foreign) and not all(_is_known(policy, text, each, trade, all_done) for each in foreign if each.number is not None):
         return "", sentence  # What somebody receives. The other guard knows that sum.
-    if wrong := _sums_wrong(policy, text, named, trade, done):
+    if wrong := _sums_wrong(policy, text, named, trade, all_done):
         return wrong, sentence
-    if wrong := _dollars_wrong(state, sentence, trade, done, foreign):
+    if wrong := _dollars_wrong(state, sentence, trade, all_done):
+        return wrong, sentence
+    if foreign and (wrong := _alone_wrong(state, text, named, trade, all_done)):
         return wrong, sentence
     return "", _without(text)
+
+
+def _done_here(state: CallState) -> list[dict[str, Any]]:
+    """What has been changed or sent on this call, for whoever has the phone now."""
+    whose = (state.policy.customer or {}).get("customer_id")
+    return [one_ for one_ in state.transfers() if whose and one_["customer_id"] == whose and is_money(one_)]
+
+
+_WENT_OUT = re.compile(r"\b(?:sent|wired|paid|transferred|on (?:its|their) way)\b", _I)
+_WAS_CHANGED = re.compile(r"\b(?:exchanged|changed|converted|swapped|bought|sold|turned)\b", _I)
+
+
+def _has_been_done(state: CallState, did: str, foreign: list[Mention]) -> bool:
+    """"I've sent the euros", when euros were only changed: that isn't so. It has to be the same thing that was done, with the same money."""
+    for one_ in _done_here(state):
+        sends = one_["kind"] == SENDS
+        if _WENT_OUT.search(did) and not sends or _WAS_CHANGED.search(did) and sends:
+            continue
+        codes = {one_["gives"], one_["gets"]}
+        if all(_as_one(each.code, codes) in codes for each in foreign):
+            return True
+    return False
 
 
 def _is_free(trade: Any, text: str) -> bool:
@@ -161,11 +185,11 @@ def _sums_of(trade: Any) -> dict[str, set[Decimal]]:
     return found
 
 
-def _known_of(policy: Any, code: str, trade: Any, done: Any) -> set[Decimal]:
+def _known_of(policy: Any, code: str, trade: Any, done: list[Any]) -> set[Decimal]:
     """Every sum of this currency that he may name."""
     desk = policy.money
     found = {Decimal(many) / one(each) for many, each in desk.told if each == code} | {number for number, each in desk.said_sums if each == code or code in FAMILIES.get(each, ())}
-    for about in (trade, done, policy.current_quote if is_money(policy.current_quote or {}) else None):
+    for about in (trade, *done, policy.current_quote if is_money(policy.current_quote or {}) else None):
         if about:
             found |= _sums_of(about).get(code, set())
     held = policy.in_the_purse().get(code)
@@ -200,7 +224,7 @@ def _which(code: str) -> tuple[str, ...]:
     return (USD,) if code == DOLLARS else FAMILIES[PESOS] if code == PESOS else (code,) if code in ALL else ()
 
 
-def _is_known(policy: Any, text: str, each: Mention, trade: Any, done: Any) -> bool:
+def _is_known(policy: Any, text: str, each: Mention, trade: Any, done: list[Any]) -> bool:
     if each.code == OTHER:
         return False
     about = bool(_ABOUT.search(text[: each.start][-24:]))
@@ -208,7 +232,7 @@ def _is_known(policy: Any, text: str, each: Mention, trade: Any, done: Any) -> b
     return each.number is not None and any(_near(each.number, value, about) for value in known) or _is_rate(text, each, ears.mentions(text))
 
 
-def _sums_wrong(policy: Any, text: str, named: list[Mention], trade: Any, done: Any) -> str:
+def _sums_wrong(policy: Any, text: str, named: list[Mention], trade: Any, done: list[Any]) -> str:
     held = policy.in_the_purse()
     foreign = [each for each in named if each.code not in (DOLLARS, USD, OTHER)]
     claims_to_have = _HOLDS.search(text) and not _THEIR_WISH.search(text) and not _NOT_YET.search(text) and not text.endswith("?")
@@ -220,9 +244,11 @@ def _sums_wrong(policy: Any, text: str, named: list[Mention], trade: Any, done: 
             return _BALANCE
         if each.number is None:
             continue
+        if _FOR_ONE.match(text[each.end :]) and re.search(r"\bto\s+the\b", text[each.end : each.end + 10]) and not _is_rate(text, each, named):
+            return _FOREIGN
         if claims_to_have:
             there = [Decimal(held.get(code, 0)) / one(code) for code in _which(each.code)]
-            just = _sums_of(done).get(each.code, set()) if done and done.get("gets") == each.code else set()
+            just = _sums_of(done[-1]).get(each.code, set()) if done and done[-1]["gets"] == each.code else set()
             of_the_trade = _sums_of(trade).get(each.code, set()) if trade else set()
             if not any(_near(each.number, value, bool(_ABOUT.search(text[: each.start][-24:]))) for value in (*there, *just, *of_the_trade)) and not _is_rate(text, each, named):
                 return _BALANCE
@@ -233,7 +259,29 @@ def _sums_wrong(policy: Any, text: str, named: list[Mention], trade: Any, done: 
     return ""
 
 
-def _dollars_wrong(state: CallState, sentence: str, trade: Any, done: Any, foreign: list[Mention]) -> str:
+_ALONE = re.compile(rf"(?<![\w$.,-])(\d[\d,]*(?:\.\d+)?)(?!\d|[.,]\d)(?!\s?(?:%|percent|minutes?|hours?|days?|times|places|seconds?|of (?:those|the|my)|{MARK}|(?:of )?(?:my |the )?{MARK}))", _I)
+
+
+_FOR_ONE = re.compile(rf"\W*(?:to|for|per|against|a|an)\s+(?:(?:the|a|an|one|1|every|each)\s+)?{MARK}", _I)  # "0.95 to the dollar" is a rate, whatever else the figure has been.
+
+
+def _alone_wrong(state: CallState, text: str, named: list[Mention], trade: Any, done: list[Any]) -> str:
+    """"The pound's at 0.5 to the dollar." A figure with no currency of its own, in a sentence about foreign money: it's a rate, or one that has been named."""
+    policy, codes = state.policy, {code for each in named for code in _which(each.code)}
+    pairs = {(one_, other) for one_ in codes for other in codes | {USD} if one_ != other}
+    likely = {value for one_, other in pairs for value in (rates.between(one_, other).number, 1 / rates.between(one_, other).number)}
+    known = {value for code in codes | {USD} for value in _known_of(policy, code, trade, done)} | {Decimal(str(value)) for value in (*state.guard.claims.caller_said, *state.minutes, *state.fees)}
+    for alone in _ALONE.finditer(text):
+        if any(each.start <= alone.start() < each.end for each in named):
+            continue
+        number = Decimal(alone[1].replace(",", ""))
+        a_rate = _FOR_ONE.match(text[alone.end() :])
+        if not any(_near(number, value, loose=True) for value in likely) and (a_rate or not any(_near(number, value) for value in known)):
+            return _FOREIGN
+    return ""
+
+
+def _dollars_wrong(state: CallState, sentence: str, trade: Any, done: list[Any]) -> str:
     """The dollars in a sentence about foreign money: of the trade, its fee, a rate, or what they hold."""
     policy, text = state.policy, ears.plain(sentence)
     named = ears.mentions(text)
@@ -244,7 +292,7 @@ def _dollars_wrong(state: CallState, sentence: str, trade: Any, done: Any, forei
         about = bool(_ABOUT.search(text[: each.start][-24:]))
         known = _known_of(policy, USD, trade, done) | {Decimal(held.get(USD, 0)) / 100}
         fee = re.search(rf"{_FEE.pattern}(?: is| of|'s| comes to| will be| would be)?(?: only| just)? \W*$", text[: each.start], _I) or re.match(r"[\s-]*(?:fee|charge)\b", text[each.end :], _I)
-        fees = [Decimal(words.in_cents(value)) / 100 for value in [*(one_["fee_usd"] if isinstance(one_, dict) else one_.fee_usd for one_ in (trade, done) if one_), *state.fees]]
+        fees = [Decimal(words.in_cents(value)) / 100 for value in [*(one_["fee_usd"] if isinstance(one_, dict) else one_.fee_usd for one_ in (trade, *done) if one_), *state.fees]]
         if fee:
             if not any(_near(each.number, value) for value in fees):
                 return "said a fee that does not match the fee on this call"
@@ -259,9 +307,7 @@ def _near(value: Decimal, known: Decimal, about: bool = False, loose: bool = Fal
     if abs(value - known) < Decimal("0.006"):
         return True
     places = max(0, -int(value.as_tuple().exponent))
-    if loose and known >= 10 and abs(value - known) <= known * Decimal("0.005"):
-        return True
-    if loose and places and known.quantize(Decimal(1).scaleb(-places)) == value:
+    if loose and (abs(value - known) <= known * Decimal("0.006") or places and known < Decimal("0.1") and known.quantize(Decimal(1).scaleb(-places)) == value):
         return True
     return about and abs(value - known) <= known * Decimal("0.03") or value == known.quantize(Decimal(1)) and value >= 100
 

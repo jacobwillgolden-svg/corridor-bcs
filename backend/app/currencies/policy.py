@@ -279,6 +279,7 @@ class MoneyRules(PolicyEngine):
             self.needs = quote["gives_units"]
             if quote["kind"] == SENDS and (offer := self.offer_for(quote["gives"], quote["gives_units"])):
                 found.data["could_do_first"] = offer[1]
+                self.money.first_buy(quote["gives"], offer[0])
         return found
 
     def confirm_transfer(self, transfer_id: str, *args: Any, **more: Any) -> PolicyResult:
@@ -304,6 +305,7 @@ class MoneyRules(PolicyEngine):
             self.crm.note_sent(self.customer["customer_id"], trade.recipient_name, trade.gives, trade.gives_units / one(trade.gives))
             if (payment := self.payments._payments.get(str(made.get("payment_id")))) is not None:  # type: ignore[attr-defined]
                 payment["sent_as"] = trade.gives_said
+        self.money.take_up_what_is_left(self.in_the_purse())
         if (metal := getattr(self, "metal", None)) is not None:
             metal.last_done, metal.spoken_of = ("", ""), ""  # "The same again" is about this one now.
 

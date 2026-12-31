@@ -10,7 +10,7 @@ from typing import Any
 from app.currencies.money import CHF, COP, CAD, EUR, GBP, HELD, ILS, MXN, USD
 
 HOLDINGS: dict[str, dict[str, int]] = {
-    "CUST-1001": {EUR: 500_00, GBP: 120_00, MXN: 1_500_00},
+    "CUST-1001": {EUR: 640_00, GBP: 180_00, MXN: 1_850_00},
     "CUST-1002": {ILS: 400_00},
     "CUST-1003": {CHF: 100_00},
     "CUST-1004": {CAD: 80_00, COP: 300_000},  # With Canadian dollars beside the American ones, "dollars" can be either.

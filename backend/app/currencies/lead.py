@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
-from app import coins
+from app import coins, countries
 from app.currencies import EXCHANGE, SENDS, TOOL, ears, is_money, rates, words
 from app.currencies.desk import purse
 from app.currencies.money import ALL, DOLLARS, FAMILIES, HELD, NAMES, USD, WHICH, list_of, name, said, units
@@ -167,7 +167,8 @@ def _unsaid(state: CallState, kind: str, gives: str, gets: str, wish: dict[str, 
             return "the caller hasn't said that name; ask for the recipient's name, and don't suggest one"
         saved = coins.contact(whom, desk.contacts)
         there = (policy._corridor(where) or {}).get("destination_name") if where else ""
-        if where and not policy.said_destination(where) and not (saved and there and saved.get("place") == there and not policy.country_said()) and not _still_open(state, whom):
+        before = _still_open(state, whom) and there and any(there in countries.places(turn) for turn in policy.caller_turns[policy.known_since :])
+        if where and not policy.said_destination(where) and not (saved and there and saved.get("place") == there and not policy.country_said()) and not before:
             return "the caller hasn't said that country; ask which country it goes to"
     return ""
 
