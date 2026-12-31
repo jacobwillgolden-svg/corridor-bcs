@@ -1,0 +1,19 @@
+/* A part of the page has failed (Page.tsx): the same hall, with nobody behind the counter. */
+.hero.page-broken {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The headline's own font holds only the letters of "Send money by talking". */
+.page-broken h1:not(.sr-only) {
+  max-width: 11em;
+  font-family: var(--font);
+  font-size: clamp(2.2rem, 4.2vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.page-broken .hero-line {
+  color: var(--text);
+}

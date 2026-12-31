@@ -40,6 +40,7 @@ inBrowser("a line that is typed is sent, and after hanging up he can be called a
     await page.keyboard.press("Enter");
     await settles(page, () => ((window as any).desk.sent.at(-1).text === "What's my balance?" ? "" : "the line wasn't sent"));
     await settles(page, () => ((document.querySelector("#caller-text") as HTMLInputElement).value ? "the line is still in the text box" : ""));
+    await pause(600); // As below: this fast, it would be the second half of the tap that began the call.
     await page.click(".end");
     await settles(page, () => ((window as any).desk.sent.at(-1).type === "hangup" ? "" : "he wasn't told that the call is over"));
     await pause(600); // Sooner, it would be the second half of a double tap.

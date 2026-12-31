@@ -9,9 +9,10 @@ import text from "./fonts/text.woff2?url";
  *  is a button to press and before any other file is here: a tap is answered at once, and what a call needs is fetched before the rest
  *  of the page. Nothing may be imported here that another part uses too, or this would wait for a file as well. */
 
-/** The files' names, from the build. `call` is what a call needs, `page` all of the first screen, its own part last. */
-declare const FILES: { call: string[]; page: string[]; rules: string[] };
-const { call, page, rules } = import.meta.env.DEV ? { call: ["/src/early.ts"], page: ["/src/main.tsx"], rules: [] } : FILES;
+/** The files' names, from the build. `call` is what a call needs, `page` all of the first screen, its own part last,
+ *  `hall` its picture, for a phone and for a wide window. */
+declare const FILES: { call: string[]; page: string[]; rules: string[]; hall: string[] };
+const { call, page, rules, hall } = import.meta.env.DEV ? { call: ["/src/early.ts"], page: ["/src/main.tsx"], rules: [], hall: [] } : FILES;
 
 const AGAIN_MS = [500, 1000, 2000, 4000];
 const pause = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
@@ -53,6 +54,9 @@ const drawn = app.then(async ({ start }) => {
   await speaks; // While he is being called, nothing else keeps a slow phone busy.
   start();
 });
+
+// An iPhone shows a button as pressed only on a page that listens for fingers.
+document.addEventListener("touchstart", () => undefined, { passive: true });
 
 /** The card for a call that begins before the page is up. */
 const card = () => document.getElementById("calling")!;
@@ -135,5 +139,9 @@ function letters() {
 const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
 const told = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
 const slow = !visit || visit.responseStart - visit.requestStart > 150 || told?.saveData || /[23]g/.test(told?.effectiveType ?? "");
+/** On a good line the hall's picture comes along with the rest, and not after it. A browser without AVIF leaves this alone. */
+function picture() {
+  hall.forEach((href, wide) => document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "image", type: "image/avif", media: `${wide ? "not all and " : ""}(max-width: 899px)`, href })));
+}
 if (slow) drawn.then(letters, letters);
-else letters();
+else letters(), picture();

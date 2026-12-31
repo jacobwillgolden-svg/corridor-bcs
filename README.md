@@ -248,7 +248,7 @@ daily counts. Set `GEMINI_API_KEY` as a secret on the host, never in the repo.
 
 Many people open this page on a phone with two bars of signal, so it's built for that first.
 
-**The page comes in the order it's needed.** The server's first answer is 7 kB. It holds the words, the look and a button that
+**The page comes in the order it's needed.** The server's first answer is 8 kB. It holds the words, the look and a button that
 works. Next comes what a call needs, 13 kB more, so a call can be started before the rest of the page is there, and it goes on
 in it. Then come the rest of the first screen, the fonts and a picture of the hall. The page below waits until the first screen
 is done.

@@ -1,0 +1,25 @@
+/* What a finger needs, and what stops when nobody looks. Nothing here changes how the page looks at rest. */
+
+/* A phone has no hover, so a tap was felt only once the page had done its work. This comes with the finger itself. */
+button:active {
+  filter: brightness(0.82);
+}
+
+/* "Details" is one word at the foot of the slip, and gets as much room for a finger as a button. */
+@media (pointer: coarse) {
+  .quote-more {
+    position: relative;
+  }
+
+  .quote-more::after {
+    content: "";
+    position: absolute;
+    inset: -14px -8px;
+  }
+}
+
+/* Nobody sees the hall while they read below, so its clocks and lights wait (unseen.ts). */
+.hero[data-unseen] *,
+.hero[data-unseen] *::after {
+  animation-play-state: paused !important;
+}
