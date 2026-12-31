@@ -200,6 +200,12 @@ Gold and silver (`METALS`) have a run of their own beside the ones above, for a 
 (cd backend && METALS=1 AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_metals_lead.py)
 ```
 
+So does foreign money (`CURRENCIES`):
+
+```sh
+(cd backend && CURRENCIES=1 AGENT_LEADS=1 ../hermes/src/.venv/bin/python -m pytest -q tests/test_currencies_lead.py)
+```
+
 `npm run test:page` opens the built page in a real browser. It needs Playwright, which the page itself doesn't:
 
 ```sh
@@ -227,6 +233,7 @@ All settings are environment variables. `.env.example` lists the common ones.
 | `AGENT_LEADS` | empty | `1` lets the model lead live calls. It needs a restart. |
 | `TELLER_WORDS` | off | `1` gives him the words of a teller in a London bank (`app/teller.py`). What guards the money stays word for word. It needs a restart. |
 | `METALS` | empty | `1` lets callers buy and sell gold and silver by weight for dollars. It needs a restart. [How it works](handover/gold-and-silver.md), and [what the caller sees](handover/metals-page.md). |
+| `CURRENCIES` | empty | `1` lets callers hold nine foreign currencies, change them, and send them to somebody as they are. It needs a restart. [How it works](handover/foreign-money.md). |
 | `FAKE_MODEL` | off | `1` forces the local fake even when a key is set, and fixed demo rates with it. |
 | `LIVE_RATES` | on | `0` uses fixed demo rates and makes no rate requests. |
 | `LIVE_MINUTES_PER_DAY` | 60 | Minutes of live Gemini calls a day, for all visitors together. |

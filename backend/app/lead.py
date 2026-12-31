@@ -16,7 +16,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from app import backup, coins, countries, explainers, lead_guard, metals, teller
+from app import backup, coins, countries, currencies, explainers, lead_guard, metals, teller
 from app.guard import sentences
 from app.lead_prompt import PROMPT as TODAY
 from app.numbers import extract_numbers
@@ -107,7 +107,7 @@ ACCOUNT_TOOL = {
     ),
     "parameters": {"type": "object", "properties": {"what": {"type": "string", "enum": ["left_today", "payments", "people"]}}, "required": ["what"]},
 }
-NEW_TOOLS = {"compare_ways": WAYS_TOOL, "look_up_rate": RATE_TOOL, "look_at_account": ACCOUNT_TOOL, **metals.tools()}
+NEW_TOOLS = {"compare_ways": WAYS_TOOL, "look_up_rate": RATE_TOOL, "look_at_account": ACCOUNT_TOOL, **metals.tools(), **currencies.tools()}
 HAND_OVER = {
     "description": (
         "Write the call down for a person, when the caller asks for one or only a person could go on. This is a demo, so nobody picks up and nobody "
@@ -436,7 +436,7 @@ def _who_that_is(person: dict[str, Any]) -> dict[str, Any]:
 def _in_short(state: CallState, payment: dict[str, Any]) -> dict[str, Any]:
     place = (state.payments.get_corridor(payment["corridor_id"]) or {}).get("destination_name")
     return {
-        **{key: payment[key] for key in ("payment_id", "recipient_name", "amount_usd", "status")},
+        **{key: payment[key] for key in ("payment_id", "recipient_name", "amount_usd", "sent_as", "status") if key in payment},
         **({"destination_name": place} if place else {}), **({} if payment["status"] == "delivered" else {"eta_minutes": payment["eta_minutes"]}),
     }
 
@@ -568,7 +568,7 @@ _SAYS_WHY_AGAIN = re.compile(  # "I'm fussy: read-back first, then a yes with no
 
 def _figures(quote: dict[str, Any]) -> dict[str, Any]:
     keys = ("kind", "amount_usd", "coin", "coin_amount", "from_coin", "from_amount", "destination_name", "recipient_name", "fee_usd",
-            "receive_amount", "receive_currency", "eta_minutes", "network", "route", "why_this_way", "pay_from", "status", "metal_name", "weight_said", "price_said", "total_usd")
+            "receive_amount", "receive_currency", "eta_minutes", "network", "route", "why_this_way", "pay_from", "status", "metal_name", "weight_said", "price_said", "total_usd", "gives_said", "gets_said", "total_said")
     return {key: quote[key] for key in keys if quote.get(key) not in (None, "")}
 
 
@@ -609,7 +609,7 @@ NOTE = "\n\n[From the desk's system, not said by the caller: "
 
 
 def prompt(session: CallSession, caller_text: str, news: str = "") -> str:
-    return "\n\n".join(part for part in (PROMPT, metals.brief(session.policy), now(session.policy), explainers.background(caller_text.partition(NOTE)[0]), news) if part)
+    return "\n\n".join(part for part in (PROMPT, metals.brief(session.policy), currencies.brief(session.policy), now(session.policy), explainers.background(caller_text.partition(NOTE)[0]), news) if part)
 
 
 # ---- One turn ----
@@ -996,7 +996,7 @@ _SAYS_DONE = re.compile(
 def _and_its_done(session: CallSession, kept: list[str]) -> list[str]:
     """Money that has moved is told, whatever else he answers."""
     warned = sentences(session.state.warning[1])  # "You already sent Maria the same amount today" is about the next one.
-    if not kept or not _sent(session) or any(_SAYS_DONE.search(part) and part not in warned for part in kept) or metals.says_done(session.state, kept):
+    if not kept or not _sent(session) or any(_SAYS_DONE.search(part) and part not in warned for part in kept) or metals.says_done(session.state, kept) or currencies.says_done(session.state, kept):
         return kept
     return [sentences(sent_plainly(session))[0], *kept]
 
@@ -1026,6 +1026,8 @@ def _sent(session: CallSession) -> str:
         return ""
     if metals.is_metal(sent[-1]):
         return metals.done_note(sent[-1])
+    if currencies.is_money(sent[-1]):
+        return currencies.done_note(sent[-1])
     return f"The caller said a clear yes, and code has sent it: {_brief(sent[-1])} {sent[-1].get('next') or ''} Tell them it's sent, in your own words, and how long it takes. If they had asked for another transfer before that, call prepare_transfer for it in the same message."
 
 
@@ -1104,7 +1106,7 @@ def _read_again(state: CallState) -> str:
 def sent_plainly(session: CallSession) -> str:
     from app.config import SENT_PLAINLY, SWAPPED
 
-    return (metals.done_line(session) or (SWAPPED if session._was_a_swap() else SENT_PLAINLY)) if session._just_sent() else ""
+    return (metals.done_line(session) or currencies.done_line(session) or (SWAPPED if session._was_a_swap() else SENT_PLAINLY)) if session._just_sent() else ""
 
 
 async def _there(session: CallSession, task: asyncio.Task, seconds: float) -> bool:
@@ -1251,7 +1253,7 @@ _OF_SOMETHING_ELSE = re.compile(
 def _asks_for_a_yes(text: str) -> bool:
     from app.session import _ASKS_TO_SEND
 
-    if _ASKS_TO_SEND.search(text) or metals.asks_for_a_yes(text):
+    if _ASKS_TO_SEND.search(text) or metals.asks_for_a_yes(text) or currencies.asks_for_a_yes(text):
         return True
     return any(_WANTS_A_YES.search(part) or part.endswith("?") and not _OF_SOMETHING_ELSE.search(part) and (_READY.search(part) or _TO_GO.search(part)) for part in sentences(text))
 
@@ -1307,6 +1309,8 @@ def _says_it_too(sentence: str, prepared: Any) -> bool:
     """"It's ready: send $500 to Amanda, fee is $4.40." The read-back comes right after it, and says the same."""
     if metals.is_metal(prepared):
         return metals.says_it_too(sentence, prepared)
+    if currencies.is_money(prepared):
+        return currencies.says_it_too(sentence, prepared)
     if _SAYS_WHERE.match(sentence):
         return False  # "At Maria's 250." That's the answer to "Where were we?".
     figures = set(_AMOUNT.findall(sentence))

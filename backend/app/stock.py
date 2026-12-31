@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Callable
 
-from app import config, in_time, lead, limits, loud, metals, said_before, script, teller
+from app import config, currencies, in_time, lead, limits, loud, metals, said_before, script, teller
 from app.gemini import speak_stream
 from app.guard import FIXED_LINE
 from app.seed import CORRIDORS
@@ -66,6 +66,7 @@ _LINES = (
     config.ENGLISH,
     FIXED_LINE,
     *metals.lines(),
+    *currencies.lines(),
 )
 LINES = tuple(dict.fromkeys(teller.heard(line) for line in _LINES))  # As they are heard. Two that come out alike are one recording.
 

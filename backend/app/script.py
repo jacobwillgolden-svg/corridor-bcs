@@ -2131,7 +2131,7 @@ def _what_it_was(payment: dict[str, Any]) -> str:
     if not (amount and name):
         return ""
     soon = f". It should be there in about {funding.how_long(payment['eta_minutes'])}" if payment.get("status") == "in_transit" and payment.get("eta_minutes") else ""
-    return f": {_in_dollars(amount)} to {name}{soon}"
+    return f": {payment.get('sent_as') or _in_dollars(amount)} to {name}{soon}"  # 200 euros went out as euros.
 
 
 def _found_line(payment: dict[str, Any]) -> str:
