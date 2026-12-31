@@ -388,6 +388,8 @@ def _meant(text: str, match: re.Match[str], about: str, a_name: bool) -> str:
         lead = None  # "To Joe Montana", and "in South America".
     if _WAS_THERE.search(clause) or about != "where" and _OUTINGS.search(clause) and not (asks_to_send(clause) or _THEY_ARE.search(clause)):
         return "theirs"
+    if about != "where" and _asks_of_something_else(clause, after):
+        return "theirs"
     if not lead:
         alone = (_FILLERS.fullmatch(clause.rsplit(",", 1)[-1]) or state and _WITH_A_STATE.fullmatch(clause.strip())) and _ENDS.match(after)
         if about == "where" and _LISTED.search(before) and not _SURNAME.match(after):
@@ -407,6 +409,23 @@ def _meant(text: str, match: re.Match[str], about: str, a_name: bool) -> str:
     return "there"
 
 
+_ASKS_WHATS_THERE = re.compile(  # "Is it raining in London?" "What's the time in India?"
+    r"^\W*(?:(?:so|and|but|oh|hey|well|by the way|btw|tell me|just curious|actually|okay|ok)\W+)*"
+    r"(?:is (?:it|there)|was (?:it|there)|are there|isn't it|what(?:'s| is| are)|how(?:'s| is| are)|who(?:'s| is)|do you (?:like|know|have)|have you)\b[^.!?;]*\b(?:in|at|near|around|over in)\s+(?:the\s+)?$", re.IGNORECASE
+)
+_OF_THE_MONEY = re.compile(  # With one of these in it, the question may be about the transfer after all.
+    rf"\b(?:{_KIN}|he|she|they|him|her|them|fees?|costs?|price\w*|charge\w*|rates?|cheap\w*|expensive|fast\w*|quick\w*|slow\w*|long|limits?|maximum|minimum|tax\w*|"
+    r"arriv\w*|reach\w*|land\w*|get\w*|got|receiv\w*|pick\w*|collect\w*|payout\w*|recipient|someone|somebody|contacts?|people|person|bank\w*|account|wallet|partner|"
+    r"same|possible|available|allowed|okay|ok|supported|different|instead|going|worth|dollars?|currency|amount|total|it for|which way|ways)\b", re.IGNORECASE
+)
+
+
+def _asks_of_something_else(clause: str, after: str) -> bool:
+    """A question about the place itself, that has nothing of a transfer in it. It names no country for the money."""
+    whole = f"{clause} {re.split(r'[.!?;]', after)[0]}"
+    return bool(re.match(r"[^.!;]*\?", after) and _ASKS_WHATS_THERE.match(clause)) and not (asks_to_send(whole) or _OF_THE_MONEY.search(whole))
+
+
 _THEY_ARE = re.compile(r"\b(?:he|she|they|who)(?:'s|'re| is| are)\b", re.IGNORECASE)  # "He's on vacation in Colombia" says where he is.
 _OUTINGS = re.compile(  # "I owe him for the hotel in Paris."
     r"\b(?:hotel|flat|apartment|trip|holiday|vacation|honeymoon|conference|meeting|course|flight|tickets?|restaurant|concert|airport|stay|weekend|visit)\b(?: \w+){0,2} (?:in|to|at|from) (?:the )?$", re.IGNORECASE
@@ -423,6 +442,8 @@ def _how_named(text: str, match: re.Match[str], about: str = "") -> str:
     clause = _clause(before)
     lead = _LEAD.search(clause)
     if _WAS_THERE.search(clause) or about != "where" and _OUTINGS.search(clause) and not (asks_to_send(clause) or _THEY_ARE.search(clause)):
+        return "theirs"
+    if about != "where" and _asks_of_something_else(clause, text[match.end() :]):
         return "theirs"
     if not _is_theirs(clause, lead, about):
         return "there"

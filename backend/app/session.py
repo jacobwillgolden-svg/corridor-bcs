@@ -1277,7 +1277,7 @@ class CallSession:
                 self.cut_short = (self.typed, final)
             if self.turn:
                 self.turn.cut, self.turn.final = cut, final
-            if not cut and self.state.warning[1] in final:
+            if not cut and self.state.warning[1] in self.line:  # What he has said, and not what he was about to.
                 self.state.warning = ((), "")
 
     @staticmethod

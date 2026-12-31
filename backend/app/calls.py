@@ -356,8 +356,8 @@ def _run_payment_tool(state: CallState | None, session_id: str | None, name: str
         if state.leading:
             lead_guard.remember(state, result)
             lead_facts.learn(state, name, payload, result)
-            if result.get("heads_up") and state.policy.prepared:
-                state.warning = (lead.what_it_is(state.policy.prepared), str(result["heads_up"]))
+        if result.get("heads_up") and state.policy.prepared:  # The rules bring it once, whoever is answering, so it's kept until it has been said.
+            state.warning = (lead.what_it_is(state.policy.prepared), str(result["heads_up"]))
         if name == "confirm_transfer" and result.get("allowed"):
             state.guard.confirmed()
         dropped = quoted and not state.policy.open_quotes and name == "verify_caller"
