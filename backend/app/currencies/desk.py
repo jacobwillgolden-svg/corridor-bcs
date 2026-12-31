@@ -9,7 +9,7 @@ import re
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
-from app import coins
+from app import coins, metals
 from app.currencies import EXCHANGE, SENDS, TOOL, ears, is_money, rates, words
 from app.currencies.ears import OTHER
 from app.currencies.money import AUD, CAD, DOLLARS, FAMILIES, HELD, USD, name, one, said, units
@@ -80,6 +80,8 @@ def reply(state: CallState, text: str) -> str | None:
     ours = heard.of_money or heard.asks or heard.also or desk.changed
     done = policy.confirmed_transfer if is_money(policy.confirmed_transfer or {}) else None
     if desk.asks_what and not waiting:
+        if policy.prepared and metals.is_metal(policy.prepared):
+            policy.discard_quotes()  # "Actually, 100 euros." The gold isn't what they want any more.
         return words.ASK_WAY
     if not (ours or waiting or desk.at_hand):
         if done and _WHAT_WAS_IT.search(text):
@@ -157,6 +159,8 @@ def _tells(state: CallState, desk: Desk, text: str) -> str:
     heard = desk.heard
     named = [each.code for each in ears.mentions(heard.text) if each.code != OTHER]
     foreign = next((code for code in [*named, desk.gets, desk.gives, *(code for code in desk.named)] if code in HELD), "")
+    if _IN_DOLLARS.search(text) and (quote := policy.current_quote) and quote.get("kind") == SENDS:
+        return policy._which_way(quote)
     if heard.asks == "advice":
         return _say(words.NO_PICKS, words.rate_line(foreign) if foreign else "")
     if heard.asks == "coin":
@@ -180,8 +184,6 @@ def _tells(state: CallState, desk: Desk, text: str) -> str:
     if heard.asks == "how":
         eta = (policy.current_quote or {}).get("eta_minutes") if desk.kind == SENDS else 0
         return f"It takes about {eta} minutes." if eta else "It's done as soon as you say yes." if desk.kind == EXCHANGE else ""
-    if _IN_DOLLARS.search(text) and (quote := policy.current_quote) and quote.get("kind") == SENDS:
-        return policy._which_way(quote)
     if _IS_IT_DONE.search(text) and (desk.at_hand or policy.prepared):
         return "Nothing has moved yet."
     return ""

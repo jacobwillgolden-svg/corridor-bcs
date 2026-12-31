@@ -68,13 +68,13 @@ def about(text: str) -> str:
     "a hundred pounds" is a weight beside gold."""
     if not ON:
         return ""
-    from app.currencies import ears
+    from app.currencies import ears, money
 
     heard = ears.hear(text)
     if not heard.of_money:
         return ""
-    if any(part.verb or part.sends or part.gives and part.gets for part in heard.parts):
-        return "wants"
+    if any(part.verb or part.sends or part.gives and part.gets or part.number is not None and part.loose in money.HELD and part.loose != money.GBP for part in heard.parts):
+        return "wants"  # "Actually, 100 euros", with 10 grams on the table.
     return "asks" if heard.asks else ""
 
 

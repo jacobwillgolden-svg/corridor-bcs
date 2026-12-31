@@ -920,6 +920,44 @@ def test_sell_all_my_canadian_dollars_begins_anew(call):
     assert (call.policy.prepared.gives, call.policy.prepared.gets) == ("CAD", "USD"), line
 
 
+def test_do_that_after_a_price(call):
+    call = call()
+    call.says("How much would 500 dollars be in Swiss francs?")
+    call.says("Do that.")
+    assert (call.policy.prepared.gives_said, call.policy.prepared.gets_said) == ("$500", "400 Swiss francs")
+
+
+def test_two_of_them_in_one_go(call):
+    call = call()
+    assert "that's 200 euros" in call.says("Buy 200 euros and 100 pounds.")
+    assert "Now the other one. Please confirm: change $133.34 into pounds" in call.says("Yes.")
+    call.says("Yes.")
+    assert [gets for _, gets in call.moved] == ["200 euros", "100 pounds"]
+
+
+def test_so_much_of_it(call):
+    """"Of it" is what came in, and not what it's changed into."""
+    call = call()
+    call.says("Change 1500 dollars into euros.")
+    call.says("Yes.")
+    call.says("Convert 100 of it to pounds.")
+    assert (call.policy.prepared.gives_said, call.policy.prepared.gets) == ("100 euros", "GBP")
+
+
+def test_what_it_costs(call):
+    call = call()
+    assert call.says("Do you take a commission on euros?") == words.HALF_A_PERCENT
+    call.says("Exchange 200 euros to pounds, please.")
+    assert call.says("What will that cost me?").startswith("The fee is $1.17. Please confirm: change 200 euros")
+
+
+def test_euros_named_beside_gold_are_no_weight(call, monkeypatch):
+    monkeypatch.setattr(metals, "ON", True)
+    assert currencies.about("Actually, 100 euros.") == "wants" and currencies.about("Actually, 100 pounds.") == ""
+    call = call()
+    assert call.says("Actually, 100 euros.") == words.ASK_WAY
+
+
 def test_with_two_of_them_spoken_of_he_doesnt_pick_one(call):
     call = call()
     assert call.says("How many euros and pounds do I have?") == "You have 640 euros and 180 pounds."

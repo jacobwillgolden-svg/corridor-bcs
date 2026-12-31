@@ -15,14 +15,15 @@ from typing import Any
 from app import coins
 from app.currencies import EXCHANGE, SENDS, ears, words
 from app.currencies.ears import CHANGE, OTHER, SELL, Heard, Part
-from app.currencies.money import AUD, CAD, COP, DOLLARS, FAMILIES, HELD, PESOS, USD, name, one, units
+from app.currencies.money import AUD, CAD, COP, DOLLARS, FAMILIES, GBP, HELD, PESOS, USD, name, one, units
 from app.metals.desk import _LAST_QUESTION, _NO, _THE_SAME, _YES_WORD
 
 _I = re.IGNORECASE
 _ASKED_MUCH = re.compile(r"\bhow (?:much|many)\b|\bwhat amount\b|\bexact amount\b|\bdo less\b|\b(?:send|swap) less\b|\bdollars?, or\b|\bor [\d,.]+ \w+", _I)
 _OFF = re.compile(r"\b(?:cancel|never ?mind|nvm|forget (?:about )?(?:it|that|the whole thing)|leave it|changed my mind|scratch that|(?:don't|do not) (?:change|exchange|send|do) (?:it|that|anything|any)|not interested|nothing(?=\W*$))\b", _I)
 _TO_THEM = re.compile(r"\b(?:her|him|them|again|another|the same|more)\b", _I)
-_ONLY_A_SUM = re.compile(rf"\W*(?:(?:just|about|yes|no|ok|okay|um+|uh+|hi|hello|please)\W+)*(?:\d[\d,]*(?:\.\d+)?) {ears.MARK}(?:\W+(?:please|then|now|thanks?))*\W*", _I)
+_ONLY_A_SUM = re.compile(rf"\W*(?:(?:just|about|yes|no|ok|okay|um+|uh+|hi|hello|please|actually|rather|sorry|make it)\W+)*(?:\d[\d,]*(?:\.\d+)?) {ears.MARK}(?:\W+(?:please|then|now|thanks?))*\W*", _I)
+_DO_THAT = re.compile(r"\W*(?:(?:ok|okay|yes|yeah|great|good|alright|sure|then|please|fine|perfect)\W+)*(?:do (?:that|it)|let's (?:do|go for) (?:that|it)|go (?:for it|ahead)|i'll (?:take|do) (?:that|it))(?:\W+(?:please|then|now))*\W*", _I)
 _ANOTHER = re.compile(rf"\W*(?:(?:and|yes|yeah|ok|okay|now|then|give me|i want|i'd like)\W+)*(?:another ({ears._NUMBER})|({ears._NUMBER}) more)(?:\W+(?:please|then|now|too))*\W*", _I)
 _WHAT_THEY_GET = re.compile(r"\b(?:does|do|will|would|is|are) (?:she|he|they|it|(?-i:[A-Z][a-z]+)|my \w+) (?:get|receive|have|end up with|paid|getting)\b|\b(?:she|he|they)(?:'ll|'d| will| would) (?:get|receive|have)\b|\b(?:arrives?|comes? out)\b", _I)
 _WHAT_IS_LEFT = re.compile(r"\b(?:rest|remainder|remaining|other half|what's left)\b", _I)
@@ -64,6 +65,7 @@ class Desk:
     offered: str = ""  # What he has offered to do first, in words that he can hear himself.
     at_hand: bool = False
     asked_about: tuple[int, str] | None = None  # "How much is 100 euros?" "Okay, change that."
+    asked_into: str = ""  # "How much is 500 dollars in francs?" "Do that."
     asks_what: bool = False  # "200 euros, please." And what about them?
     sum_now: bool = False
     spoken_of: tuple[int, str] | None = None  # The last sum they or he spoke of, for "How many shekels is that?"
@@ -110,7 +112,7 @@ class Desk:
         self.talk.append({"role": "user", "content": _as_dollars(heard.text)})
         spoke_of, self.said_last = self.said_last, tuple(each.code for each in ears.mentions(heard.text) if each.code not in (*FAMILIES, OTHER))
         self.that_one = self.recent and not (at_work or elsewhere or weighing or heard.asks or heard.also) and self._of_that_one(heard, spoke_of)
-        self.other = "" if self.that_one else "asks" if weighing and not heard.asks and not any(part.verb or part.sends or part.gives and part.gets for part in heard.parts) else self._something_else(heard, held, elsewhere)
+        self.other = "" if self.that_one else "asks" if weighing and not heard.asks and all(each.code in (GBP, USD, *FAMILIES) for each in ears.mentions(heard.text)) and not any(part.verb or part.sends or part.gives and part.gets for part in heard.parts) else self._something_else(heard, held, elsewhere)
         if self.other:
             self.heard = Heard(text=heard.text)
             self.let_go = self.at_hand and self.other == "wants"
@@ -120,6 +122,7 @@ class Desk:
             done = self.last_done
             heard.parts = [Part(verb=CHANGE, gives=done.gives, gets=done.gets, number=Decimal(done.gives_units) / one(done.gives), of="gives", of_code=done.gives)]
         if heard.asks == "rate" and heard.convert and heard.convert[0] and (many := units(heard.convert[0], heard.convert[1] if heard.convert[1] not in FAMILIES else USD)):
+            self.asked_into = heard.convert[2]
             self.asked_about = (many, USD if heard.convert[1] == DOLLARS else heard.convert[1]) if heard.convert[1] in (*HELD, USD, DOLLARS) else None
         if heard.asks == "held":
             self.asked_about = None
@@ -149,6 +152,12 @@ class Desk:
         foreign, done = {code for code in spoke_of if code != USD}, self.last_done
         if not heard.parts and (more := _ANOTHER.fullmatch(heard.text)):
             heard.parts = [Part(number=Decimal((more[1] or more[2]).replace(",", "")), more=True)]
+        if not heard.parts and self.asked_about and _DO_THAT.fullmatch(heard.text):
+            many, code = self.asked_about
+            into = self.asked_into or (USD if code != USD else "")
+            heard.parts = [Part(verb=CHANGE, gives=code, gets=into if into != code else "", number=Decimal(many) / one(code), of="gives", of_code=code)]
+            self.asked_about = None
+            return True
         part = heard.parts[0] if len(heard.parts) == 1 else Part()
         if part.more and part.number is not None and not (part.verb or part.sends or part.gives or part.gets) and done and done.kind == EXCHANGE:  # "Another 100."
             side = done.of if not part.loose else next((side for side in ("gives", "gets") if (code := getattr(done, side)) == part.loose or part.loose in FAMILIES and code in FAMILIES[part.loose]), "")

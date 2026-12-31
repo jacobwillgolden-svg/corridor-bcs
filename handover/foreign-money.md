@@ -242,5 +242,5 @@ Whether the model asks "which dollars?" by itself, how the figures sound, and wh
 
 - The page itself, as agreed.
 - The callers in `evals/` have none who changes money.
-- Several exchanges in one sentence ("sell everything I have in foreign money"): he takes one after the other, and says "one at a time".
+- "Sell everything I have in foreign money" in one go. He lists the currencies, and sells one after the other. Two in one sentence he does one by one, with a yes for each.
 - In a loud room a second model hears each number again, but the currency isn't compared. The read-back says it.

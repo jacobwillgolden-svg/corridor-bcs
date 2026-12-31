@@ -375,7 +375,9 @@ def _bare(part: Part, rest: str, at_work: bool, asked: bool, theirs: frozenset[s
         return
     if of_them := re.search(rf"(?<![\w.,$])({_NUMBER}) of (?:them|it|those|that|these)\b", rest, _I) if at_work or part.verb or part.sends else None:
         part.number = _figure(of_them[1])
-        if one := next((each for each in ("gives", "gets") if getattr(part, each) and getattr(part, each) not in (USD, DOLLARS)), ""):
+        if part.verb in (CHANGE, SELL) and not part.gives:
+            part.of = "gives"  # "Put 300 of it into euros."
+        elif one := next((each for each in ("gives", "gets") if getattr(part, each) and getattr(part, each) not in (USD, DOLLARS)), ""):
             part.of, part.of_code = one, getattr(part, one)  # "Buy euros, 200 of them."
         return
     rest = _ONES.sub(" ", hearing.without_references(hearing.without_asides(rest)))
@@ -409,7 +411,7 @@ _DO_YOU = re.compile(rf"\b(?:do you (?:have|do|take|handle|hold|sell|offer|deal 
 _HOLD = re.compile(
     rf"\bhow (?:many|much)\b[^.?!]*(?:\b(?:do i|have i|i've|i) (?:\w+ )?(?:have|got|hold|own)\b(?! to\b)|\b(?:are|is) (?:there|left|on (?:my|the) account|in (?:my|the) (?:account|balance))\b)|\bdo i (?:still |even )?(?:have|hold|own) (?:any |some )?(?:{MARK}|foreign money)|\bhave i got (?:any )?(?:{MARK}|foreign)|\bmy {MARK} (?:balance|account)\b|\bwhat(?:'s| is) (?:my|the) {MARK} balance\b|\b(?:what|which)(?: foreign)? (?:currencies|money) do i (?:have|hold)\b|\bwhat (?:do|have) i (?:have|got|hold)(?: left)? in {MARK}|\bwhat(?:'s| is) (?:on|in) my {MARK} (?:account|balance)|\bwhat(?:'s| is) (?:on|in) my account\b", _I
 )
-_FEE = re.compile(r"\b(?:fees?|commission|charges?|spread|what does it cost|costs? (?:extra|me anything|anything|to change|to exchange)|(?:anything|something|how much) (?:comes? |goes? |is )?on top)\b", _I)
+_FEE = re.compile(r"\b(?:fees?|commission|charges?|spread|what does it cost|(?:what|how much) (?:will|would|does|is) (?:it|that|this)(?: going to)?(?: all)? cost|costs? (?:extra|me anything|anything|to change|to exchange)|(?:anything|something|how much) (?:comes? |goes? |is )?on top)\b", _I)
 _FEE_OF_IT = re.compile(r"\b(?:costs?|charges?|fees?|commission)\b[^.?!]*\b(?:to|for|when i|if i) (?:chang|exchang|convert|swap)\w*|\b(?:chang|exchang|convert|swap)ing\b[^.?!]*\b(?:cost|charge|fee)|\b(?:fees?|commission)\b", _I)
 _SOURCE = re.compile(r"\b(?:where|who)\b[^.?!]*\b(?:rate|price|figure)s?\b[^.?!]*\b(?:from|sets?|makes?|decides?)\b|\bwhere (?:do|did|does|is|are) (?:you|it|that|they|these|those)\b[^.?!]*\b(?:get|got|come|coming|from)\b[^.?!]*\b(?:rate|from)\b|\b(?:is|are) (?:that|this|it|the|these|those) (?:the |a )?(?:(?:real|live|actual|market|official|today's|current)\b(?: (?:exchange )?rates?)?|rates? (?:real|live|made up|simulated))|\bhow (?:old|fresh|recent) is (?:that|the) rate\b", _I)
 _RATE = re.compile(
@@ -445,10 +447,10 @@ def _asks(text: str, named: list[Mention], at_work: bool, recent: bool) -> str:
         return "held"
     if about and _SOURCE.search(text):
         return "source"
+    if about and _FEE_OF_IT.search(text):
+        return "fee"
     if _DO_YOU.search(text) and foreign and not any(one.number is not None for one in named):
         return "which"
-    if (foreign or at_work or recent) and _FEE_OF_IT.search(text):
-        return "fee"
     if foreign and _AND_IN.fullmatch(text) or foreign and _RATE.search(text) or (at_work or recent) and re.search(r"\brates?\b", text, _I) and _RATE.search(text) and not coins.talk(text):
         return "fee" if _FEE.search(text) and not foreign else "rate"
     if (at_work or recent or foreign) and _FEE.search(text) and question:
@@ -479,12 +481,16 @@ _AND = re.compile(r"(?:,|\.|;)?\s*\b(?:and then|and also|and after that|and|then
 _YES_AND = re.compile(r"\W*(?:(?:yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|please)\W+)+(?:and(?: then| also)?|also|plus|then)\b(?! (?:that|it|make|change it)\b)\W*", _I)
 
 
+_A_SUM = re.compile(rf"\W*(?:also )?{_NUMBER} {MARK}(?:\W+(?:please|too|as well))*\W*", _I)
+
+
 def _two(text: str) -> tuple[str, str]:
     """"Change 100 dollars into euros and send them to Priya": the first, and the second."""
     for cut in _AND.finditer(text):
         first, second = text[: cut.start()], text[cut.end() :]
         one, other = mentions(first), mentions(second)
         does = [verb_of(first) or sends_it(first, one), verb_of(second) or sends_it(second, other) or re.search(r"\b(?:send|wire|pay|give) (?:it|them|that|half|all)\b", second, _I)]
+        does[1] = does[1] or bool(one and one[-1].number is not None and _A_SUM.fullmatch(second))  # "Buy 200 euros and 100 pounds."
         if not all(does) or CORRECTS.match(second) or _QUESTION.search(first) and not _CAN_YOU.search(first):
             continue
         if (one or IT.search(first)) and (other or IT.search(second)) and (any(part.number is not None for part in one) or _share(first) is not None or len(one) > 1 or IT.search(first)):
