@@ -5,7 +5,7 @@ import { aboutIt, asText, inWords } from "./in-words";
 /** After a call: how much of each of his lines was heard, and what stopped it. One tap to read it, one more to send it to somebody. */
 export function HisVoice({ record }: { record: CallRecord }) {
   const [copied, setCopied] = useState("Copy it all");
-  if (!record.lines.length) return null;
+  if (!record.lines.some(({ came }) => came > 0)) return null; // He had no voice on this call.
   const whole = record.lines.filter(({ end, written }) => end === "all" && !written).length;
 
   async function copy() {

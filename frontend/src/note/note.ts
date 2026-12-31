@@ -151,8 +151,11 @@ export function banknote(paper: HTMLElement): Note | null {
     return { x, y, width: one.offsetWidth, height: one.offsetHeight };
   };
   let cut = "", asked = 0;
+  /** The slip is folding or unfolding: its height changes in every frame, and each time all its lines would be laid out again. */
+  const folds = () => paper.getAnimations().some((one) => one.playState === "running" && !(one instanceof CSSTransition) && !(one instanceof CSSAnimation));
   const print = () => {
     asked = 0;
+    if (folds()) return again(); // Once, when it lies still. Until then its lines go up and down with it.
     const next = size();
     if (next.width !== now.width || next.height !== now.height) field.draw(all((now = next)));
     const sum = paper.querySelector<HTMLElement>(".quote-done, .quote-amount");

@@ -2,12 +2,15 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export const isStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Counts up to a number when it changes, so the eye catches that it is new. */
+/** Counts from the old number to the new one when it changes, so the eye catches it. The first one stands there at once: counted up from
+ *  nothing, a slip would say for a moment that $0 was sent. */
 export function useCount(value: number, ms = 650): number {
-  const [shown, setShown] = useState(isStill() ? value : 0);
-  const from = useRef(0);
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
   useEffect(() => {
+    if (from.current === value) return;
     if (isStill()) {
+      from.current = value;
       setShown(value);
       return;
     }

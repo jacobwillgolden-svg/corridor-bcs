@@ -71,7 +71,7 @@ test("a flat sheet lies with its corners where they belong", () => {
 });
 
 test("the drawer of the cash register opens only on a picture that is the sum", () => {
-  for (const [sum, what] of [[1, "1"], [20, "20"], [100, "100"], [300, "three"], [1000, "bundle"], [4000, "bundle"]] as const) assert.equal(inDrawer(sum), what);
+  for (const [sum, what] of [[1, "1"], [20, "20"], [100, "100"], [200, "two"], [250, "two-fifty"], [300, "three"], [1000, "bundle"], [4000, "bundle"]] as const) assert.equal(inDrawer(sum), what);
   for (const sum of [0, 2, 40, 120, 400, 482, 1240, 2500.5, 20.5]) assert.equal(inDrawer(sum), "", `${sum}`);
   const [back, ...rest] = fan(250, 40, IN_FRONT, 2.2);
   assert.equal(back.worth, 50);

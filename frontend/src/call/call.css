@@ -463,6 +463,41 @@
   text-align: right;
 }
 
+/* The line above the figures gets shorter for as long as the price holds. --holds is set with the page's own timer (App.tsx). */
+.quote-facts {
+  position: relative;
+}
+
+.quote-holds {
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 3px;
+  background: var(--text);
+  transform-origin: left;
+  animation: holds var(--holds, 90s) linear both;
+}
+
+@keyframes holds {
+  80% {
+    background: var(--text);
+  }
+
+  85% {
+    background: var(--stop);
+  }
+
+  to {
+    background: var(--stop);
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-holds {
+    display: none;
+  }
+}
+
 /* A stamp, that comes down once. */
 .quote-lock {
   display: inline-block;
@@ -940,6 +975,15 @@
     position: relative;
     height: 44px;
     overflow: clip;
+  }
+
+  /* Its words don't show through, though a screen reader still finds them. */
+  .paper > :not(.fold-line, .note-lines) {
+    transition: opacity 0.18s ease-out;
+  }
+
+  .paper.folded > :not(.fold-line, .note-lines) {
+    opacity: 0;
   }
 
   .paper .fold-line {
