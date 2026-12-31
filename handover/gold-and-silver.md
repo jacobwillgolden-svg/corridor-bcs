@@ -9,7 +9,7 @@ Three things are still open:
 - **The real price hasn't been fetched yet.** The code for it is there and tested with a stand-in, but the network of this session blocks the service.
   Until somebody tries it once (command below), take the price as simulated.
 - **No real model and no real voice has been heard with it.** The trial call at the end does that.
-- **The page doesn't show it yet.** The events for it are ready, with an example of each below.
+- What the caller sees is in [metals-page.md](metals-page.md), and how it goes together with foreign money in [holdings.md](holdings.md).
 
 ## What a caller can say
 
@@ -243,6 +243,5 @@ My guess is 15 to 25 cents for it: about 15 requests with some 7,000 tokens each
 
 ## Not done
 
-- The page itself, as agreed.
 - The 53 callers in `evals/` have none who trades metal.
 - In a loud room a second model hears each number again, but the unit isn't compared. The read-back says it.

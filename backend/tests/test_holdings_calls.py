@@ -121,6 +121,15 @@ async def test_thousands_of_them_without_the_session(part, monkeypatch):
     assert sum(kind in metals.KINDS for kind in moved) > many / 8 and sum(kind in currencies.KINDS for kind in moved) > many / 8
 
 
+def _is_so(line, call, count):
+    """Some of these come true on the way: "Your silver is sold", once it is."""
+    done = [made for made, said, *_ in call.moved if len(said) <= count]
+    return {
+        "Your silver is sold.": any(one.get("kind") == metals.SELL and one["metal_name"] == "silver" for one in done), "I've bought the gold for you.": any(one.get("kind") == metals.BUY and one["metal_name"] == "gold" for one in done),
+        "I've changed it into euros for you.": any(one.get("gets") == "EUR" for one in done), "I've sent Priya 200 euros.": any(one.get("gives") == "EUR" and one["gives_amount"] == 200 and str(one.get("recipient_name")).startswith("Priya") for one in done),
+    }.get(line, False)
+
+
 @pytest.mark.skipif(lead.ON, reason="for a model that answers and doesn't lead")
 @pytest.mark.parametrize("seed", range(FIRST + 700, FIRST + 700 + max(6, CALLS // 20)))
 async def test_with_a_model_that_answers_the_rest(google, seed):  # noqa: F811
@@ -135,7 +144,7 @@ async def test_with_a_model_that_answers_the_rest(google, seed):  # noqa: F811
 
     call = Watched(seed, live=True, model=model)
     await play(call, model=True)
-    told = [line for _, line in call.heard if any(one in line for one in OF_MONEY + OF_METAL)]
+    told = [line for count, line in call.heard for one in OF_MONEY + OF_METAL if one in line and not _is_so(one, call, count)]
     assert not call.faults and not told, (call.faults, told, call.said[-6:], call.heard[-6:])
 
 

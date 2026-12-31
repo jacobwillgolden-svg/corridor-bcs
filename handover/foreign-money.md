@@ -9,7 +9,7 @@ Three things are still open:
 - **The real rate for Mexican pesos hasn't been fetched yet.** The other eight come with the rates the desk already asks for. The code for the pesos is there and tested with a stand-in, but the
   network of this session blocks the service (command below). Until then their rate is a simulated one, and he says so when asked.
 - **No real model and no real voice has been heard with it.** The trial call at the end does that.
-- **The page doesn't show it yet.** The events for it are ready, with an example of each below.
+- What the caller sees is in [holdings.md](holdings.md), which also says how it goes together with gold and silver.
 
 ## What a caller can say
 
@@ -260,11 +260,6 @@ the model, `page.py` has the events. These places in existing files call it:
 | `seed.py`, `config.py`, `stock.py` | one line each: the holdings, the words for speech to text, the lines to record |
 | `README.md`, `.env.example` | the setting, and the command for the tests |
 
-**What collides.** With `main` nothing does. With `claude/metals-page` (at 35747fa) four places do, and in each both sides stay: the row for the setting in `README.md`, and the line `from app import ...` in `lead.py`, `session.py`
-and `stock.py`, where that branch adds `teller` and this one `currencies`. `claude/teller-words` and the branches made from it add a fifth, the setting in `.env.example`.
-
-I tried that join in a copy that isn't pushed. The tests for foreign money and for gold pass there with every switch on, `TELLER_WORDS` too, apart from the one of the four that looks for the rules by their name. The whole suite hasn't been run on it.
-
 If a branch changes his wording, only `currencies/words.py` and the notes in `currencies/lead.py` need a look. The page needs `currencies/page.py` only.
 
 ## What only the real model and voice can show
@@ -281,7 +276,6 @@ Whether the model asks "which dollars?" by itself, how the figures sound, and wh
 
 ## Not done
 
-- The page itself, as agreed.
 - The callers in `evals/` have none who changes money.
 - "Sell everything I have in foreign money" in one go. He lists the currencies, and sells one after the other. Two in one sentence he does one by one, with a yes for each.
 - In a loud room a second model hears each number again, but the currency isn't compared. The read-back says it.

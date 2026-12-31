@@ -84,7 +84,7 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
         return _SENT, sentence
     if why := from_one_to_the_other(text):
         return why, sentence
-    if not asks and (did := _DID.search(text)) and not _NOT_SO.search(text) and not (_has_been_done(state, did[0], foreign) or _of_a_transfer(state, foreign)):
+    if not asks and (did := _DID.search(text)) and not _NOT_SO.search(text) and not (_has_been_done(state, did[0], foreign, text) or _of_a_transfer(state, foreign)):
         return _SENT, sentence
     if not asks and (advice := _ADVICE.search(text) or _ADVISES.search(text)) and not _BEFORE_IT.search(text[: advice.start()]):
         return "gave tax, legal, or investment advice", sentence
@@ -115,13 +115,30 @@ _WENT_OUT = re.compile(r"\b(?:sent|wired|paid|transferred|on (?:its|their) way)\
 _WAS_CHANGED = re.compile(r"\b(?:exchanged|changed|converted|swapped|bought|sold|turned)\b", _I)
 
 
-def _has_been_done(state: CallState, did: str, foreign: list[Mention]) -> bool:
+_CAME = re.compile(rf"\binto (?:\w+ ){{0,2}}?x(\w+)|\bbought\b{_AND_NO_OTHER}{{0,24}}?\bx({MARK[1:]})", _I)
+_WENT = re.compile(rf"\bsold\b{_AND_NO_OTHER}{{0,24}}?\bx({MARK[1:]})|\bx({MARK[1:]}) (?:is|are|'re|has been|have been)(?: now| all| already)* sold\b", _I)
+
+
+def _the_other_way(done: dict[str, Any], text: str) -> bool:
+    """"I've changed it into euros", when the euros were sold."""
+    codes = {done["gives"], done["gets"]}
+    for named, real in ((_CAME, done["gets"]), (_WENT, done["gives"])):
+        for one_ in named.finditer(text):
+            code = next(filter(None, one_.groups())).upper()
+            if _as_one(code.lower() if code in ("DOLLARS", "PESOS") else code, codes) != real:
+                return True
+    return False
+
+
+def _has_been_done(state: CallState, did: str, foreign: list[Mention], text: str) -> bool:
     """"I've sent the euros", when euros were only changed: that isn't so. It has to be the same thing that was done, with the same money."""
     for one_ in _done_here(state):
         sends = one_["kind"] == SENDS
         if _WENT_OUT.search(did) and not sends or _WAS_CHANGED.search(did) and sends:
             continue
         codes = {one_["gives"], one_["gets"]}
+        if not sends and _the_other_way(one_, text):
+            continue
         if all(_as_one(each.code, codes) in codes for each in foreign):
             return True
     return False
@@ -157,6 +174,8 @@ _ONLY_MONEY = re.compile(r"\b(?:exchanged|changed|converted|swapped|switched|tur
 def _only_says_its_done(policy: Any, text: str, done: dict[str, Any], named: list[Mention]) -> bool:
     """"All changed over: 258 euros are yours." In his own words, and with no figure but those of the trade."""
     if done["kind"] == SENDS or not _IS_DONE.search(text) and not re.search(r"\b(?:exchanged|changed|converted|swapped)\b", text, _I) or _ADVICE.search(text) or _FEE.search(text) and _NO_FEE.search(text):
+        return False
+    if _the_other_way(done, text):
         return False
     codes = {done["gives"], done["gets"]}
     if any(_as_one(each.code, codes) not in codes for each in named):

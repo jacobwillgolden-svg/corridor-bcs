@@ -14,13 +14,15 @@ Three things are open:
 
 - **The pictures of the metal and the weights are stand-ins.** They're true to size and carry the right stamps, and the finished ones replace them file by file (list below).
 - **Seen in Chromium only**, with made-up calls and the server's script. No real voice, no Safari, no real phone.
-- **Nothing here is live.** The branch is `claude/metals-page`. `METALS` stays off until somebody switches it on.
+- **`METALS` stays off** until somebody switches it on.
+
+From here on it stands in the marble hall beside foreign money: [holdings.md](holdings.md) says what was fitted to the hall, and where the page calls this folder now.
 
 ## What is there
 
 | Moment | On the counter | In writing |
 | --- | --- | --- |
-| **The first word**, "Buy 10 grams of gold" | The balance slides on to the counter, the metal is set down in the left pan, the pan sinks to its stop. Before the ID too: it stays there while he asks who is calling. | "10 grams of gold" under the pan |
+| **The first word**, "Buy 10 grams of gold" | The balance slides on to the counter, the metal is set down in the left pan, the pan sinks to its stop. Before the ID the customer's cards lie there, and it comes when he knows who is calling. | "10 grams of gold" under the pan |
 | **The price** | The weights, the heaviest first, one by one. The beam swings and comes to rest. For a purchase the notes that it takes lie under the tube, the price is cut into the stone. | The slip, and the running sum under the right pan: "150 g", "155 g", "155.517 g" |
 | **A change**, "No wait, silver" | Both pans are cleared and loaded anew, from wherever they are. | A new slip |
 | **Refused** | The pan is emptied, the beam comes back level, its gate is red. | "Stopped at gate 2: over the limit" |
@@ -47,23 +49,11 @@ Whatever no stamp fits lies beside them as grains, so no stamp says more than th
 
 ## Hooks in other files
 
-Everything else is in `frontend/src/metals/`, `frontend/test/metals.test.ts`, `frontend/test/page/metals.test.ts` with `metals.json`, `tools/metal_pictures.py` and `tools/film/metals.mjs`. **Nothing was changed in `hall/`, `call/` or `note/`.**
+Everything else is in `frontend/src/metals/`, `frontend/test/metals.test.ts`, `frontend/test/page/metals.test.ts` with `metals.json`, `tools/metal_pictures.py` and `tools/film/metals.mjs`. 
 
-### `frontend/src/App.tsx`, nine places
+### `frontend/src/App.tsx`
 
-| Line | Before | After |
-| --- | --- | --- |
-| 23 | *(nothing)* | `import { asTransfer, isMetal, toSay as metalToSay, useMetals } from "./metals/door";` |
-| 226 to 228 | `const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row];` | `const metals = useMetals(onCall), Metal = metals.rest, inMetal = isMetal(quote?.coin);`<br>`const usual = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row];`<br>`const toSay = metals.traded ? metalToSay(row, quote?.coin ?? "", quote?.kind === "sell_coin", mode === "live", usual) : usual;` |
-| 304, in `resetCallView` | *(nothing)* | `metals.forget();` |
-| 413 to 417 | `tool: (event) => {`<br>`if (event.type === "read_out") return setGates((now) => afterReadOut(now, event.heard === true));` | `tool: (told) => {`<br>`if (told.type === "read_out") return setGates((now) => afterReadOut(now, told.heard === true));`<br>`metals.hears(told);`<br>`if (told.type === "metal") return;`<br>`const event = asTransfer(told);` |
-| 445 | `{ ...decisionFromTool(event), at }` | `{ ...decisionFromTool(told), at }` |
-| 449, first line of `dropped` | *(nothing)* | `metals.hears({ type: "dropped" });` |
-| 592 | `known && balances ? <Wallet balances={balances} bank={bank} /> : null` | `known && balances ? <><Wallet balances={balances} bank={bank} />{Metal ? <Metal.Owned said={metals.said} /> : null}</> : null` |
-| 627, 629 | `<Hall … on={onCounter} …>` | `<Hall … on={inMetal ? null : onCounter} …>`, and after `<div className="hero-shade" />`:<br>`{Metal && onCall ? <Metal.Scale said={metals.said} gates={gates} state={quoteState} still={!swings} busy={!!quote && !inMetal} /> : null}` |
-| 721 | `{quote ? <QuoteCard …/> : null}` | `{quote && inMetal && Metal ? <Metal.Slip said={metals.said} state={quoteState} usd={balances?.USD ?? null} /> : quote ? <QuoteCard …/> : null}` |
-
-`asTransfer` tells the page a trade in the words of a transfer (`quote_metal` as `get_quote`, and so on). That's why the five gates, the clock of the price and the red button needed no change.
+It calls gold, silver and foreign money through one door, `frontend/src/holdings/holdings.ts`. The places are listed in [holdings.md](holdings.md#where-the-page-calls-it).
 
 ### The others
 
@@ -119,15 +109,9 @@ Four more that aren't in the list yet, because they belong to the hall:
 
 `tools/metal_pictures.py` made the stand-ins, with models of its own and Blender as a Python module. It's a measure for the finished ones, not a wish.
 
-## Joining
+## Sounds
 
-1. **`claude/marble-hall` first**, with `award-motion`, `award-below`, `award-jury` and its patches 9, 1, 3, 2, 8, then `gold-and-silver`. That is what this branch was made of, so merging this branch brings all of it. The last of them had five small conflicts, all of two lines side by side: `.env.example`, `README.md`, and one import each in `lead.py`, `session.py` and `stock.py`. Both sides were kept.
-2. **The register, the globe, the card, the new clocks, the drafts, the sounds.** Take their side of `hall/`, `call/` and `note/` whole, and put the nine hooks above into their `App.tsx`. Then look at three things:
-   - **The register, left of the telephone.** The balance stands at x 800 to 1447 of the picture and y 690 to 985, before the telephone. A register behind it shows above the beam. `WIDE.foot` in `place.ts` moves the whole balance.
-   - **The globe, right of the tube.** On a phone the window ends at x 1766 while metal is spoken of (`SHOWN` in `place.ts`).
-   - **Notes above a hundred.** They're already unknown in here (`dollarNotes` in `weights.ts`).
-3. **Sounds** wait for `metal-set`, `weight-set` (with the weight in `at`), `beam-level` and `metal-over`, as for the other moments.
-4. **Then `METALS=1`**, one restart, and the trial call from [gold-and-silver.md](gold-and-silver.md).
+They wait for `metal-set`, `weight-set` (with the weight in `at`), `beam-level` and `metal-over`, as for the other moments.
 
 ## Proof
 
@@ -170,8 +154,7 @@ The balance vanished when they hung up. "$209.15 for you" stood there before the
 What still isn't good:
 
 - More than a kilo of brass is a crowd in that pan, and hides the end of the beam.
-- Gold and silver make the account two lines longer. At 1280 x 720 the last one ends at the edge of the window after a sale, and on a phone on its side the word "Sold" is cut off. The page has that with "Sent" too (the jury's point 3).
-- The rosette runs behind the lines of the account (the jury's patch 5 mends it), and at 1280 x 720 the pause button lies on the line about the old notes (its point 29).
+- Gold and silver make the account two lines longer.
 
 ## For the owner
 

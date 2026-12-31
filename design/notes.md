@@ -14,6 +14,9 @@ A free picture doesn't settle whether money may be shown. So the page keeps to t
 
 A country without a note that is clearly allowed gets a banker's draft with the sum on it: our own drawing, and beside it stands "made up".
 
+When a caller changes foreign money, the same old notes lie there for its currency (`HOMES` in `frontend/src/currencies/money.ts`): a French one for the euro, and a banker's draft for the shekel and the Mexican peso. On the left
+of the counter it's the same picture, laid along the marble, and nothing in it is changed. Beside each stands what it is, such as "Old note: 1,000 francs, 1926".
+
 When a caller has sold gold or silver, dollar notes lie folded once in the pan of the balance (`wad-…` in `frontend/src/metals/pictures/`). They were laid flat from the pictures of the same notes, printed on one side, and are
 shown at 72% of their size against the metal.
 

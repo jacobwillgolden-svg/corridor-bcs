@@ -117,3 +117,16 @@ async def test_and_both_deeds_he_may_name(quick):  # noqa: F811
         (ID, "Got you."), ("Change 300 dollars into euros.", tool(currencies.TOOL, **INTO_EUROS)), ("Yes.", "Done."), ("Sell half my gold.", tool(metals.TOOL, do="sell", metal="gold", amount=0.5, unit="share")), ("Yes.", "Sold."), ("Is that all?", true, "Hm."),
     )
     assert answers[-1] == true, answers
+
+
+@pytest.mark.parametrize("asks, args, yes, false, true", [
+    ("Sell half my gold.", (metals.TOOL, {"do": "sell", "metal": "gold", "amount": 0.5, "unit": "share"}), "Yes, sell it.", "Your silver is sold.", "Your gold is sold."),
+    ("Sell 100 euros.", (currencies.TOOL, {"do": "change", "from": "EUR", "to": "USD", "amount": 100, "amount_in": "EUR"}), "Yes.", "I've changed it into euros for you.", "I've changed it into dollars for you."),
+    ("Sell 100 euros.", (currencies.TOOL, {"do": "change", "from": "EUR", "to": "USD", "amount": 100, "amount_in": "EUR"}), "Yes.", "You've bought euros.", "You've sold euros."),
+])
+async def test_what_was_done_is_named_as_it_was(quick, asks, args, yes, false, true):  # noqa: F811
+    """Something was done, and he names the other metal, or the other way round."""
+    name, wish = args
+    for said, right in ((false, False), (true, True)):
+        answers, trades, *_ = await talk((ID, "Got you."), (asks, tool(name, **wish)), (yes, "Done."), ("Is it done?", said, "It is."))
+        assert (said in answers[-1]) is right, (said, answers)

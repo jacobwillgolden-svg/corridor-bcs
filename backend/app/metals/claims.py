@@ -76,7 +76,7 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
         return "said a transfer was sent before the state machine confirmed it", sentence
     if not asks and (did := _DID.search(text)) and not _NOT_SO.search(text):
         way = _way(did)
-        if not done or way and way != done["kind"]:
+        if not done or way and way != done["kind"] or named and done["metal"] not in named:  # "Your silver is sold", when it was gold.
             return "said a transfer was sent before the state machine confirmed it", sentence
     if not asks and (advice := _ADVISES.search(text)) and not _BEFORE_IT.search(text[: advice.start()]):
         return "gave tax, legal, or investment advice", sentence
