@@ -4,25 +4,27 @@ import { CLOCKS, hands, onTheWall, untilNextMinute, type Point } from "./cities"
 import places from "./clocks.json";
 import { PICTURE } from "./crop";
 
-/** Where a clock stands in a picture. Without a pendulum where something stands in front of all of it. */
+/** Where a clock stands in a picture. The window of its case is in parts where something stands in front of it. Without a pendulum where
+ *  that hides all of it. */
 type Dial = { centre: Point; twelve: Point; three: Point };
-type Case = { pivot: Point; swing: number; at: readonly [left: number, top: number, width: number, height: number]; clip: Point[] };
+type Case = { pivot: Point; swing: number; at: readonly [left: number, top: number, width: number, height: number]; clip: Point[][] };
 type Place = Dial & (Case | { clip?: undefined });
 const PLACES = places as unknown as Record<"first" | "call", Record<string, Place>>;
 const FILES = import.meta.glob<string>("./pictures/clocks/*.webp", { import: "default", eager: true });
 
-/** As on the drawn clocks, on a dial that is 100 from its centre to its edge. A brass knob holds them. */
-const HOUR = "M-3.6 15.5L3.6 15.5L6 -7L4.5 -44.8L0 -56L-4.5 -44.8L-6 -7Z";
-const MINUTE = "M-2.3 15.5L2.3 15.5L3.9 -7L2.9 -68.8L0 -86L-2.9 -68.8L-3.9 -7Z";
+/** As on the drawn clocks, on a dial that is 100 from its centre to its twelve. A brass knob holds them. */
+const [HOUR, MINUTE] = [places.hands.hour, places.hands.minute].map((outline) => `M${outline.map(([x, y]) => `${+(x * 100).toFixed(1)} ${-(y * 100).toFixed(1)}`).join("L")}Z`);
 const share = (part: number, of: number) => `${(part / of) * 100}%`;
 
 /** The window of a clock's case, and the pendulum in it. No two clocks in the hall swing together. */
 function Pendulum({ file, i, place: { pivot, swing, at, clip } }: { file: string; i: number; place: Case }) {
-  const xs = clip.map(([x]) => x), ys = clip.map(([, y]) => y);
+  const xs = clip.flat().map(([x]) => x), ys = clip.flat().map(([, y]) => y);
+  // One polygon can hold all the parts: it goes from one to the next and back again on the same line.
+  const around = [...clip.flatMap((part) => [...part, part[0]]), ...clip.slice(0, -1).reverse().map((part) => part[0])];
   const [left, top] = [Math.min(...xs), Math.min(...ys)], width = Math.max(...xs) - left, height = Math.max(...ys) - top;
   const box: CSSProperties = {
     left: share(left, PICTURE.width), top: share(top, PICTURE.height), width: share(width, PICTURE.width), height: share(height, PICTURE.height),
-    clipPath: `polygon(${clip.map(([x, y]) => `${share(x - left, width)} ${share(y - top, height)}`).join(", ")})`,
+    clipPath: `polygon(${around.map(([x, y]) => `${share(x - left, width)} ${share(y - top, height)}`).join(", ")})`,
   };
   const hangs = {
     left: share(at[0] - left, width), top: share(at[1] - top, height), width: share(at[2], width), height: share(at[3], height),
@@ -62,9 +64,14 @@ export function Clocks({ where }: { where: "first" | "call" }) {
           const place = PLACES[where][key], turned = hands(zone, now);
           return place && turned ? (
             <g key={key} data-city={key} transform={onTheWall(place.centre, place.twelve, place.three)}>
+              {/* Their shadow falls to the right and down, whatever the time. */}
+              <g className="shade" transform="translate(2 3.5)">
+                <path d={HOUR} transform={`rotate(${turned.hour})`} />
+                <path d={MINUTE} transform={`rotate(${turned.minute})`} />
+              </g>
               <path d={HOUR} transform={`rotate(${turned.hour})`} />
               <path d={MINUTE} transform={`rotate(${turned.minute})`} />
-              <circle r="8.5" />
+              <circle r={places.hands.knob * 100} />
             </g>
           ) : null;
         })}

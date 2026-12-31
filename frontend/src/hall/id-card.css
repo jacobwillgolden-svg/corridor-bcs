@@ -1,0 +1,205 @@
+/* The customer card on the counter: 428 x 270 px, laid down by a matrix (places.ts). The page's own fonts. */
+.id-card-place > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 428px;
+  height: 270px;
+  border-radius: 16px;
+  transform-origin: 0 0;
+}
+
+/* All but the clear window, through which the marble shows. */
+.id-card-shadow,
+.id-card-edge,
+.id-card-paper,
+.id-card-shine {
+  clip-path: path(evenodd, "M-40 -40H468V310H-40ZM382 192H404Q412 192 412 200V240Q412 248 404 248H382Q374 248 374 240V200Q374 192 382 192Z");
+}
+
+.id-card-shadow {
+  background: rgb(0 0 0 / 0.75);
+  filter: blur(8px);
+}
+
+.id-card-edge {
+  background: #a9a084;
+}
+
+.id-card {
+  --across: 0;
+  --along: 0;
+  overflow: hidden;
+  color: #10231c;
+  font: 500 13px/1.15 Inter, "Segoe UI", sans-serif;
+  filter: brightness(0.8) sepia(0.1) saturate(1.08); /* The light of the hall in the evening. */
+  -webkit-text-stroke: 0.25px; /* The camera sees it so flat that thin strokes would drop out. */
+  cursor: pointer;
+  user-select: none;
+}
+
+.id-card > * {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.id-card > canvas,
+.id-card-paper,
+.id-card-shine {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.id-card-paper {
+  border-radius: inherit;
+  background: radial-gradient(60% 130% at 50% 50%, rgb(245 233 219 / 0.6), transparent), linear-gradient(100deg, #f3f0e1, #e6eee7);
+  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.8), inset 0 -1.5px 1px rgb(60 60 40 / 0.35);
+}
+
+/* A rainbow on the plastic that wanders as the card leans. */
+.id-card-shine {
+  background: linear-gradient(118deg, transparent 32%, rgb(255 190 200 / 0.5) 41%, rgb(255 240 180 / 0.55) 46%, rgb(180 245 215 / 0.5) 51%, rgb(185 205 255 / 0.5) 56%, transparent 66%) calc(50% + var(--across) * 110% + var(--along) * 30%) 0 / 260% 100%;
+  mix-blend-mode: soft-light;
+}
+
+.id-card-window {
+  left: 374px;
+  top: 192px;
+  width: 38px;
+  height: 56px;
+  border-radius: 8px;
+  background: linear-gradient(120deg, rgb(230 245 240 / 0.12) 30%, rgb(255 255 255 / 0.42) 48%, rgb(230 245 240 / 0.12) 66%) calc(50% - var(--across) * 160%) 0 / 260% 100%;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.75), 0 0 0 0.75px rgb(40 60 50 / 0.4);
+}
+
+.id-card-chip {
+  left: 20px;
+  top: 76px;
+  width: 56px;
+  height: 43px;
+  filter: drop-shadow(0 1px 1px rgb(40 25 0 / 0.45));
+}
+
+/* It shows rings, or the four digits, as the card leans. */
+.id-card-seal {
+  left: 90px;
+  top: 75px;
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 2.2px, rgb(255 255 255 / 0.4) 2.8px 3.4px, transparent 4px), conic-gradient(from calc(var(--across) * 300deg + var(--along) * 200deg), #b7ccc6, #d9c6cf, #e2d9b4, #b9d3bd, #b8c3da, #cfc3d9, #b7ccc6);
+  box-shadow: inset 0 0 0 1px rgb(60 75 65 / 0.7);
+  font: 600 14px/1 "Corridor Mono", Consolas, ui-monospace, monospace;
+}
+
+.id-card-seal span {
+  opacity: calc(var(--across) * 5 + 0.1);
+}
+
+.id-card-bank {
+  left: 20px;
+  top: 14px;
+  font: 400 25px/1 Gloock, serif;
+  -webkit-text-stroke-width: 0.7px;
+}
+
+.id-card-bank small {
+  display: block;
+  margin-top: 5px;
+  -webkit-text-stroke-width: 0.25px;
+  font: 500 13px/1 Inter, "Segoe UI", sans-serif;
+}
+
+.id-card-specimen {
+  right: 18px;
+  top: 16px;
+  padding: 3px 10px 5px;
+  border: 2px solid;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.id-card-specimen b {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  margin-right: -0.14em;
+}
+
+.id-card-name {
+  left: 20px;
+  top: 138px;
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.id-card dl {
+  left: 20px;
+  top: 178px;
+  display: flex;
+  gap: 8px;
+}
+
+.id-card dt {
+  letter-spacing: -0.035em;
+}
+
+.id-card dd {
+  margin: 1px 0 0;
+  font: 600 23px/1.15 "Corridor Mono", Consolas, ui-monospace, monospace;
+  letter-spacing: -0.06em;
+}
+
+.id-card-foot {
+  left: 20px;
+  top: 230px;
+  font-size: 12.5px;
+  white-space: pre-line;
+}
+
+/* On a phone the card is half as large, so it says less, larger. */
+.phone .id-card {
+  font-size: 18px;
+}
+
+.phone .id-card-bank small,
+.phone .id-card-foot {
+  display: none;
+}
+
+.phone .id-card-bank {
+  font-size: 34px;
+}
+
+.phone .id-card-specimen {
+  top: 12px;
+  padding: 1px 7px 3px;
+}
+
+.phone .id-card-specimen b {
+  font-size: 22px;
+}
+
+.phone .id-card-name {
+  top: 121px;
+  font-size: 30px;
+}
+
+.phone .id-card dl {
+  top: 159px;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.phone .id-card dd {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1;
+}

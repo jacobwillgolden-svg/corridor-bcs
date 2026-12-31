@@ -315,6 +315,7 @@ inBrowser("the year is asked for only when somebody wants it, and only once", as
 
 inBrowser("on a small phone his last sentence stays in sight while the card is scrolled, and right above the text box", async (open) => {
   const page = await atTheReadBack(open, { size: "small phone" });
+  await page.evaluate(() => (document.querySelector("#caller-text") as HTMLElement).focus());
   const words = () => {
     const box = document.querySelector(".captions")!.getBoundingClientRect();
     const input = document.querySelector("#caller-text")!.getBoundingClientRect();
@@ -379,6 +380,16 @@ inBrowser("the longest figures collide with nothing, and the whole card is on th
   }
 });
 
+inBrowser("on a computer whose clock is two minutes fast a price holds as long as the server says", async (open) => {
+  const page = await open();
+  const now = Date.now() / 1000 - 120; // The server's time.
+  await startCall(page, { now });
+  await says(page, [...part(0), ...part(1), ...part(2).map((one) => (one.name === "get_quote" ? { ...one, result: { ...(one.result as object), expires_at: now + 90 } } : one))]);
+  await settles(page, () => ([...document.querySelectorAll(".suggest button")].some((one) => one.textContent === "Yes, send it") ? "" : "there is no yes to tap"));
+  await pause(500);
+  assert.equal(await page.evaluate(() => /run out/.test(document.querySelector(".paper")!.textContent!)), false);
+});
+
 inBrowser("one sees that the rate is locked, and that it no longer is", async (open) => {
   const lock = () => document.querySelector(".quote-lock")?.textContent;
   const stranger = await open();
@@ -390,6 +401,9 @@ inBrowser("one sees that the rate is locked, and that it no longer is", async (o
   assert.equal(await page.evaluate(lock), "Locked");
   await says(page, [{ ...QUOTED, result: { ...(QUOTED.result as object), expires_at: Date.now() / 1000 - 1 } }]);
   await settles(page, () => (/run out/.test(document.querySelector(".quote-word")?.textContent ?? "") ? "" : "nothing says that the price has run out"));
+  const buttons = () => page.evaluate(() => [...document.querySelectorAll(".suggest button")].map((one) => one.textContent).join(", "));
+  assert.equal(await buttons(), "Get a new price, Goodbye", "there is still a yes to tap, and nothing to say yes to");
+  assert.match(await page.evaluate(() => document.querySelector(".caption-text")!.textContent!), /ran out, and nothing was sent/);
   assert.equal(await page.evaluate(lock), undefined);
   await says(page, part(2));
   await settles(page, () => (document.querySelector(".quote-lock") ? "" : "the new price isn't locked"));

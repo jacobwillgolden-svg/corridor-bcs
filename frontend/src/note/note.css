@@ -60,6 +60,35 @@
   }
 }
 
+/* A low window: the sum and the name stand in one line (LOW in note.ts). */
+@media (min-width: 900px) and (max-height: 780px), (min-width: 500px) and (max-width: 899px) and (max-height: 500px) {
+  .paper.banknote {
+    padding: 12px 20px 11px;
+  }
+
+  .banknote .quote-sum > :is(.quote-done, .quote-change),
+  .banknote .quote:not(.quote-sent) .quote-amount {
+    display: inline-block;
+  }
+
+  .banknote .quote {
+    padding-top: 2px;
+  }
+
+  .banknote .quote-slip {
+    margin-top: 2px;
+  }
+
+  .banknote .quote-facts {
+    margin-top: 4px;
+    padding-top: 3px;
+  }
+
+  .banknote .quote-foot {
+    margin-top: 2px;
+  }
+}
+
 @media (forced-colors: active) {
   .note-lines,
   .note-figures {

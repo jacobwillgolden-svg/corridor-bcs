@@ -195,18 +195,6 @@
   opacity: 1;
 }
 
-.own-paper {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  filter: brightness(0.5) sepia(0.25);
-}
-
-.sun-behind .own-paper {
-  filter: brightness(0.92) sepia(0.22);
-}
-
 .stone-rate {
   position: absolute;
   left: 1331px;
@@ -257,7 +245,18 @@
   text-shadow: 0 0 2px #000, 0 0 5px #000;
 }
 
-.note-names span:not(:empty) {
+.note-names b {
+  display: block;
+  font-size: 1.22em;
+  font-weight: 650;
+  color: #ffe9c4;
+}
+
+.note-names > span:last-child {
+  text-align: right;
+}
+
+.note-names > span:not(:empty) {
   background: rgba(6, 16, 11, 0.62);
   box-shadow: 0 0 calc(5px / var(--scale, 1)) calc(3px / var(--scale, 1)) rgba(6, 16, 11, 0.62);
 }
@@ -279,7 +278,7 @@
 
 @media (min-width: 900px) {
   .in-call .hero-shade {
-    background: linear-gradient(90deg, rgba(8, 10, 10, 0.98) 0, rgba(8, 10, 10, 0.97) 24%, rgba(8, 10, 10, 0.92) 31%, rgba(8, 10, 10, 0.7) 36%, rgba(8, 10, 10, 0.34) 41%, rgba(8, 10, 10, 0.1) 46%, transparent 50%);
+    background: linear-gradient(90deg, rgba(8, 10, 10, 0.98) 0, rgba(8, 10, 10, 0.98) 28%, rgba(8, 10, 10, 0.95) 33%, rgba(8, 10, 10, 0.72) 37%, rgba(8, 10, 10, 0.34) 41.5%, rgba(8, 10, 10, 0.1) 46%, transparent 50%);
   }
 
   .hero.in-call > .hall {
@@ -307,13 +306,27 @@
     background: linear-gradient(transparent, #0b0f0c 32px);
   }
 
-  /* The slip says at which gate it stands. */
-  .gate-names {
+  /* Only the gate that is next, and one that stays shut. */
+  .gate-names li:not(.pale:first-child, .yes + .pale, .no) {
     display: none;
+  }
+
+  .gate-names .pale {
+    color: #ffe9c4;
   }
 
   .note-names {
     font-size: calc(10.5px / var(--scale, 1));
+  }
+
+  /* The slip begins right under this line. */
+  .note-names b {
+    display: inline;
+    font-size: 1em;
+  }
+
+  .note-names .long .years {
+    display: none;
   }
 
   .simulated {
@@ -330,9 +343,11 @@
     background: rgba(8, 10, 10, 0.66);
   }
 
-  /* The longer line doesn't fit beside "Your turn". */
+  /* The longer line doesn't fit beside "Your turn", and on the right it would lie on the lamps. */
   .simulated.with-notes {
-    top: calc(max(8px, env(safe-area-inset-top)) + 1.2rem);
+    top: calc(max(8px, env(safe-area-inset-top)) + 1.35rem);
+    right: auto;
+    left: 11px;
   }
 
   /* While the capsule goes, nothing covers the gates on the right. */
