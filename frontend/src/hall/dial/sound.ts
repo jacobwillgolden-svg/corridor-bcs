@@ -109,9 +109,9 @@ export function dialSound(quiet: () => boolean, make: () => AudioContext = () =>
     if (!context || !out) return;
     const now = context.currentTime, going = [...later];
     out.gain.cancelScheduledValues(now);
-    out.gain.setTargetAtTime(0, now, 0.012);
-    for (const one of going) one.stop(now + 0.06);
-    out.gain.setValueAtTime(LOUD, now + 0.07);
+    out.gain.setTargetAtTime(0, now, 0.006);
+    for (const one of going) one.stop(now + 0.03);
+    out.gain.setValueAtTime(LOUD, now + 0.035);
     brush = purrs = null;
   }
 

@@ -1,7 +1,7 @@
 // From frontend/: npm run test:page
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { asked, inBrowser, pause, settles, type Page } from "./page.ts";
+import { asked, inBrowser, pause, says, settles, type Page } from "./page.ts";
 
 type Place = [x: number, y: number];
 const VIEWS = JSON.parse(await readFile(new URL("../../src/hall/dial/dial.json", import.meta.url), "utf8")) as Record<string, { size: number[]; plane: number[] }>;
@@ -85,6 +85,26 @@ inBrowser("a call begins at the tap, the dial spins once, and then the receiver 
   await settles(page, () => ((window as any).order.includes("receiver-off") ? "" : "the receiver stays on its hook"), undefined, 8);
   assert.deepEqual(await page.evaluate(() => (window as any).order), ["lifting", "dialled", "receiver-off"]);
   assert.equal(await digits(page), "1");
+});
+
+inBrowser("he picks up while the dial still runs back: it's silent before his first word, and the receiver goes up all the same", async (open) => {
+  const page = await withDial(open, "laptop");
+  await page.evaluate(() => {
+    const w = window as any, start = AudioBufferSourceNode.prototype.start;
+    w.sounding = new Set();
+    AudioBufferSourceNode.prototype.start = function (...rest) {
+      w.sounding.add(this);
+      this.addEventListener("ended", () => w.sounding.delete(this));
+      return start.apply(this, rest as []);
+    };
+  });
+  await page.click(".start-row .primary");
+  // From the moment of letting go, all of the way back has been set down.
+  await settles(page, () => ((window as any).sounding.size >= 3 && (window as any).desk.line?.onmessage ? "" : "the dial doesn't run back with a sound"), undefined, 8);
+  await says(page, [{ type: "ready", seconds: 300, quote_seconds: 90, mode: "live", mic: false, closed: "off", opens: "2026-12-26T00:00:00Z" }]);
+  await pause(90);
+  assert.equal(await page.evaluate(() => (window as any).sounding.size), 0, "the dial is still heard");
+  await settles(page, () => ((window as any).digits === "1" ? "" : "the dial hasn't come home"), undefined, 5);
 });
 
 inBrowser("with the hall's sounds turned off, the dial turns without a sound", async (open) => {

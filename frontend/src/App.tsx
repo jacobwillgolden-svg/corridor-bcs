@@ -227,8 +227,8 @@ export default function App() {
   const [micOn, setMicOn] = useState(false);
   const heardAt = useRef(-Infinity); // When he could last be heard.
   const [Noises, setNoises] = useState<typeof TillNoises | null>(null);
-  useEffect(() => quiet.set(micOn), [micOn]); // The telephone's dial is silent while he listens, and under his voice.
-  useEffect(() => void (quiet.speaks = () => performance.now() - heardAt.current < 300), []);
+  useEffect(() => quiet.mic(micOn), [micOn]); // The telephone's dial is silent while he listens, and under his voice.
+  useEffect(() => quiet.voice(() => performance.now() - heardAt.current < 300), []);
   useEffect(() => {
     if (PIECES.register && PIECES.sounds && known && !micOn && !Noises && window.matchMedia("(min-width: 1200px)").matches) fetched(() => import("./hall/Noises")).then((found) => setNoises(() => found.Noises), (cause) => console.warn("The register makes no noise.", cause));
   }, [known, micOn, Noises]);
@@ -379,6 +379,7 @@ export default function App() {
       callRef.current = callDesk(
         {
           ready: (next, quoteSeconds, closed, opens, theirs) => {
+            quiet.picksUp();
             quoteLasts.current = quoteSeconds;
             ahead.current = theirs;
             setMicAsked(false);

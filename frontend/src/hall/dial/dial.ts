@@ -262,7 +262,7 @@ export function dial(): Dial {
       go();
     },
     short(done) {
-      if (gone || !faces.size || isStill() || document.hidden) return false;
+      if (gone || !faces.size || isStill() || document.hidden || quiet()) return false;
       if (hand) hand = null; // It's let go for the call.
       if (!turn.still) turn.rest();
       home = done;
