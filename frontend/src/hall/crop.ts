@@ -10,7 +10,7 @@ export const CARD_ENDS = 1036;
 /** On a phone the names of the notes are larger beside the picture, so they end further down. */
 export const PHONE_ENDS = 984;
 /** With the cash register on the left and the globe on the right. */
-export const WITH_TILL = { left: 655, right: 1850 };
+export const WITH_TILL = { left: 655, right: 1888 };
 
 /** What a phone's own, smaller file holds of it, from left to right. As in tools/hall_pictures.py. */
 export const PHONE = { from: 660, to: 1880 };
