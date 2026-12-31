@@ -146,19 +146,19 @@ Four more that aren't in the list yet, because they belong to the hall:
 | --- | --- |
 | Unit tests of the page | 243 of 243, 13 of them new |
 | Browser tests, Chromium | 195 of 196, 15 of them new. "A link further down…" fails as on the base, only while other files run beside it on this small computer. Its own file passes 33 of 33 |
-| Server, `METALS` off | FIN_OFF |
-| Server, `METALS=1` | FIN_ON |
-| A call that the model leads (`AGENT_LEADS=1`), `METALS` off and on | FIN_LEAD |
-| The page's bytes | the page itself 8,519 of 9,000, a call 12,955 of 13,000, the first screen 84,594 of 90,000, the page below 21,455 of 25,000. All of this folder together, without pictures: METAL_BYTES |
+| Server, `METALS` off | 7,584 passed, none failed |
+| Server, `METALS=1` | 7,584 passed, none failed |
+| A call that the model leads (`AGENT_LEADS=1`), `METALS` off and on | 1,010 and 1,057 passed, none failed. The second has the 47 for metal |
+| The page's bytes | the page itself 8,519 of 9,000, a call 12,955 of 13,000, the first screen 84,594 of 90,000, the page below 21,455 of 25,000. All of this folder together, without pictures: 17,700, once metal is spoken of, or quietly four seconds after a call has begun where metal is traded |
 | `METALS` off, picture by picture | 240 pictures, 0 differ |
 
 What the new tests hold: the weights add up for 200 random weights, out of one box; so does the metal, and no stamp lies; the beam falls to the heavier side, swings less each time and is level only when both weigh the same; a change at five different moments; "never mind"; a refusal;
 a price that runs out, and nothing on the balance moves for 1.2 s after; sell all; stillness both ways, with two equal pictures of every state; what a screen reader hears; three phones; what is fetched when; and that the page is as before without metal.
 
 **How the picture comparison works.** `node tools/film/metals.mjs same OLD NEW` plays the same call in both builds with a clock that stands still between two frames. A pixel counts as different from 8 levels of 256 on. Each call is played twice: in motion without the waves on the slip, whose place depends on when their file came,
-and standing still with everything. A picture may be taken three times, since a file that comes a frame later moves a movement by that frame. Against itself the base passes too.
+and standing still with everything. A picture may be taken three times, since a file that comes a frame later moves a movement by that frame. The base against itself: 60 pictures at 390 x 844, 0 differ.
 
-**What was looked at by eye**: every state at the four sizes, and once at 1024 x 768, 900 x 1200, 1920 x 960 and 768 x 1024, plus whole calls with the real server on its script.
+**What was looked at by eye**: the purchase, the change, the sale, the refusal and the price that ran out at the four sizes, the read-back also at 1024 x 768, 900 x 1200, 1920 x 960 and 768 x 1024, plus whole calls with the real server on its script.
 
 ## What looked cheap, and was mended
 
@@ -167,7 +167,11 @@ and standing still with everything. A picture may be taken three times, since a 
 **Third look**, frame by frame. The roll for the tube slid out from under the balance, through the pan's bow: now it's seen from the foot of the tube on. When the slip grew on a phone, it covered the balance just as the weights went in. On a low phone the small print slid under the slip.
 The balance vanished when they hung up. "$209.15 for you" stood there before the notes did. With no motion wanted the page drew itself again and again, until it gave up.
 
-What still isn't good: more than a kilo of brass is a crowd in that pan, and hides the end of the beam. The rosette still runs behind the lines of the account (the jury's patch 5 mends it).
+What still isn't good:
+
+- More than a kilo of brass is a crowd in that pan, and hides the end of the beam.
+- Gold and silver make the account two lines longer. At 1280 x 720 the last one ends at the edge of the window after a sale, and on a phone on its side the word "Sold" is cut off. The page has that with "Sent" too (the jury's point 3).
+- The rosette runs behind the lines of the account (the jury's patch 5 mends it), and at 1280 x 720 the pause button lies on the line about the old notes (its point 29).
 
 ## For Jacob
 
