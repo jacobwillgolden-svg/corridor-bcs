@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from app import backup, explainers, handover, heard, hearing, in_time, lead, lead_guard, limits, loud, shown, spoken, teller, tracing, whole_voice
+from app import backup, explainers, handover, heard, hearing, in_time, lead, lead_guard, limits, loud, metals, shown, spoken, teller, tracing, whole_voice
 from app.calls import SETTLE_SECONDS, Ending, drop_call, register_call, replace_agent
 from app.config import (
     CALL_SECONDS,
@@ -487,6 +487,8 @@ class CallSession:
             self.history = handover.fresh_start(self.policy.passed_on)
         self.log.add(self.call_id, "turn", {"role": "caller", "text": redact(text)})
         await self.transport.send_event({"type": "you", "text": shown.words(text)})
+        if weighing := metals.heard(self):
+            await self.transport.send_event(weighing)
         if dropped or stranger:
             await self.transport.send_event({"type": "dropped"})  # The page puts the quote away, and the account with it.
             await self.transport.send_event({"type": "stage", "stage": self.policy.stage})
@@ -1211,6 +1213,8 @@ class CallSession:
                 final = await in_time.answer(self, self.turn)
                 self.thinking, self.answering = False, True
                 caller_text, stopped_at = self.turn.text, None if self.typed_at else stopped_at
+            elif (of_metal := await metals.answer(self, caller_text, before)) is not None:
+                final = of_metal
             elif self.policy.domestic:
                 self._because("a fixed line", "the desk sends no dollars inside the United States")
                 final = self._note_turn(caller_text, NO_DOMESTIC)
@@ -1247,6 +1251,7 @@ class CallSession:
                 if self.live and final.strip() == AFTER_NO and not _TURNS_DOWN.search(caller_text) and not self.policy.prepared:
                     was, final = final, await self._from_the_script(caller_text, before)  # "Just this once." isn't a no either.
                     self._replaced("The script", "the model took it for a no, and it wasn't one", was, final)
+            final = metals.and_the_metal(self, final)
             sent = self._just_sent()
             await self._emit_tools()
             passed, wrong = self._checked(final)
@@ -1507,6 +1512,8 @@ class CallSession:
     async def _from_the_script(self, caller_text: str, before: list[dict[str, Any]]) -> str:
         self._replace_agent()
         self.history = before
+        if (of_metal := await metals.answer(self, caller_text, before)) is not None:
+            return self._note_turn(caller_text, of_metal)
         try:
             result = await asyncio.wait_for(
                 asyncio.to_thread(self._run_hermes, caller_text, False), timeout=TURN_TIMEOUT_SECONDS
@@ -1538,7 +1545,7 @@ class CallSession:
             passed = [*passed, *more]
         if not wrong and any(echoes_prompt(sentence) for sentence in passed):
             wrong = ("read out its own workings", FIXED_LINE)
-        return passed, wrong
+        return passed, wrong or metals.wrong_claim(self.state, passed)
 
     async def _speak_checked(self, text: str) -> None:
         passed, wrong = self._checked(text)

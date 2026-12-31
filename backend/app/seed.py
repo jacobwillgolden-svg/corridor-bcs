@@ -173,7 +173,9 @@ SENT_TODAY: dict[str, list[tuple[str, str, float]]] = {"CUST-1001": [("maria gon
 
 
 def clone_customers() -> dict[str, dict[str, Any]]:
-    return deepcopy(CUSTOMERS)
+    from app import metals  # It reads the settings, and they read this file.
+
+    return metals.with_vaults(deepcopy(CUSTOMERS))
 
 
 def clone_payments() -> dict[str, dict[str, Any]]:
