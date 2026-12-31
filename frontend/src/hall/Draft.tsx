@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { Country } from "../countries";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { Place } from "../countries";
 
 /** One flat sheet for the shade and the sun: it's drawn once and laid twice. */
 let last: { key: string; sheet: HTMLCanvasElement } | null = null;
@@ -7,8 +7,8 @@ let last: { key: string; sheet: HTMLCanvasElement } | null = null;
 export const DRAFT_AT = [1448, 732, 336, 130];
 const [left, top, width, height] = DRAFT_AT;
 
-/** The draft on the counter. `sum` comes with its commas. The words for a screen reader stand on the slip. */
-export function Draft({ country, sum, money, sun = false }: { country: Country; sum: string; money: string; sun?: boolean }) {
+/** The draft on the counter. `sum` comes with its commas. The words for a screen reader stand on the slip. `style`: for one that lies elsewhere on the marble. */
+export function Draft({ country, sum, money, sun = false, className = "", style }: { country: Place; sum: string; money: string; sun?: boolean; className?: string; style?: CSSProperties }) {
   const at = useRef<HTMLCanvasElement>(null);
   const [here, setHere] = useState(false);
 
@@ -38,5 +38,5 @@ export function Draft({ country, sum, money, sun = false }: { country: Country; 
     };
   }, [country, sum, money, sun]);
 
-  return <canvas ref={at} data-paper={here ? "draft" : undefined} className={`piece${here ? " here" : ""}`} aria-hidden="true" style={{ left, top, width, height }} />;
+  return <canvas ref={at} data-paper={here ? "draft" : undefined} className={`piece ${className}${here ? " here" : ""}`} aria-hidden="true" style={{ left, top, width, height, ...style }} />;
 }

@@ -153,6 +153,9 @@ def heard(session: CallSession) -> dict[str, Any] | None:
     return page.counting(session.policy)
 
 
+EMPTY = {"type": "currency", "doing": "nothing"}  # The first word a page hears of it: foreign money is traded here, and nothing lies on the counter.
+
+
 def on_page(name: str, result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     if not ON:
         return event

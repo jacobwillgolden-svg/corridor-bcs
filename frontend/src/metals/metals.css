@@ -149,6 +149,11 @@
   opacity: 0 !important;
 }
 
+/* The cash register rings up dollars that go abroad. While metal is weighed it's put away, as it is for coins, or its keys would stand behind the beam. */
+.hall[data-metal] .till {
+  opacity: 0;
+}
+
 /* ---------- The light ---------- */
 
 /* As hall/hall.css has it for what lies flat: a window on to the same things in the sun. */

@@ -8,7 +8,7 @@ import { RateGraph, useRates } from "./RateGraph";
 export type QuoteState = "open" | "ready" | "sent" | "expired" | "held";
 
 /** What looked wrong, in two words. He says the rest. */
-const SLIPS: Record<string, string> = {
+export const SLIPS: Record<string, string> = {
   zero: "Check the zeros",
   twice: "Sent once today already",
   name: "Check the name",

@@ -22,7 +22,7 @@ from app.numbers import extract_numbers
 
 if TYPE_CHECKING:
     from app.calls import CallState
-    from app.metals.policy import MetalPolicy
+    from app.metals.policy import MetalPolicy, PreparedMetal
     from app.session import CallSession
 
 _I = re.IGNORECASE
@@ -464,10 +464,13 @@ def _yes(state: CallState, desk: Desk) -> str:
         return done
     reason = str(result.get("reason"))
     if reason == "expired quote":
-        return _say(RAN_OUT, _ready(state, desk)[1])
+        return _say(RAN_OUT, _ready(state, desk, prepared)[1])
     if "limit" in reason or "enough" in reason:
         return _refused(policy, desk, result)
-    return _say(NOT_HEARD if "played" in reason else CLEAR_YES, _ready(state, desk)[1])
+    if reason.startswith("changed amount"):
+        policy.discard_quotes()
+        policy.dropped = None  # Got ready anew: they hear it all once more, and the next yes is about that and not about what was said before it.
+    return _say(NOT_HEARD if "played" in reason else CLEAR_YES, _ready(state, desk, prepared)[1])
 
 
 def _next(state: CallState, desk: Desk, told: str) -> str | None:
@@ -497,14 +500,21 @@ def _next(state: CallState, desk: Desk, told: str) -> str | None:
     return _say(told if told not in line else "", line)
 
 
-def _ready(state: CallState, desk: Desk) -> tuple[bool, str]:
-    """Quoted, got ready and read out, or why not. One that's still good is read out again as it is."""
+def _as_it_was(trade: PreparedMetal) -> dict[str, Any]:
+    """The same trade once more, for the tool."""
+    much = {"amount": "1", "unit": "share"} if trade.all_of_it else {"amount": f"{weights.in_unit(trade.weight, trade.unit):f}", "unit": UNIT_WORDS[trade.unit]}
+    return {"do": "buy" if trade.kind == BUY else "sell", "metal": NAMES[trade.metal], **much}
+
+
+def _ready(state: CallState, desk: Desk, was: Any = None) -> tuple[bool, str]:
+    """Quoted, got ready and read out, or why not. One that's still good is read out again as it is. `was`: what they said yes to. The desk may have put it
+    away since, because they spoke of something else."""
     policy: MetalPolicy = state.policy  # type: ignore[assignment]
     waits = policy.prepared
     if waits and is_metal(waits) and not desk.changed and not policy._quote_expired(policy.payments.get_quote(waits.quote_id) or {"expires_at": 0}):
         result = _use(state, "prepare_transfer", quote_id=waits.quote_id)
     else:
-        result = _use(state, TOOL, **desk.arguments())
+        result = _use(state, TOOL, **(_as_it_was(was) if was and is_metal(was) and not (desk.kind and desk.metal) else desk.arguments()))
     if not result.get("allowed"):
         return False, _refused(policy, desk, result)
     troy = words.TROY if result["unit"] == "oz" and not desk.told_troy else ""
@@ -549,7 +559,7 @@ def _refused(policy: MetalPolicy, desk: Desk, result: dict[str, Any]) -> str:
 
 
 async def turn(session: CallSession, text: str, before: list[dict[str, Any]]) -> str | None:
-    from app.metals.policy import MetalPolicy
+    from app.metals.policy import MetalPolicy, PreparedMetal
     from app.script import HOLD
 
     policy = session.policy
@@ -653,7 +663,7 @@ def and_the_metal(session: CallSession, line: str) -> str:
     yes counts only for what they heard last."""
     from app.config import GOODBYE, HANDED_OVER
     from app.guard import sentences
-    from app.metals.policy import MetalPolicy
+    from app.metals.policy import MetalPolicy, PreparedMetal
     from app.metals.words import THIS_TOO
     from app.script import CAN_DO, NOT_FOLLOWED, NOT_FOLLOWED_AGAIN
 

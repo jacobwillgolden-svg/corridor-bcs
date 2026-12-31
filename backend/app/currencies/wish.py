@@ -12,7 +12,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Any
 
-from app import coins
+from app import coins, metals
 from app.currencies import EXCHANGE, SENDS, ears, words
 from app.currencies.ears import CHANGE, OTHER, SELL, Heard, Part
 from app.currencies.money import AUD, CAD, COP, DOLLARS, FAMILIES, GBP, HELD, PESOS, USD, name, one, units
@@ -112,7 +112,7 @@ class Desk:
         self.talk.append({"role": "user", "content": _as_dollars(heard.text)})
         spoke_of, self.said_last = self.said_last, tuple(each.code for each in ears.mentions(heard.text) if each.code not in (*FAMILIES, OTHER))
         self.that_one = self.recent and not (at_work or elsewhere or weighing or heard.asks or heard.also) and self._of_that_one(heard, spoke_of)
-        self.other = "" if self.that_one else "asks" if weighing and not heard.asks and all(each.code in (GBP, USD, *FAMILIES) for each in ears.mentions(heard.text)) and not any(part.verb or part.sends or part.gives and part.gets for part in heard.parts) else self._something_else(heard, held, elsewhere)
+        self.other = "" if self.that_one else "asks" if weighing and not heard.asks and all(each.code in (GBP, USD, *FAMILIES) for each in ears.mentions(heard.text)) and not any(part.verb or part.sends or part.gives and part.gets for part in heard.parts) else self._something_else(heard, held, elsewhere, weighing)
         if self.other:
             self.heard = Heard(text=heard.text)
             self.let_go = self.at_hand and self.other == "wants"
@@ -185,15 +185,17 @@ class Desk:
     def _agrees_to_the_offer(self, text: str) -> bool:
         return bool(_YES_WORD.search(text) or re.search(r"\bplease do\b|\bset (?:it|that) up\b", text, _I)) and "?" not in text and not _NO.search(text)
 
-    def _something_else(self, heard: Heard, held: dict[str, int] | None, elsewhere: str) -> str:
+    def _something_else(self, heard: Heard, held: dict[str, int] | None, elsewhere: str, weighing: bool = False) -> str:
         """It's about coins, metal or a transfer in dollars, and there's no foreign money in it."""
         text = heard.text
         if elsewhere == "dollars" and heard.asks == "rate" and _WHAT_THEY_GET.search(text) and not re.search(r"\d", text):
             return "asks"  # "How much does she get in pesos?" That's the transfer they are talking about.
         foreign = [each for each in ears.mentions(text) if each.code not in (DOLLARS, USD)]
+        if weighing and not foreign and heard.parts and all(part.it and not (part.back or part.gives or part.gets) for part in heard.parts):
+            return "asks"  # "Yes, sell it." "Send it to Maria." With gold on the table "it" is the gold, and not what they changed before.
         if foreign and (heard.asks == "coin" or heard.wish or not _COINS_OR_METAL.search(text)):
             return ""
-        if _COINS_OR_METAL.search(text):
+        if _COINS_OR_METAL.search(text) or metals.about(text):
             return "wants" if ears.verb_of(text) else "asks"
         if coins.talk(text) and not self.offered:
             return "wants" if coins.asked_for(text) else "asks"

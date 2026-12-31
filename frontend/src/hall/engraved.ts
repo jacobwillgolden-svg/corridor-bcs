@@ -1,4 +1,4 @@
-import type { Country } from "../countries.ts";
+import type { Place } from "../countries.ts";
 
 /** A banker's draft of our own: how money went abroad on paper. It lies on the counter for a country whose old money may not be shown, and
  *  takes any sum. Every line is a formula, the words are ours. It has no portrait, no arms and no number, so nobody takes it for money. */
@@ -10,7 +10,7 @@ const between = (from: number, to: number, x: number) => { const t = min(1, max(
 
 /** [ink, paper, second ink] of each draft. No country's flag, only colours that old engravers printed with. */
 type Look = readonly [ink: string, paper: string, second: string];
-const LOOKS: Partial<Record<Country, Look>> = {
+const LOOKS: Partial<Record<Place, Look>> = {
   Panama: ["#1c3448", "#ece6d2", "#bf6238"],
   Nigeria: ["#6b2413", "#f3dfc4", "#b8552a"], Bhutan: ["#7a3d05", "#f7e6bd", "#c67f16"], Georgia: ["#5c1330", "#f1dcd8", "#a63a55"],
   Israel: ["#173a6b", "#dfe6ea", "#3f74ad"], Pakistan: ["#14494a", "#dbe8df", "#2f8784"], Rwanda: ["#174f6d", "#dcebee", "#3b8fae"],
@@ -143,7 +143,7 @@ function seal(g: Ctx, x: number, y: number, r: number, [, paper, second]: Look) 
 }
 
 /** The draft, flat. `sum` comes with its commas. */
-export function drawDraft(country: Country, sum: string, money: string): HTMLCanvasElement {
+export function drawDraft(country: Place, sum: string, money: string): HTMLCanvasElement {
   const look = LOOKS[country] ?? PLAIN, [ink, paper, second] = look, sheet = canvas(W, H), g = sheet.getContext("2d")!;
   g.fillStyle = paper;
   g.fillRect(0, 0, W, H);

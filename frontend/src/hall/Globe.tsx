@@ -1,6 +1,6 @@
 import "./globe.css";
 import { useEffect, useRef } from "react";
-import type { Country } from "../countries";
+import type { Place } from "../countries";
 import { fetched } from "../ui/room";
 import { isStill } from "../ui/motion";
 import { globe, type Ball } from "./ball";
@@ -11,11 +11,11 @@ import light from "./pictures/globe/light.webp";
 import shine from "./pictures/globe/shine.webp";
 
 /** Where the pin goes: a place well inside the country, east and north. */
-const PINS: Record<Country, [east: number, north: number]> = {
+const PINS: Record<Place, [east: number, north: number]> = {
   Panama: [-80.2, 8.5], Colombia: [-73.2, 3.9], Nigeria: [8.1, 9.6], India: [79.2, 22.5], Argentina: [-65.3, -34.5], Australia: [134.5, -25.5], Bhutan: [90.4, 27.4],
   Brazil: [-53.1, -10.8], Canada: [-101, 57], France: [2.4, 46.6], Georgia: [43.5, 42.2], Germany: [10.4, 51.1], Indonesia: [113.9, -0.9], Israel: [34.9, 31], Japan: [138.2, 36.2],
   Pakistan: [69.3, 29.9], Philippines: [121.3, 16.6], Poland: [19.3, 52], Rwanda: [29.9, -2], Singapore: [103.8, 1.35], "South Africa": [23.5, -29.5],
-  "South Korea": [127.8, 36.4], Switzerland: [8.2, 46.8], Turkey: [34.6, 39.1], Ukraine: [31.2, 49], "United Kingdom": [-1.6, 52.6], Vietnam: [108.2, 14.2],
+  "South Korea": [127.8, 36.4], Switzerland: [8.2, 46.8], Turkey: [34.6, 39.1], Ukraine: [31.2, 49], "United Kingdom": [-1.6, 52.6], Vietnam: [108.2, 14.2], Mexico: [-102.4, 23.8],
 };
 const HOME = -30; // Before a country is named, the Atlantic with both its shores.
 const TURN_MS = 1700;
@@ -30,7 +30,7 @@ async function pixels(file: string): Promise<ImageData> {
 }
 
 /** The globe beside the tube. It turns to the country the money goes to, and a brass pin marks it. The slip names the country as well. */
-export function Globe({ to, still }: { to: Country | null; still: boolean }) {
+export function Globe({ to, still }: { to: Place | null; still: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null), pin = useRef<HTMLSpanElement>(null), turned = useRef(HOME), made = useRef<Promise<ReturnType<typeof globe>>>(undefined);
   useEffect(() => {
     let frame = 0, gone = false;

@@ -263,7 +263,7 @@ def test_a_hundred_pounds_is_money_here_and_weight_beside_gold(call, monkeypatch
     one.state.record_caller("a hundred pounds")
     assert one.policy.money.other == "asks" and one.policy.metal.at_hand and not one.policy.money.at_hand
     one.state.record_caller("change a hundred pounds into euros")
-    assert one.policy.money.at_hand and one.policy.metal.let_go
+    assert one.policy.money.at_hand and not one.policy.metal.at_hand
 
 
 # ---- Which dollars, and which pesos ----

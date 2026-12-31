@@ -53,11 +53,11 @@ export function Folded({ on }: { on: OnCounter | null }) {
   useEffect(() => () => document.querySelector(".paper")?.classList.remove("folded"), []);
 
   if (!folded || !paper || !on) return null;
-  const swapped = on.kind && on.kind !== "send_coin";
+  const swapped = on.kind && on.kind !== "send_coin" && !on.own;
   return createPortal(
     <button type="button" className="fold-line" aria-expanded={false} ref={line} onClick={unfold}>
       <span>
-        {swapped ? "Swapped" : <><b>Sent</b>{on.to ? ` to ${on.to.split(/\s+/)[0]}` : ""}, on its way, {formatArrival(on.eta, on.fromBank).replace("in about", "about").replace(/min$/, "minutes")}</>}
+        {on.own?.done ?? (swapped ? "Swapped" : <><b>Sent</b>{on.to ? ` to ${on.to.split(/\s+/)[0]}` : ""}, on its way, {formatArrival(on.eta, on.fromBank).replace("in about", "about").replace(/min$/, "minutes")}</>)}
       </span>
     </button>,
     paper,

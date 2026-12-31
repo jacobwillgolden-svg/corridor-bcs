@@ -1,0 +1,42 @@
+/* Foreign money on the counter and in the account. The measure on the counter is the hall's picture, 1920 by 1080. */
+
+/* The capitals that the figures' own cut of the letters lacks: "Mexican", "Indian", "Australian". Fetched only when one of them is cut into the stone. */
+@font-face {
+  font-family: Plate;
+  src: url("../fonts/plates.woff2?no-inline") format("woff2");
+  font-display: swap;
+}
+
+.stone-rate.own {
+  font-family: Gloock, Plate, var(--font);
+}
+
+/* A send: the same note goes over the marble, from their side to the other. Both places are one shear apart (Laid.tsx), so all of the way lies flat. */
+.piece.slides.here {
+  transition: opacity 0.5s var(--ease), transform 1.5s cubic-bezier(0.5, 0, 0.2, 1) 0.25s;
+}
+
+.dealt > picture > .piece.slides.here,
+.dealt > canvas.slides.here {
+  transition: transform 1.5s cubic-bezier(0.5, 0, 0.2, 1) 0.25s;
+}
+
+.hall.at-rest .piece.slides.here {
+  transition: none;
+}
+
+.wallet + .money-held {
+  margin-top: 2px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.money-none {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece.slides.here {
+    transition: none !important;
+  }
+}

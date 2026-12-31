@@ -66,6 +66,15 @@ def overhear(policy: PolicyEngine, text: str) -> None:
         policy.overheard = text
 
 
+def about(text: str) -> bool:
+    """For the desk with foreign money: whether it's about gold and silver, also where his ears wrote "several"."""
+    if not ON:
+        return False
+    from app.metals import ears
+
+    return ears.of_metal(text)
+
+
 # ---- For the money rules ----
 
 

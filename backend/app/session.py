@@ -359,6 +359,8 @@ class CallSession:
             )
             if metals.ON:
                 await self.transport.send_event(metals.EMPTY)
+            if currencies.ON:
+                await self.transport.send_event(currencies.EMPTY)
             self.log.add(self.call_id, "stage", {"stage": self.policy.stage})
             self._start(self._greet())
             browser = asyncio.create_task(self._from_browser())

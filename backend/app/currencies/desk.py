@@ -243,10 +243,10 @@ def _yes(state: CallState, desk: Desk) -> str:
         return _say(RAN_OUT, _ready(state, desk)[1])
     if "limit" in reason or "enough" in reason:
         return _refused(policy, desk, result)
-    if reason.startswith("changed amount") and desk.at_hand:
+    if reason.startswith("changed amount"):
         policy.discard_quotes()
         policy.dropped = None  # Got ready anew: they hear it all once more, and the next yes is about that and not about what was said before it.
-    return _say(NOT_HEARD if "played" in reason else CLEAR_YES, _ready(state, desk)[1])
+    return _say(NOT_HEARD if "played" in reason else CLEAR_YES, _ready(state, desk, prepared)[1])
 
 
 def _next(state: CallState, desk: Desk, told: str) -> str | None:
@@ -284,14 +284,14 @@ def _next(state: CallState, desk: Desk, told: str) -> str | None:
     return _say(told if told not in line else "", line)
 
 
-def _ready(state: CallState, desk: Desk) -> tuple[bool, str]:
-    """Quoted, got ready and read out, or why not. One that's still good is read out again as it is."""
+def _ready(state: CallState, desk: Desk, was: Any = None) -> tuple[bool, str]:
+    """Quoted, got ready and read out, or why not. One that's still good is read out again as it is. `was`: what they said yes to."""
     policy: MoneyRules = state.policy  # type: ignore[assignment]
     waits = policy.prepared
     if waits and is_money(waits) and not desk.changed and not policy._quote_expired(policy.payments.get_quote(waits.quote_id) or {"expires_at": 0}):
         result = _use(state, "prepare_transfer", quote_id=waits.quote_id, recipient_name=waits.recipient_name)
-    elif not desk.at_hand and waits and is_money(waits):
-        result = _use(state, TOOL, **_as_it_was(waits))
+    elif not desk.at_hand and (waits or was) and is_money(waits or was):
+        result = _use(state, TOOL, **_as_it_was(waits or was))
     else:
         result = _use(state, TOOL, **desk.arguments())
     if not result.get("allowed"):

@@ -6,5 +6,7 @@ export const CURRENCIES = {
   "South Korea": "won", Switzerland: "francs", Turkey: "lira", Ukraine: "hryvnias", "United Kingdom": "pounds", Vietnam: "dong",
 };
 export type Country = keyof typeof CURRENCIES;
+/** Mexico too: the desk sends nothing there, but its pesos can be held (currencies/money.ts). */
+export type Place = Country | "Mexico";
 
 export const countryFromName = (name: string): Country | null => (Object.hasOwn(CURRENCIES, name) ? (name as Country) : null);

@@ -141,6 +141,10 @@ const STEPS: Record<string, string> = {
   quote_metal: "Weigh it and look up the price",
   prepare_metal: "Prepare the trade",
   confirm_metal: "Make the trade",
+  look_up_currency: "Look up the rate",
+  quote_currency: "Look up the rate and the fee",
+  prepare_currency: "Prepare it",
+  confirm_currency: "Change or send it",
 };
 
 export function decisionFromTool(event: Record<string, unknown>): Decision {

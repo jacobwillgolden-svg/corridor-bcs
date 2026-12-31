@@ -20,7 +20,7 @@ function Source({ price }: { price: Price }) {
 
 /** A trade in metal in writing, on the same paper as a transfer: the weight as they said it and in grams, the price of a gram or an ounce, the fee, the sum,
  *  and what the account holds afterwards. */
-export function Slip({ said, state, usd }: { said: Said[]; state: QuoteState; usd: number | null }) {
+export function Slip({ said, state, usd, until }: { said: Said[]; state: QuoteState; usd: number | null; until: number | null }) {
   const { slip: trade, held } = deskAfter(said);
   if (!trade?.weight || !trade.metal) return null;
   const { metal, weight, buys, price, amount, fee, total } = trade, done = state === "sent";
@@ -45,6 +45,7 @@ export function Slip({ said, state, usd }: { said: Said[]; state: QuoteState; us
         </p>
       ) : (
         <dl className="quote-facts">
+          {state === "open" || state === "ready" ? <div className="quote-holds" key={`${until}`} aria-hidden="true" /> : null}
           {weight.unit === "gram" || done ? null : <div><dt>In grams</dt><dd>{exact}</dd></div>}
           {price ? (
             <div className="quote-rate">

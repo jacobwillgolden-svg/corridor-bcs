@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import { CURRENCIES, type Country } from "../countries";
+import { useRef, type ReactNode } from "react";
+import { CURRENCIES, type Country, type Place } from "../countries";
 import { PIECES } from "../pieces";
 import { formatRateNumber } from "../rates";
 import { useRoomy, useWide } from "../ui/motion";
@@ -30,6 +30,16 @@ export type OnCounter = {
   coin: string; fromCoin: string; // Without a kind it's dollars to another country, and there's no coin.
   state: "open" | "ready" | "sent" | "expired" | "held";
   to: string; eta: number; fromBank: boolean; // For the line that a phone's slip folds to.
+  own?: Own;
+};
+/** What lies there instead of all that, from a part of the page that knows it better, such as foreign money (currencies/Laid.tsx). */
+type Own = {
+  lay: (sun: boolean) => ReactNode;
+  papers: (readonly number[])[]; // Where a hand can bend it.
+  rate: string[] | null; // Both sides of it, or one line that says there's none.
+  names: ReactNode;
+  place: Place | null; // For the globe.
+  done: string | null; // What a phone's slip folds to. None: what it says of a transfer.
 };
 
 /** The part of the open drawer where the notes lie. */
@@ -50,11 +60,12 @@ function Layer({ files, top = 0, height = PICTURE.height, onHere }: { files: Sti
 
 /** The dollars beside the balance lie at the right of the counter, closer together. In a swap no dollars change hands. */
 const RIGHT = Object.fromEntries(Object.entries(places.at).filter(([name]) => name.endsWith("-right")).map(([name, at]) => [name.replace(/-right$/, ""), at as unknown as Note["at"]]));
-const besideCoin = (on: OnCounter) => (on.kind && on.kind !== "swap_coin" ? fan(on.dollars, 30, RIGHT) : []);
+const besideCoin = (on: OnCounter) => (on.kind && !on.own && on.kind !== "swap_coin" ? fan(on.dollars, 30, RIGHT) : []);
 
 /** Notes for dollars that go abroad, the banker's balance and one note for a coin. */
 function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
   const wide = useRoomy();
+  if (on.own) return on.own.lay(sun);
   if (on.kind) {
     const away = on.kind === "sell_coin" || on.kind === "swap_coin" ? on.fromCoin || on.coin : on.coin;
     return (
@@ -78,6 +89,7 @@ function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
 /** Where that paper lies: what a hand can bend. */
 function paperOf(on: OnCounter | null, onStone: boolean): (readonly number[])[] {
   if (!on) return [];
+  if (on.own) return on.own.papers;
   if (on.kind) return besideCoin(on).map(({ at }) => at);
   const other = on.country && OTHERS[on.country];
   return [...(onStone ? fan(on.dollars).map(({ at }) => at) : []), ...(other ? [other.at] : on.country && PIECES.draft ? [DRAFT_AT] : [])];
@@ -108,10 +120,11 @@ function Sun({ light, on }: { light: Light; on: OnCounter | null }) {
 
 /** "1 dollar = 3,421.98 pesos", cut into the stone. The slip says the same, with where it comes from. */
 function Rate({ on, light }: { on: OnCounter; light: Light }) {
-  const [one, worth] = on.kind ? [`1 ${on.coin}`, `$${formatRateNumber(on.rate)}`] : ["1 dollar", `${formatRateNumber(on.rate)} ${on.country ? CURRENCIES[on.country] : ""}`];
+  const [one, worth] = on.own ? on.own.rate ?? [] : on.kind ? [`1 ${on.coin}`, `$${formatRateNumber(on.rate)}`] : ["1 dollar", `${formatRateNumber(on.rate)} ${on.country ? CURRENCIES[on.country] : ""}`];
+  if (!one) return null;
   return (
-    <p className={`stone-rate${light === "rate" ? " lit" : ""}`} style={{ fontSize: Math.min(50, 1120 / (one.length + worth.length + 3)) }}>
-      {one} <i>=</i> {worth}
+    <p className={`stone-rate${on.own ? " own" : ""}${light === "rate" ? " lit" : ""}`} style={{ fontSize: Math.min(50, 1120 / (one.length + (worth ?? "").length + 3)) }}>
+      {one}{worth ? <> <i>=</i> {worth}</> : null}
     </p>
   );
 }
@@ -155,7 +168,7 @@ export function Counter({ onCall, here, gates, on, card, speaks, still, onHere }
         ) : null}
       </div>
       <div data-depth="phone" />
-      <div data-depth="globe">{PIECES.globe && roomy && onCall && (gates.known || on) ? <Globe to={on?.country ?? null} still={still} /> : null}</div>
+      <div data-depth="globe">{PIECES.globe && roomy && onCall && (gates.known || on) ? <Globe to={on?.own ? on.own.place : on?.country ?? null} still={still} /> : null}</div>
       <div data-depth="till">
         {register && onCall && (gates.known || on) ? (
           <div className={`till${till ? "" : " away"}`}>
@@ -178,6 +191,7 @@ export function Counter({ onCall, here, gates, on, card, speaks, still, onHere }
         <>
           <Folded on={on} />
           <GateNames gates={gates} />
+          {on?.own ? <p className="note-names">{on.own.names}</p> : null}
           {on && single.length ? <p className="note-names"><span /><Counted sum={on.dollars} notes={single} /></p> : null}
           {notes ? (
             <p className={`note-names${register ? " by-till" : ""}`}>

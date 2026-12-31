@@ -22,7 +22,7 @@ import { Printed } from "./note/Printed";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
 import { Below } from "./sections/Below";
-import { asTransfer, isMetal, toSay as metalToSay, useMetals } from "./metals/door";
+import { asTransfer, isNoStep, useHoldings } from "./holdings/holdings";
 import { CARD_WORD, PIECES } from "./pieces";
 import { useEndInView } from "./ui/follow";
 import { called, fetched, isUp, onThePhone } from "./ui/room";
@@ -232,9 +232,9 @@ export default function App() {
   const waits = stage === "readback" || stage === "awaiting_yes";
   const swap = isSwap(quote?.kind);
   const row = offered ? "offer" : waits && quoteLife === "expired" ? "again" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
-  const metals = useMetals(onCall), Metal = metals.rest, inMetal = isMetal(quote?.coin);
+  const holds = useHoldings(onCall, quote), { Metal, Foreign, inMetal, inForeign } = holds;
   const usual = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row].map((one) => (one.text === "Make it 300 dollars." && quote?.amount === 300 ? { label: "Make it $200", text: "Make it 200 dollars." } : one));
-  const toSay = metals.traded ? metalToSay(row, quote?.coin ?? "", quote?.kind === "sell_coin", mode === "live", usual) : usual;
+  const toSay = holds.toSay(row, mode === "live", usual);
   /** The last transfer once more: to whom it went, and not to whom it goes in an example. */
   const [last, setLast] = useState<Sent | null>(null); // Its slip stays on the counter after the call.
   const sum = !quote ? "" : quote.kind ? coins(quote.coinAmount, quote.coin) : money(quote.amount, "USD").replace(/\.00$/, "");
@@ -333,7 +333,7 @@ export default function App() {
     setQuote(null);
     setReady(null);
     setLast(null);
-    metals.forget();
+    holds.forget();
     setBalances(null);
     setBank(false);
     setOffered(false);
@@ -445,8 +445,8 @@ export default function App() {
           },
           tool: (told) => {
             if (told.type === "read_out") return setGates((now) => afterReadOut(now, told.heard === true));
-            metals.hears(told);
-            if (told.type === "metal") return;
+            holds.hears(told);
+            if (isNoStep(told)) return;
             const event = asTransfer(told);
             const name = String(event.name ?? "");
             const result = (event.result ?? {}) as Record<string, unknown>;
@@ -479,7 +479,7 @@ export default function App() {
             setGates((now) => afterTool(now, event));
           },
           dropped: () => {
-            metals.hears({ type: "dropped" });
+            holds.hears({ type: "dropped" });
             aYesSends.current = false;
             setQuote(null);
             setReady(null);
@@ -629,7 +629,7 @@ export default function App() {
   const newest = decisions.filter((step) => step.at > closedAt).at(-1);
   const refusal = newest?.decided === "refused" && !gates.stopped ? `Refused. ${newest.why}` : "";
   const gateNews = !onCall || gates === SHUT ? "" : refusal && !gates.ranOut ? refusal : `${gateWords(gates)} ${refusal}`.trim();
-  const wallet = known && balances ? <><Wallet balances={balances} bank={bank} />{Metal ? <Metal.Owned said={metals.said} /> : null}</> : null;
+  const wallet = known && balances ? <><Wallet balances={balances} bank={bank} />{Metal ? <Metal.Owned said={holds.metalSaid} /> : null}{Foreign ? <Foreign.Owned held={holds.desk?.held ?? null} /> : null}</> : null;
 
   return (
     <div className="page">
@@ -664,9 +664,9 @@ export default function App() {
         tabIndex={-1}
         ref={heroSection}
       >
-        <Hall onCall={onCall} gates={gates} on={inMetal ? null : onCounter} card={card} speaks={callState === "speaking"} swings={swings} onClocks={showClocks} />
+        <Hall onCall={onCall} gates={gates} on={inMetal ? null : inForeign ? holds.onTheCounter(quoteState) : onCounter} card={card} speaks={callState === "speaking"} swings={swings} onClocks={showClocks} />
         <div className="hero-shade" />
-        {Metal && onCall ? <Metal.Scale said={metals.said} gates={gates} state={quoteState} still={!swings} busy={!!quote && !inMetal} /> : null}
+        {Metal && onCall ? <Metal.Scale said={holds.metalSaid} gates={gates} state={quoteState} still={!swings} busy={!!quote && !inMetal} /> : null}
         {!onCall ? (
           <div className="hero-copy">
             <h1 id="hero-heading">
@@ -762,7 +762,7 @@ export default function App() {
             <div className="paper" ref={paperRef}>
               <p className={`gate-line${gates.stopped || gates.ranOut || gates.held ? " gate-stop" : ""}`}>{gateWords(gates)}</p>
               {known ? null : <CallerCard small={quote !== null} />}
-              {quote && inMetal && Metal ? <Metal.Slip said={metals.said} state={quoteState} usd={balances?.USD ?? null} /> : quote ? <QuoteCard quote={quote} state={quoteState} ready={ready} onAmount={changeAmount} account={quoteState === "sent" || offered ? null : wallet} /> : null}
+              {quote && inMetal && Metal ? <Metal.Slip said={holds.metalSaid} state={quoteState} usd={balances?.USD ?? null} until={quote.expiresAt} /> : inForeign && Foreign && holds.desk?.trade ? <Foreign.Slip trade={holds.desk.trade} held={holds.desk.held} state={quoteState} usd={balances?.USD ?? null} /> : quote ? <QuoteCard quote={quote} state={quoteState} ready={ready} onAmount={changeAmount} account={quoteState === "sent" || offered ? null : wallet} /> : null}
               {!quote || offered || quoteState === "sent" ? wallet : null}
             </div>
             <Printed paper={paperRef} note={noteRef} still={!swings} sent={quoteState === "sent"} stands={!!said && callState === "listening"} />

@@ -67,8 +67,10 @@ class MoneyRules(PolicyEngine):
         raw, self.heard_raw = self.heard_raw or text, ""
         since, trade = self.known_since, self._open_money()
         waiting, scale = bool(self.prepared) and is_money(self.prepared), getattr(self, "metal", None)
-        self.money.hear(raw, self.line, self._their_numbers(), self.in_the_purse() if self.verified else None, waiting=waiting, elsewhere=self.about, known=self.verified, weighing=bool(scale and (scale.at_hand or self.prepared and metals.is_metal(self.prepared))))
-        self.not_ours = self.money.that_one  # The desk with gold leaves that sentence alone.
+        weighing = bool(scale and (scale.at_hand or self.prepared and metals.is_metal(self.prepared)))
+        self.money.hear(raw, self.line, self._their_numbers(), self.in_the_purse() if self.verified else None, waiting=waiting, elsewhere=self.about, known=self.verified, weighing=weighing)
+        instead = weighing and self.money.at_hand and self.money.changed  # "Change some dollars into euros", with gold on the table: they don't want the gold any more.
+        self.not_ours = self.money.that_one or instead  # The desk with gold leaves that sentence alone.
         said_ = text
         if waiting and _A_YES.search(text):
             said_ = _CHANGE_IT.sub("exchange ", text)  # "Yes, change it", to "Shall I exchange it?" By the desk's rules "change it" would mean that it's wrong.
@@ -76,6 +78,11 @@ class MoneyRules(PolicyEngine):
         super().record_caller_turn(said_)
         if self.known_since != since:
             self.money.hear(raw, "", set(), None, known=False)  # What the last one wanted isn't theirs.
+        if instead and scale:
+            scale.clear()
+            scale.forget_said()
+            if self.prepared and metals.is_metal(self.prepared) or metals.is_metal(self.current_quote or {}):
+                self.discard_quotes()  # So a "go ahead" to his next question can't buy it.
         if self.about == "money":
             self.domestic = False
         back = any(part.back for part in self.money.heard.parts)  # "Change it back", and it isn't changed yet. That's a no.
