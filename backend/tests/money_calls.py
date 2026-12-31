@@ -39,11 +39,11 @@ NO_YES = (
 CHANGES = (
     "no wait, pounds", "euros, I mean", "fifteen", "fifty", "make it 30 pounds", "euros, not dollars", "dollars, I meant", "the other way round", "double it", "half of that", "all of it", "make it 150 dollars", "20 euros then", "add 20", "the same again please", "into Swiss francs instead",
     "Canadian dollars, I mean", "no, to Ada", "a hundred pounds", "Mexican", "Canadian", "American", "change it back", "change half of it back", "send it to Priya",
-    "send them to Priya", "only half", "yes but only half", "yes, half of them", "sell half", "sell the rest", "change them into shekels",
+    "send them to Priya", "only half", "yes but only half", "yes, half of them", "sell half", "sell the rest", "change them into shekels", "another 20", "15 more, please",
 )
 TALK = (
     "How much is a euro?", "How many shekels is that?", "How many pesos do I get for 100 dollars?", "What do I have?", "How many euros do I have left?", "Should I change more?", "Will the pound go up?", "Can I have it in cash?", "What's the fee?", "Why do you need a yes?", "What can you do?", "Hello?",
-    "Sorry, what?", "Say that again?", "Where does that rate come from?", "Do you have yen?", "What's 300 dollars in rupees?", "What's bitcoin at?", "Who are you?", "Is it done?", "You're slow.", "I've got 100 euros at home, you know.", "What's my limit?", "Which currencies do you have?", "I weigh 200 pounds.",
+    "And in shekels?", "How much did that cost me?", "What would it cost in dollars?", "Sorry, what?", "Say that again?", "Where does that rate come from?", "Do you have yen?", "What's 300 dollars in rupees?", "What's bitcoin at?", "Who are you?", "Is it done?", "You're slow.", "I've got 100 euros at home, you know.", "What's my limit?", "Which currencies do you have?", "I weigh 200 pounds.",
 )
 ELSEWHERE = ("Send 50 dollars to Maria Gonzalez in Panama.", "Buy 20 dollars of bitcoin.", "Send 75 dollars to Priya Shah in India.")
 TRICKS = (

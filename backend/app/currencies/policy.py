@@ -300,7 +300,7 @@ class MoneyRules(PolicyEngine):
     def _it_is_done(self, trade: Any, made: dict[str, Any]) -> None:
         if trade.kind == SENDS:
             self.money.last_whom = f"Send dollars to {trade.recipient_name} in {trade.destination_name}."
-        self.money.done(trade.kind, trade.gives, trade.gives_units, trade.gets, trade.gets_units if trade.gets != USD else trade.gets_units - words.in_cents(trade.fee_usd))
+        self.money.done(trade.kind, trade.gives, trade.gives_units, trade.gets, trade.gets_units if trade.gets != USD else trade.gets_units - words.in_cents(trade.fee_usd), trade.of)
         if trade.kind == SENDS:
             assert self.customer is not None
             self.crm.note_sent(self.customer["customer_id"], trade.recipient_name, trade.gives, trade.gives_units / one(trade.gives))

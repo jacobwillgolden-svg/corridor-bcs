@@ -415,6 +415,7 @@ _SOURCE = re.compile(r"\b(?:where|who)\b[^.?!]*\b(?:rate|price|figure)s?\b[^.?!]
 _RATE = re.compile(
     rf"\bhow (?:many|much)\b(?! (?:do|did|does|will) (?:i|you|we|it) (?:have to|need to) )|\bwhat(?:'s| is| are| does| do| would|'d)\b[^.?!]*(?:{MARK}|\bworth\b|\brate\b)|\b(?:exchange )?rates?\b|\bworth\b|\bwhat (?:do|would|will|can) i get\b|\b(?:trading|going) (?:at|for)\b|\bhow(?:'s| is) the {MARK}", _I
 )
+_AND_IN = re.compile(rf"\W*(?:(?:and|so|ok|okay|what|how|about|or)\W+)*in {MARK}\s*\?\W*", _I)  # "And in shekels?"
 _HOW_LONG = re.compile(r"\bhow (?:long|soon|fast|quick\w*)\b|\bwhen (?:will|is|does|do|can)\b", _I)
 _QUESTION = re.compile(r"\?\W*$|^\W*(?:(?:so|and|but|oh|ok|okay|well|then|hi|hello|yes|no|sorry|wait|please|tell me)\W+)*(?:what|how|which|who|where|when|why|is|are|does|do i|do you|did|will|would|should|am i|have i|have you)\b", _I)
 _IF = re.compile(r"\b(?:if|suppose|say|imagine|when) (?:i|we)\b", _I)
@@ -448,7 +449,7 @@ def _asks(text: str, named: list[Mention], at_work: bool, recent: bool) -> str:
         return "which"
     if (foreign or at_work or recent) and _FEE_OF_IT.search(text):
         return "fee"
-    if foreign and _RATE.search(text) or (at_work or recent) and re.search(r"\brates?\b", text, _I) and _RATE.search(text) and not coins.talk(text):
+    if foreign and _AND_IN.fullmatch(text) or foreign and _RATE.search(text) or (at_work or recent) and re.search(r"\brates?\b", text, _I) and _RATE.search(text) and not coins.talk(text):
         return "fee" if _FEE.search(text) and not foreign else "rate"
     if (at_work or recent or foreign) and _FEE.search(text) and question:
         return "fee"
@@ -465,7 +466,7 @@ def _to_convert(text: str, named: list[Mention]) -> tuple[Decimal | None, str, s
         other = next((one.code for one in named if one.code != counted.code), "")
         return counted.number, counted.code, other
     wanted = re.search(rf"\bhow (?:many|much)(?: of)?(?: my| the)? ({MARK})", text, _I)
-    if IT.search(text) or re.search(r"\b(?:would|will|do|can) i (?:get|have|receive)\b", text, _I):
+    if IT.search(text) or _AND_IN.fullmatch(text) or re.search(r"\b(?:would|will|do|can) i (?:get|have|receive)\b", text, _I):
         return None, "", _from_mark(wanted[1]) if wanted else named[-1].code
     if wanted and len(named) > 1:
         return Decimal(1), next(one.code for one in named if one.code != _from_mark(wanted[1])) if len({one.code for one in named}) > 1 else named[0].code, _from_mark(wanted[1])

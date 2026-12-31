@@ -26,8 +26,9 @@ _ELSEWHERE = re.compile(  # What the script, or the model, has an answer to.
     r"\b(?:pay-?\d|payment|contacts?|person|human|manager|supervisor|agent|bye|goodbye|hang up|that's (?:all|it)|who are you|are you (?:a|an|real|human)|limits?|scam)\b", _I
 )
 _A_MOMENT = re.compile(r"\W*(?:(?:um+|uh+|well|okay|ok|please|just|sorry|no|oh)\W+)*(?:let me think(?: about (?:it|that))?|(?:just )?(?:one|a) (?:moment|second|sec|minute)|give me (?:a|one) (?:moment|second|sec|minute)|hold on|hang on|wait)(?:\W+(?:please|a (?:moment|second|sec|minute)|one (?:moment|second|sec|minute)|let me think(?: about (?:it|that))?))*\W*", _I)
+_IN_DOLLARS = re.compile(r"\b(?:cost|costs|cheaper|price|pay|be)\b[^.?!]*\b(?:in|from|out of|with)(?: my| US)* dollars\b[^.!]*\?|\b(?:which|what)(?: one| way)?(?: is|'s) (?:the )?cheaper\b", _I)
 _IS_IT_DONE = re.compile(r"\b(?:is|was|has) (?:it|that|this)(?: been)?(?: all)? (?:done|exchanged|changed|sent|through|gone(?: through)?|settled)\b|\b(?:did|have) you (?:already |just )?(?:change|changed|exchange|exchanged|send|sent|do|done) (?:it|that)\b", _I)
-_WHAT_WAS_IT = re.compile(r"\b(?:how much|what) (?:did|have) i (?:just )?(?:pay|paid|spend|spent|get|got|change|changed|send|sent)\b|\b(?:how much|what) (?:did|was) (?:it|that)(?: all)?(?: cost)?\b(?=\W*(?:$|in|all|altogether|with))", _I)
+_WHAT_WAS_IT = re.compile(r"\b(?:how much|what) (?:did|have) i (?:just )?(?:pay|paid|spend|spent|get|got|change|changed|send|sent)\b|\b(?:how much|what) (?:did|was) (?:it|that)(?: all)?(?: cost)?(?: me)?\b(?=\W*(?:$|in|all|altogether|with))", _I)
 _NAMES_WHOM = re.compile(r"(?:first and last name|last name|who is it going to|which country|say your .* name)", _I)
 _ONLY_A_CURRENCY = re.compile(rf"\W*({ears.MARK})\W*", _I)
 
@@ -179,6 +180,8 @@ def _tells(state: CallState, desk: Desk, text: str) -> str:
     if heard.asks == "how":
         eta = (policy.current_quote or {}).get("eta_minutes") if desk.kind == SENDS else 0
         return f"It takes about {eta} minutes." if eta else "It's done as soon as you say yes." if desk.kind == EXCHANGE else ""
+    if _IN_DOLLARS.search(text) and (quote := policy.current_quote) and quote.get("kind") == SENDS:
+        return policy._which_way(quote)
     if _IS_IT_DONE.search(text) and (desk.at_hand or policy.prepared):
         return "Nothing has moved yet."
     return ""

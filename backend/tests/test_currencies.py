@@ -862,6 +862,36 @@ def test_a_currency_he_doesnt_have_puts_the_old_one_away(call):
     assert not call.moved and not call.policy.prepared
 
 
+@pytest.mark.parametrize("before, text, gives, gets", [
+    (["Buy 500 pounds.", "Yes."], "Another 100.", "$133.34", "100 pounds"), (["Buy 500 pounds.", "Yes."], "Another 50 dollars.", "$50", "37.50 pounds"), (["Sell 50 pounds.", "Yes."], "20 more, please.", "20 pounds", "$26.66"), (["Change 150 dollars into euros.", "Yes."], "Another 40.", "$40", "34.40 euros"),
+    (["How much are 100 euros worth?", "And in shekels?"], "OK sell them.", "100 euros", "$116.27"),
+])
+def test_another_one_of_the_same(before, text, gives, gets, call):
+    call = call()
+    for each in before:
+        call.says(each)
+    line = call.says(text)
+    assert (call.policy.prepared.gives_said, call.policy.prepared.gets_said) == (gives, gets), line
+
+
+def test_and_in_shekels(call):
+    call = call()
+    call.says("How much are 100 euros worth?")
+    assert call.says("And in shekels?") == "100 euros is 401.16 shekels right now, before the fee."
+    call.says("Buy 100 pounds.")
+    call.says("Yes.")
+    assert call.says("How much did that cost me?") == "$133.34 for 100 pounds, and the fee was $0.67."
+
+
+def test_what_they_send_instead_of_an_offer_is_all_they_send(call):
+    """He offers to buy what is short, and they send less. What he had offered doesn't come up again."""
+    call = call()
+    assert "I can buy 260 euros" in call.says("Send Priya 900 euros.")
+    assert "send 100 euros to Priya Shah" in call.says("Send 100 then.")
+    assert call.says("What would it cost in dollars?").startswith("Your euros are the cheaper way: $0.35 to send")
+    assert call.says("Yes.").endswith("Anything else?") and len(call.moved) == 1 and not call.policy.money.later
+
+
 def test_with_two_of_them_spoken_of_he_doesnt_pick_one(call):
     call = call()
     assert call.says("How many euros and pounds do I have?") == "You have 640 euros and 180 pounds."

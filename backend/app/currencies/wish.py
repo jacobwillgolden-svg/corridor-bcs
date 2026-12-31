@@ -23,6 +23,7 @@ _ASKED_MUCH = re.compile(r"\bhow (?:much|many)\b|\bwhat amount\b|\bexact amount\
 _OFF = re.compile(r"\b(?:cancel|never ?mind|nvm|forget (?:about )?(?:it|that|the whole thing)|leave it|changed my mind|scratch that|(?:don't|do not) (?:change|exchange|send|do) (?:it|that|anything|any)|not interested|nothing(?=\W*$))\b", _I)
 _TO_THEM = re.compile(r"\b(?:her|him|them|again|another|the same|more)\b", _I)
 _ONLY_A_SUM = re.compile(rf"\W*(?:(?:just|about|yes|no|ok|okay|um+|uh+|hi|hello|please)\W+)*(?:\d[\d,]*(?:\.\d+)?) {ears.MARK}(?:\W+(?:please|then|now|thanks?))*\W*", _I)
+_ANOTHER = re.compile(rf"\W*(?:(?:and|yes|yeah|ok|okay|now|then|give me|i want|i'd like)\W+)*(?:another ({ears._NUMBER})|({ears._NUMBER}) more)(?:\W+(?:please|then|now|too))*\W*", _I)
 _WHAT_IS_LEFT = re.compile(r"\b(?:rest|remainder|remaining|other half|what's left)\b", _I)
 _COINS_OR_METAL = re.compile(r"\b(?:gold|silver|troy|ounces?|grams?)\b", _I)
 
@@ -36,6 +37,7 @@ class Done:
     gives_units: int
     gets: str
     gets_units: int
+    of: str = "gives"  # The side they had named an amount of, for "another 100".
 
 
 @dataclass
@@ -118,13 +120,18 @@ class Desk:
             heard.parts = [Part(verb=CHANGE, gives=done.gives, gets=done.gets, number=Decimal(done.gives_units) / one(done.gives), of="gives", of_code=done.gives)]
         if heard.asks == "rate" and heard.convert and heard.convert[0] and (many := units(heard.convert[0], heard.convert[1] if heard.convert[1] not in FAMILIES else USD)):
             self.asked_about = (many, USD if heard.convert[1] == DOLLARS else heard.convert[1]) if heard.convert[1] in (*HELD, USD, DOLLARS) else None
+        if heard.asks == "held":
+            self.asked_about = None
         if not heard.also:
-            if held is not None and self.offered and self._agrees_to_the_offer(heard.text):
+            agreed, offered = held is not None and self.offered and self._agrees_to_the_offer(heard.text), self.offered
+            if agreed:
                 heard.parts = ears.hear(self.offered).parts
             for part in heard.parts:
                 self._take(part, held, elsewhere)
             if heard.parts:
                 self.offered = ""
+            if offered and not agreed and self.kind == SENDS and self.changed_since(before):
+                self.later = ""  # "Then send 80." What he'd have bought the rest for isn't wanted any more.
         self.later = heard.later or self.later
         self.asks_what = self.sum_now
         self.settle(held)
@@ -139,8 +146,16 @@ class Desk:
     def _of_that_one(self, heard: Heard, spoke_of: tuple[str, ...]) -> bool:
         """"How many pounds do I have?" "Sell half." With one foreign currency in their sentence before, or one just bought, that's the one they mean."""
         foreign, done = {code for code in spoke_of if code != USD}, self.last_done
+        if not heard.parts and (more := _ANOTHER.fullmatch(heard.text)):
+            heard.parts = [Part(number=Decimal((more[1] or more[2]).replace(",", "")), more=True)]
         part = heard.parts[0] if len(heard.parts) == 1 else Part()
-        if part.verb not in (SELL, CHANGE) or part.gives or part.loose or part.back or part.turn or part.number is not None or _COINS_OR_METAL.search(heard.text) or coins.talk(heard.text):
+        if part.more and part.number is not None and not (part.verb or part.sends or part.gives or part.gets) and done and done.kind == EXCHANGE:  # "Another 100."
+            side = done.of if not part.loose else next((side for side in ("gives", "gets") if (code := getattr(done, side)) == part.loose or part.loose in FAMILIES and code in FAMILIES[part.loose]), "")
+            if side:
+                part.verb, part.gives, part.gets, part.of, part.loose, part.more = CHANGE, done.gives, done.gets, side, "", False
+                part.of_code = getattr(done, side)
+            return bool(side)
+        if self.asked_about and part.it and part.share is None or part.verb not in (SELL, CHANGE) or part.gives or part.loose or part.back or part.turn or part.number is not None or _COINS_OR_METAL.search(heard.text) or coins.talk(heard.text):
             return False
         if len(foreign) == 1 and part.gets not in foreign and (part.share is not None or part.it):
             part.gives = foreign.pop()
@@ -170,6 +185,8 @@ class Desk:
             return "wants" if ears.verb_of(text) else "asks"
         if coins.talk(text) and not self.offered:
             return "wants" if coins.asked_for(text) else "asks"
+        if self.at_hand and self.kind == SENDS and heard.parts and not any(part.gives or part.gets or part.loose for part in heard.parts):
+            return ""  # "Send 100 then", with 200 euros to Priya on the table.
         if any(part.sends for part in heard.parts) and not any(part.it and not part.gives and (self.last_done or self.at_hand or self.asks_what) for part in heard.parts) and not self._may_be_either(held) and not (self.recent and self._once_more(heard)):
             return "wants"
         if heard.wish and not self.at_hand and not self._begins(heard):
@@ -443,6 +460,9 @@ class Desk:
 
     # ---- Housekeeping ----
 
+    def changed_since(self, before: tuple[Any, ...]) -> bool:
+        return self._what() != before
+
     def _what(self) -> tuple[Any, ...]:
         whom = self.recipient() if self.kind == SENDS and self.at_hand else ()
         return self.kind, self.gives, self.gets, self.number, self.of, self.share, self.worth, self.from_dollars, self.rough, self.bad, self.which_side, whom
@@ -476,9 +496,9 @@ class Desk:
     def forget_said(self) -> None:
         self.said_sums = set()
 
-    def done(self, kind: str, gives: str, gives_units: int, gets: str, gets_units: int) -> None:
+    def done(self, kind: str, gives: str, gives_units: int, gets: str, gets_units: int, of: str = "gives") -> None:
         later = self.later
-        self.last_done = Done(kind, gives, gives_units, gets, gets_units)
+        self.last_done = Done(kind, gives, gives_units, gets, gets_units, of)
         self.spoken_of = (gets_units, gets) if gets else (gives_units, gives)
         self.asked_about = None
         self.told |= {(gives_units, gives), (gets_units, gets)}
