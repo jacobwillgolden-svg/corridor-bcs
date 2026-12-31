@@ -1026,6 +1026,8 @@ def test_the_page_hears_what_is_counted_as_soon_as_it_is_said(call):
     assert page.counting(one.policy)["gets"]["code"] == "GBP"
     one.state.record_caller("send Priya half my euros")
     assert page.counting(one.policy) == {"type": "currency", "doing": "counting", "direction": "send", "gives": {"code": "EUR", "amount": 320.0, "said": "320 euros"}, "gets": None, "to": "Priya"}
+    one.state.record_caller("never mind")
+    assert page.counting(one.policy) == {"type": "currency", "doing": "nothing"}
     other = riley(call)
     other.state.record_caller("change 50 dollars into euros")
     assert page.counting(other.policy)["gives"] == {"code": None, "could_be": ["USD", "CAD", "AUD"], "amount": 50.0, "said": "50 dollars"}

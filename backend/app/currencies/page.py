@@ -47,7 +47,7 @@ def counting(policy: PolicyEngine) -> dict[str, Any] | None:
     if not isinstance(policy, MoneyRules):
         return None
     desk, now = policy.money, None
-    if desk.at_hand:
+    if desk.at_hand and not desk.let_go:  # "Never mind" clears the counter at once.
         many = desk.many()
         amount = None if many is None else float(desk.number or 0)
         if desk.share is not None and desk.gives in ALL and policy.verified:
