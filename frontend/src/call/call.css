@@ -333,8 +333,8 @@
   }
 }
 
-/* A phone on its side has room for one line of it. */
-@media (max-width: 899px) and (max-height: 500px) {
+/* A low phone has room for one line of it: more would push the words below it onto the telephone's dial. */
+@media (max-width: 899px) and (max-height: 740px) {
   .hero-copy > .paper.kept {
     display: flex;
     align-items: baseline;
