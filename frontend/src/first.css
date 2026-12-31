@@ -252,8 +252,19 @@ a:focus-visible {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
   margin: 0;
   font-size: 0.85rem;
+}
+
+.brand::before {
+  content: "";
+  width: 1.7em;
+  height: 1.7em;
+  margin: -0.4em 0;
+  background: url("/telephone.svg");
 }
 
 .top-note,
