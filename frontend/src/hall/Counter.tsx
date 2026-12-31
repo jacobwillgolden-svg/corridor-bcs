@@ -11,7 +11,7 @@ import { light as lightOf, type Gates, type Light } from "./gates";
 import { Draft } from "./Draft";
 import { Folded } from "./Folded";
 import { Globe } from "./Globe";
-import { IdCard, type Customer, type Where } from "./IdCard";
+import { Cards, type Customer, type Where } from "./IdCard";
 import { counted, dollarName, fan, IN_FRONT, inDrawer, OTHERS, type Note } from "./notes";
 import { Piece } from "./Piece";
 import places from "./places.json";
@@ -154,7 +154,7 @@ export function Counter({ onCall, here, gates, on, card, speaks, still, onHere }
           </div>
         ) : null}
       </div>
-      <div data-depth="card">{onCall && PIECES.card ? <IdCard {...card} phone={!wide} still={still} /> : null}</div>
+      <div data-depth="card">{onCall && PIECES.card ? <Cards {...card} phone={!wide} still={still} /> : null}</div>
       <div data-depth="tube">
         <div className="glass" />
         {onCall ? <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} /> : null}

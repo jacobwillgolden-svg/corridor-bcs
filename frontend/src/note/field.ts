@@ -1,6 +1,6 @@
 /** Engraved lines on an elastic skin. The cursor pushes the skin up, and it answers as a drumhead does: a crest ahead of a fast stroke, a
  *  wake that rings out behind it, a ring where it is tapped. The waves of the banknote are the skin's contour lines, so they close into
- *  rings round the cursor. Other lines (a rosette, the ridges of a fingerprint) are pushed aside by its slope. */
+ *  rings round the cursor. Other lines (a rosette, the ribbons on a card) are pushed aside by its slope. */
 
 export type Ink = readonly [r: number, g: number, b: number, alpha: number];
 export type Line = {
@@ -10,14 +10,23 @@ export type Line = {
   /** How far the skin pushes it, and how much it wanders by itself, from 0 to 1. */
   bend: number;
   drift: number;
+  when?: When;
 };
+/** On a foil: at which turn it is seen best, from -1 to 1, and how far from there it has gone. Without it, it is always there. */
+export type When = readonly [turn: number, reach: number];
 /** A family of waves over the whole field, `every` px apart. Each sway is [height, length along, length across, speed]. */
 export type Waves = { every: number; width: number; ink: Ink; tilt: number; sways: [Sway, Sway, Sway] };
+/** Other waves that come up as the foil turns. */
+export type Turned = { waves: [Waves, Waves]; when: When };
 type Sway = readonly [height: number, along: number, across: number, speed: number];
 /** Where small print stands: the lines get paler by `strength`, and nothing shows where that begins. */
 export type Calm = { x: number; y: number; width: number; height: number; strength: number };
 /** `mouth` is where a voice comes out of the field. */
-export type FieldLook = { lines: Line[]; waves?: [Waves, Waves]; mouth?: readonly [x: number, y: number]; width: number; height: number };
+export type FieldLook = {
+  lines: Line[]; waves?: [Waves, Waves]; mouth?: readonly [x: number, y: number]; width: number; height: number;
+  /** The waves by the turn, in place of `waves`; the foil's four colours, and how far the inks run into them; and how much the lines catch the light. */
+  turned?: Turned[]; hues?: readonly (readonly [number, number, number])[]; foil?: number; gleam?: number;
+};
 
 export const CELL = 5; // The skin is worked out every 5 px.
 const FAST = 250; // How fast a wave runs, in px a second. A quicker stroke has its crest ahead of it.
@@ -28,12 +37,19 @@ const PUSH = 25000;
 
 const SKIN = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D skin; uniform vec2 size, cells; uniform float dots, time;
+uniform sampler2D skin; uniform vec2 size, cells, shine; uniform float dots, time, turn; uniform vec3 hues[4]; // shine: foil, gleam
+float seen(vec2 when, vec2 p) { return when.y > 0. ? 1. - smoothstep(0., 1., abs(turn + (p.x / size.x - .5) * .5 - when.x) / when.y) : 1.; }
+vec3 lit(vec3 ink, vec2 p) { // The foil's colours run along with the turn, and a band of light crosses it.
+  vec2 q = p / size; float t = fract(q.x * .7 + q.y * .45 + turn * .8) * 4.; int i = int(t);
+  float band = (q.x - .5 + (q.y - .5) * .45 - turn * .75 - .22) / .13;
+  return mix(mix(ink, mix(hues[i & 3], hues[(i + 1) & 3], smoothstep(0., 1., t - float(i))), shine.x), vec3(1., .95, .8), shine.y * exp(-band * band));
+}
 float up(vec2 cell) { return textureLod(skin, (cell + .5) / cells, 0.).r; }`;
 const LINE_VERTEX = `${SKIN}
 layout(location=0) in vec4 at; // place and direction
 layout(location=1) in vec4 how; // side, width, bend, drift
 layout(location=2) in vec4 ink;
+layout(location=3) in vec2 when;
 out float off, wide; out vec2 place; out vec4 color;
 vec2 slope(vec2 p) { p /= ${CELL}.; return vec2(up(p + vec2(1, 0)) - up(p - vec2(1, 0)), up(p + vec2(0, 1)) - up(p - vec2(0, 1))) / ${2 * CELL}.; }
 vec2 moved(vec2 p) {
@@ -45,7 +61,7 @@ void main() {
   vec2 ahead = moved(at.xy + at.zw), behind = moved(at.xy - at.zw), p = moved(at.xy), way = normalize(ahead - behind + 1e-5);
   float steep = min(length(slope(at.xy)), 1.5) * how.z, w = how.y * (1. + .4 * steep) * dots;
   wide = max(w, 1.2); off = how.x * (wide * .5 + 1.); place = p;
-  color = vec4(ink.rgb, min(ink.a * min(w / wide, 1.) * (1. + .35 * steep), 1.));
+  color = vec4(lit(ink.rgb, at.xy), min(ink.a * min(w / wide, 1.) * (1. + .35 * steep), 1.) * seen(when, at.xy));
   p += vec2(-way.y, way.x) * off / dots;
   gl_Position = vec4(p / size * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
 }`;
@@ -59,7 +75,7 @@ out vec2 place;
 void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); place = c * size; gl_Position = vec4(c * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }`;
 const WAVE_FRAGMENT = `${SKIN}
 ${CALM}
-uniform vec4 inks[2], sways[6]; uniform vec3 shape[2]; // every, width, tilt
+uniform vec4 inks[2], sways[6]; uniform vec3 shape[2]; uniform vec2 when; // shape: every, width, tilt
 in vec2 place; out vec4 o;
 float smoothUp(vec2 p) { // Between the cells it is round, or the lines would have corners.
   vec2 q = p / ${CELL}., i = floor(q), f = q - i, f2 = f * f, f3 = f2 * f;
@@ -67,7 +83,8 @@ float smoothUp(vec2 p) { // Between the cells it is round, or the lines would ha
   return g0.y * (g0.x * up(s) + g1.x * up(vec2(t.x, s.y))) + g1.y * (g0.x * up(vec2(s.x, t.y)) + g1.x * up(t));
 }
 void main() {
-  float high = smoothUp(place), light = pale(place);
+  float high = smoothUp(place), light = pale(place), here = seen(when, place);
+  if (here < .004) discard;
   vec2 lean = vec2(dFdx(high), dFdy(high)) * dots; float steep = min(length(lean), 1.6);
   o = vec4(0.);
   for (int i = 0; i < 2; i++) {
@@ -78,24 +95,24 @@ void main() {
     float away = (.5 - abs(fract(h / every) - .5)) * every / max(grade, .2);
     float line = clamp((width * .5 - away) * dots + .5, 0., 1.) * min(width * dots, 1.);
     line = mix(line, min(width * grade / every, 1.), smoothstep(.55, 1., grade / every / dots * 2.)); // Closer than pixels, they're a tone.
-    float a = min(inks[i].a * (1. + .3 * steep), 1.) * line * light;
-    o = vec4(inks[i].rgb * a, a) + o * (1. - a);
+    float a = min(inks[i].a * (1. + .3 * steep), 1.) * line * light * here;
+    o = vec4(lit(inks[i].rgb, place) * a, a) + o * (1. - a);
   }
-  o *= min(1., mix(1., .4, min(1., (1. - light) * 1.7)) / max(o.a, .001)); // Under small print a crest that is all ink stays readable.
+  o *= min(1., mix(1., .4, min(1., (1. - light) * 1.7)) * here / max(o.a, .001)); // Under small print a crest that is all ink stays readable.
 }`;
 
 /** Two corners for each point, and two triangles from one point to the next. */
 function laidOut(lines: Line[]): { corners: Float32Array; order: Uint32Array } {
   const many = lines.reduce((all, { points }) => all + points.length, 0);
-  const corners = new Float32Array(many * 24), order = new Uint32Array(Math.max(0, many - lines.length) * 6);
+  const corners = new Float32Array(many * 28), order = new Uint32Array(Math.max(0, many - lines.length) * 6);
   let c = 0, o = 0, n = 0;
-  for (const { points, ink, bend, drift } of lines) {
+  for (const { points, ink, bend, drift, when = [0, 0] } of lines) {
     points.forEach(([x, y, width, own], i) => {
       const [ax, ay] = points[Math.max(0, i - 1)], [bx, by] = points[Math.min(points.length - 1, i + 1)];
       const length = Math.hypot(bx - ax, by - ay) || 1;
       for (const side of [-1, 1]) {
-        corners.set([x, y, (bx - ax) / length, (by - ay) / length, side, width, bend, drift, ...(own ?? ink)], c);
-        c += 12;
+        corners.set([x, y, (bx - ax) / length, (by - ay) / length, side, width, bend, drift, ...(own ?? ink), ...when], c);
+        c += 14;
       }
       if (i) {
         order.set([n - 2, n - 1, n, n - 1, n + 1, n], o);
@@ -158,7 +175,7 @@ export type Field = {
   tap: (x: number, y: number) => void;
   /** One wave runs through from left to right. */
   wave: () => void;
-  set: (what: { voice?: number; calm?: Calm[]; still?: boolean }) => void;
+  set: (what: { voice?: number; calm?: Calm[]; still?: boolean; turn?: number }) => void;
   dispose: () => void;
 };
 
@@ -180,18 +197,19 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
       return null;
     }
     gl.useProgram(program);
-    const at = (name: string) => gl.getUniformLocation(program, name);
+    const places = new Map<string, WebGLUniformLocation | null>();
+    const at = (name: string) => (places.has(name) || places.set(name, gl.getUniformLocation(program, name)), places.get(name)!);
     gl.uniform1i(at("skin"), 0);
     gl.uniform1i(at("calm"), 1);
-    return { program, at, time: at("time") };
+    return { program, at, time: at("time"), turn: at("turn") };
   };
   const ofLines = build(LINE_VERTEX, LINE_FRAGMENT), ofWaves = build(WAVE_VERTEX, WAVE_FRAGMENT);
   if (!ofLines || !ofWaves) return null;
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  for (const i of [0, 1, 2]) {
+  for (const i of [0, 1, 2, 3]) {
     gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16);
+    gl.vertexAttribPointer(i, i < 3 ? 4 : 2, gl.FLOAT, false, 56, i * 16);
   }
   for (const i of [1, 0]) {
     gl.activeTexture(gl.TEXTURE0 + i);
@@ -202,22 +220,33 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-  let look = first, skin = skinOf(first.width, first.height), count = 0;
+  let look = first, skin = skinOf(first.width, first.height);
   let still = false, seen = true, gone = false, frame = 0, last = 0, time = 0, most = 0, calm: Calm[] = [];
-  let voice = 0, wanted = 0, front = Infinity;
+  let voice = 0, wanted = 0, front = Infinity, turn = 0, turns = false;
   const hand = { x: 0, y: 0, toX: 0, toY: 0, here: false, press: 0 };
 
+  const canBeSeen = ([middle, reach]: When) => !reach || Math.abs(turn - middle) < reach + 0.2; // The last .05 would be a two-hundredth of its ink.
+  let parts: { when: When; from: number; to: number }[] = []; // Lines that come and go together.
+  let passes: { when: When; inks: number[]; shape: number[]; sways: number[] }[] = [];
   const paint = () => {
+    turns = false;
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, skin.cols, skin.rows, 0, gl.RED, gl.FLOAT, skin.up);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (look.waves) {
-      gl.useProgram(ofWaves.program);
-      gl.uniform1f(ofWaves.time, time);
+    gl.useProgram(ofWaves.program);
+    gl.uniform1f(ofWaves.time, time);
+    gl.uniform1f(ofWaves.turn, turn);
+    for (const { when, inks, shape, sways } of passes) {
+      if (!canBeSeen(when)) continue;
+      gl.uniform2fv(ofWaves.at("when"), when);
+      gl.uniform4fv(ofWaves.at("inks"), inks);
+      gl.uniform3fv(ofWaves.at("shape"), shape);
+      gl.uniform4fv(ofWaves.at("sways"), sways);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.useProgram(ofLines.program);
     gl.uniform1f(ofLines.time, time);
-    gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+    gl.uniform1f(ofLines.turn, turn);
+    for (const { when, from, to } of parts) if (canBeSeen(when)) gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
   };
 
   const move = (passed: number) => {
@@ -236,7 +265,7 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
       most = skin.run(dt);
     }
   };
-  const busy = () => hand.here || hand.press > 0.02 || most > 0.12 || voice > 0.02 || front < look.width + 60;
+  const busy = () => turns || hand.here || hand.press > 0.02 || most > 0.12 || voice > 0.02 || front < look.width + 60;
   const step = (now: number) => {
     frame = 0;
     if (gone || still || !seen) return;
@@ -282,19 +311,25 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
     const { corners, order } = laidOut(look.lines);
     gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
-    count = order.length;
+    parts = [];
+    let from = 0;
+    for (const { points, when = [0, 0] as const } of look.lines) {
+      const to = from + Math.max(0, points.length - 1) * 6, last = parts.at(-1);
+      if (last && last.when[0] === when[0] && last.when[1] === when[1]) last.to = to;
+      else parts.push({ when, from, to });
+      from = to;
+    }
     for (const { program, at } of [ofWaves, ofLines]) {
       gl.useProgram(program);
       gl.uniform2f(at("size"), width, height);
       gl.uniform2f(at("cells"), skin.cols, skin.rows);
       gl.uniform1f(at("dots"), dots);
+      gl.uniform2f(at("shine"), look.foil ?? 0, look.gleam ?? 0);
+      if (look.hues) gl.uniform3fv(at("hues"), look.hues.flat());
     }
-    if (look.waves) {
-      gl.useProgram(ofWaves.program);
-      gl.uniform4fv(ofWaves.at("inks"), look.waves.flatMap(({ ink }) => ink));
-      gl.uniform3fv(ofWaves.at("shape"), look.waves.flatMap(({ every, width: thick, tilt }) => [every, thick, tilt]));
-      gl.uniform4fv(ofWaves.at("sways"), look.waves.flatMap(({ sways }) => sways.flat()));
-    }
+    passes = (look.turned ?? (look.waves ? [{ waves: look.waves, when: [0, 0] as const }] : [])).map(({ waves, when }) => ({
+      when, inks: waves.flatMap(({ ink }) => ink), shape: waves.flatMap(({ every, width: thick, tilt }) => [every, thick, tilt]), sways: waves.flatMap(({ sways }) => sways.flat()),
+    }));
     hush();
     paint();
   };
@@ -335,6 +370,7 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
         still = what.still;
         skin.flat();
       }
+      if (what.turn !== undefined && what.turn !== turn) [turn, turns] = [what.turn, true];
       if (still) paint();
       go();
     },

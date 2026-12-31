@@ -1,3 +1,5 @@
+import { CARD_WORD } from "../pieces";
+
 /** Who the visitor is in this call. Any name will do when they say one. */
 export const CUSTOMER = { name: "Alex Rivera", id: "CUST-1001", last4: "4412" };
 
@@ -6,7 +8,7 @@ export function CallerCard({ small }: { small: boolean }) {
   return (
     <div className={`caller-card${small ? " small" : ""}`}>
       <p>
-        {small ? "Your card" : <><strong>Your card for this call.</strong> He asks for both numbers.</>}
+        {small ? `Your ${CARD_WORD}` : <><strong>Your {CARD_WORD} for this call.</strong> He asks for both numbers.</>}
       </p>
       <dl>
         <div>

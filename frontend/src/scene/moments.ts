@@ -12,7 +12,7 @@ export type Moment =
   | "waiting" // The hall is lit, and nobody is calling.
   | "lifting" // The button is pressed: the receiver comes off its cradle.
   | "who" // He asks who is calling. For the customer card: it's laid down here.
-  | "known" // They are known. For the customer card: it's pushed across, and its fingerprint is what opens gate 1.
+  | "known" // They are known. For the customer's cards: they are pushed across. What opens gate 1 is the check of the two numbers.
   | "amount" // There's a price. For the cash register: its tabs come up with the sum. For the globe: it turns to the country.
   | "holds" // The price is locked, and its time runs.
   | "read-back" // He reads it out. The calmest moment: nothing may begin here.

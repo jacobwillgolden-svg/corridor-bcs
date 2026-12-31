@@ -22,7 +22,7 @@ import { Printed } from "./note/Printed";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
 import { Below } from "./sections/Below";
-import { PIECES } from "./pieces";
+import { CARD_WORD, PIECES } from "./pieces";
 import { useEndInView } from "./ui/follow";
 import { called, fetched, isUp, onThePhone } from "./ui/room";
 
@@ -32,7 +32,7 @@ const FIND_PAYMENT = { label: "Find my payment", text: "Where is payment PAY-240
 const MY_ID = "My customer ID is CUST-1001 and the last four is 4412.";
 const TO_SAY = {
   who: [
-    { label: "Show my card", text: MY_ID },
+    { label: `Show my ${CARD_WORD}`, text: MY_ID },
     { label: "Ask the price", text: "Quote 250 dollars to Panama for Maria Gonzalez." },
     BREAK_THE_RULES,
   ],
