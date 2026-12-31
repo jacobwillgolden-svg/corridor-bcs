@@ -12,7 +12,7 @@ from tests.test_backup import Caller, google  # noqa: F401
 from tests.test_noise import ID, hears  # noqa: F401
 from tests.test_over_him import _said_over, _speaking
 
-LINE = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. Shall I send it?"
+LINE = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas. Shall I send it?"
 
 
 @pytest.mark.parametrize("heard, unclear", [

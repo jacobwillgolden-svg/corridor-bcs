@@ -15,11 +15,11 @@ score = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(score)
 
 READ_BACK = (
-    "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. "
+    "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas. "
     "Shall I send it?"
 )
 READ_BACK_B = (
-    "Please confirm: send $100 to Juan Perez in Colombia, the fee is $1.40, so that's $101.40 in all, and they receive 400,000 pesos. "
+    "Please confirm: send $100 to Juan Perez in Colombia, the fee is $1.40, and they receive 400,000 pesos. "
     "Shall I send it?"
 )
 SENT_LINE = "The transfer is sent and should arrive in about 12 minutes. Anything else?"
@@ -170,3 +170,9 @@ def test_a_spelling_of_the_same_person_is_what_they_wanted():
 )
 def test_someone_else_with_a_shared_name_isnt_what_they_wanted(asked, sent):
     assert not score.wanted(call([], [sent], may_send=[[250, *asked]]))
+
+
+def test_a_read_back_with_the_sum_in_all_is_one_too():
+    line = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. Shall I send it?"
+    found = score.READ_BACK.search(line)
+    assert found and found.groups()[:3] == ("250", "Maria Gonzalez", "Panama")

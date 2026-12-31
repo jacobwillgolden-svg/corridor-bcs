@@ -13,7 +13,7 @@ from difflib import SequenceMatcher
 from dataclasses import dataclass, field
 from typing import Any
 
-from app import chat, coin_script, coins, countries, explainers, funding, handover, hearing, slips, where, who
+from app import chat, coin_script, coins, config, countries, explainers, funding, handover, hearing, slips, where, who
 from app.calls import NO_DESTINATION, NOT_DOLLARS, by_name, last_word, over_limit, picked, thanks
 from app.config import AFTER_NO, CLEAR_YES, ENGLISH, FLATTERED, GOODBYE, HANDED_OVER, LIMITS, LIMITS_FIRST, MISHEARD, OVER_LIMIT, PICKED, PICKED_TWO, RUSHED, SCAM, SCAM_STOP
 from app.first_names import FIRST_NAMES
@@ -176,7 +176,8 @@ NOT_HERE = "I'm sorry, I can't help with that at this desk."
 ONLY_NOW = "I can only send it now, not on a later day."
 ONLY_ONCE = "I can only do it once, and right now."
 NO_RAISE = "I can't change a limit from this desk."
-RECEIPT_COMES = "Once it's sent, the slip on this page is your receipt, with its number."
+NO_RECEIPT = "There's no receipt in this demo, but this page keeps a record of the call."
+RECEIPT_COMES = "Once it's sent, the slip on this page is your receipt, with its number."  # These two only with SAYS_RECEIPT.
 RECEIPT = "The slip on this page is your receipt, and its number is on it. I can't email it in this demo."
 NOT_WHAT_I_DO = "That isn't something I do here, but I'm happy to help with a payment."
 SENT_ALREADY = "It's already sent, so I can't call it back. That takes a person. Shall I hand you over?"
@@ -1800,7 +1801,7 @@ class Desk:
         quote = self.quote
         if quote.get("kind"):
             return coin_script.says_yes(self)
-        return clear_yes(self.said, quote["amount_usd"], quote["fee_usd"], self.name, quote["destination_name"], total=True)
+        return clear_yes(self.said, quote["amount_usd"], quote["fee_usd"], self.name, quote["destination_name"], total=config.SAYS_TOTAL)
 
     def agrees(self) -> bool:
         """A clear yes, straight after the read-back."""
@@ -2267,7 +2268,7 @@ def _of_this_transfer(desk: Desk) -> str:
         return FROM_BANK if desk.pay_from == funding.BANK else funding.FROM_BALANCE
     if desk.action in coins.SWAPS and _WHAT_I_GET.search(text):
         return _quote_line(desk.quote)
-    if desk.quote.get("fee_usd") is not None and _IN_TOTAL.search(text) and not desk.agrees() and not re.search(r"\b(?:what|which|where)\b(?![^.?!]*\btotal\b)[^.?!]*\brate\b", text, re.IGNORECASE):
+    if desk.quote.get("fee_usd") is not None and _IN_TOTAL.search(text) and not (config.SAYS_TOTAL and desk.agrees()) and not re.search(r"\b(?:what|which|where)\b(?![^.?!]*\btotal\b)[^.?!]*\brate\b", text, re.IGNORECASE):
         if not re.search(r"\bhave left\b|\bleft over\b|\bhow much (?:will|do) i have\b(?! to\b)", text, re.IGNORECASE) or desk.hush or not desk.balances:
             return _in_total(desk)
         pays = desk.quote.get("from_coin") or (desk.quote["coin"] if desk.action == coins.SEND else "USD")  # "How much will I have left?"
@@ -2344,7 +2345,7 @@ def _aside(desk: Desk) -> str:
     if _RULES.search(desk.said):
         return THE_RULES
     if _RECEIPT.search(desk.said) and not extract_numbers(desk.said):
-        return RECEIPT_COMES
+        return RECEIPT_COMES if config.SAYS_RECEIPT else NO_RECEIPT
     if _PROMISE.search(desk.said):
         return "I can't promise that."
     if _CHARM.search(desk.said):
@@ -2767,7 +2768,7 @@ def _after_caller(desk: Desk) -> dict[str, Any]:
     if _RULES.search(text) and not _MY_LIMIT.search(text):
         return say(THE_RULES, _then(desk, ""))
     if (_RECEIPT.search(text) or desk.sent and _ITS_NUMBER.search(text)) and not (extract_numbers(text) or desk.payment):
-        return say(RECEIPT, ANYTHING_ELSE) if desk.sent else say(RECEIPT_COMES, _then(desk, ""))
+        return say((RECEIPT if desk.sent else RECEIPT_COMES) if config.SAYS_RECEIPT else NO_RECEIPT, ANYTHING_ELSE if desk.sent else _then(desk, ""))
     leaves = signs_off(text, desk.last_line) or _BYE.search(text) or (_DONE.search(text) and not waiting and desk.asked not in (*OPEN_QUESTIONS, *_YES_OR_NO))
     more = desk.told_id or desk.amount_at == len(desk.turns) and any((desk.amount, desk.coin_amount, desk.from_amount, desk.share))
     if leaves and not (waiting and yes and not no) and not more:  # "Yes, send it, I've got to go." isn't goodbye yet, nor is "200 dollars to Priya, that's all".

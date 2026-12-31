@@ -15,7 +15,7 @@ from tests.test_backup import BROKE, Caller, google  # noqa: F401  (google is a 
 pytestmark = pytest.mark.skipif(not lead.ON, reason="AGENT_LEADS is off")
 
 ID = "I'm CUST-1001 and the last four is 4412."
-READ_BACK = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. Shall I send it?"
+READ_BACK = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas. Shall I send it?"
 WISH = {"kind": "send_dollars", "amount_usd": 250, "destination": "Panama", "recipient_name": "Maria Gonzalez"}
 VERIFY = {"customer_id": "CUST-1001", "phone_last4": "4412"}
 
@@ -2766,7 +2766,7 @@ async def test_she_needs_ten_thousand_rupees(model):
     model.on("How much is that", "Ten thousand rupees come to $119.91 from you, and $1.13 for the fee. Shall I send it?")
     model.on("Yes, send it", "It's sent.")
     caller = await call(ID, "Priya Shah in India needs 10,000 rupees.")
-    read_back = "Please confirm: send $119.91 to Priya Shah in India, the fee is $1.13, so that's $121.04 in all, and they receive 10,000.49 rupees. Shall I send it?"
+    read_back = "Please confirm: send $119.91 to Priya Shah in India, the fee is $1.13, and they receive 10,000.49 rupees. Shall I send it?"
     assert last(caller).endswith(read_back) and not sent(caller)
     await caller.says("How much is that in dollars?")
     assert last(caller) == f"Ten thousand rupees come to $119.91 from you, and $1.13 for the fee. {read_back}"

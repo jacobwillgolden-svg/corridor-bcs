@@ -16,7 +16,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from app import backup, coins, countries, explainers, lead_guard, teller
+from app import backup, coins, config, countries, explainers, lead_guard, teller
 from app.guard import sentences
 from app.lead_prompt import PROMPT as TODAY
 from app.numbers import extract_numbers
@@ -905,7 +905,8 @@ async def _answer(session: CallSession, turn: Turn) -> str:
         session._replaced("The model", f"asked again: {wrong}", first, " ".join(kept))
     elif wrong:
         session._replaced("The guard", f"left out a sentence: {wrong}", said, " ".join(kept))
-    kept = _not_word_for_word(session, turn, kept)
+    if config.NO_REPEATS:
+        kept = _not_word_for_word(session, turn, kept)
     kept = _and_how_long(session, turn, _and_its_done(session, _and_nobody_picks_up(session, kept)))
     line = _with_the_warning(session, _and_once_more(session, turn, " ".join(kept)) or with_read_back(session, " ".join(kept)))
     if turn.two_versions and not _this_turn(session, "prepare_transfer") and not _asks_which(session, line):

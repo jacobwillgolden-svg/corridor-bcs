@@ -3,7 +3,7 @@
 Written by `python tools/teller_lines.py --table`, so change the words in `backend/app/teller.py` and not here. "Now" is what he says without the
 setting, and "as the teller says it" what he says with `TELLER_WORDS=1`. "Stays" means that the line is right for a teller as it is, or guards the money.
 
-328 lines: 95 get new words, and 233 stay, 115 of them because they guard the money.
+330 lines: 95 get new words, and 235 stay, 117 of them because they guard the money.
 
 **G** guards the money, and stays word for word: the question for a clear yes, a refusal, a limit, or what leads into a read-back.
 **R** is recorded, by itself or as part of a longer line. **A** to **Q** are near doubles, and [the list below](#near-doubles) says what one recording would cost.
@@ -287,6 +287,8 @@ When the model leads, most of what he says is its own words. The lines without a
 | That isn't something I do here, but I'm happy to help with a payment. | something else he doesn't do | 14 | stays |  | G |
 | I can't add a note to it, I'm sorry. | a note with the transfer | 9 | stays |  | G |
 | There's no receipt in this demo, but this page keeps a record of the call. | a receipt | 15 | stays |  | G |
+| Once it's sent, the slip on this page is your receipt, with its number. | the same before it's sent, with `SAYS_RECEIPT` | 14 | stays |  | G |
+| The slip on this page is your receipt, and its number is on it. I can't email it in this demo. | the same once it's sent, with `SAYS_RECEIPT` | 21 | stays |  | G |
 | I'm sorry, a person has to look at this account first. | the account waits for a check | 11 | stays |  | G |
 | That has to wait until a person has looked at it. | the same, said again | 11 | stays |  | G |
 | It's marked for a person to check, and I can't see more than that. Shall I hand you over? | they ask why | 19 | stays |  | G |

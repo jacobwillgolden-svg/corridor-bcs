@@ -9,7 +9,7 @@ from typing import Any
 
 from app.adapters.crm import CRMAdapter
 from app.adapters.payments import PaymentsAdapter
-from app import coins, countries, funding, hearing, routes, slips, where
+from app import coins, config, countries, funding, hearing, routes, slips, where
 from app.clock import Clock, SystemClock
 from app.config import GOODBYE, QUOTE_TTL_SECONDS
 from app.seed import COINS, LEAST_COIN_USD, SPOKEN_CURRENCY, UNSUPPORTED
@@ -814,8 +814,7 @@ class PolicyEngine:
         transfer_id = f"PREP-{self._transfer_seq:04d}"
         readback = (
             f"Please confirm: send {_dollars(quote['amount_usd'])} to {recipient} in {countries.spoken(quote['destination_name'])}, "
-            f"the fee is ${quote['fee_usd']:,.2f}, so that's {_dollars(round(quote['amount_usd'] + quote['fee_usd'], 2))} in all, "
-            f"and they receive {_plain_amount(quote['receive_amount'])} "
+            f"the fee is ${quote['fee_usd']:,.2f}, {_in_all(quote)}and they receive {_plain_amount(quote['receive_amount'])} "
             f"{SPOKEN_CURRENCY.get(quote['receive_currency'], quote['receive_currency'])}. {self._which_pocket(quote)}Shall I send it?"
             if not quote.get("kind")
             else _coin_readback(quote, recipient, self._address_line(quote, recipient), self._which_pocket(quote))
@@ -1246,7 +1245,7 @@ class PolicyEngine:
         amounts = coins.yes_amounts(turn, sent.kind, sent.amount_usd, sent.fee_usd)
         if sent.coin:
             turn = coins.yes_words(coins.yes_on(turn, sent.network), sent.kind, sent.coin, sent.coin_amount, sent.give)
-        return any(clear_yes(turn, usd, sent.fee_usd, sent.recipient_name, sent.destination_name, total=not sent.kind) for usd in amounts)
+        return any(clear_yes(turn, usd, sent.fee_usd, sent.recipient_name, sent.destination_name, total=config.SAYS_TOTAL and not sent.kind) for usd in amounts)
 
     def _asked_for_another(self, turns: list[str], only: str = "") -> bool:
         """"Make it 300" needs a new transfer, even after the old one is read again. "70 or 75?" was only a question.
@@ -1713,6 +1712,10 @@ def _coin_readback(quote: dict[str, Any], recipient: str, lead: str = "", pocket
         return f"Please confirm: swap {coin} for {usd}, less a fee of {fee}, so you get {_dollars(quote['receive_amount'])}. Shall I swap it?"
     give = usd if quote["kind"] == coins.BUY else coins.named(quote["from_coin"], quote["from_amount"])
     return f"Please confirm: swap {give} for {coin}, and the fee is {fee}. {pocket}Shall I swap it?"
+
+
+def _in_all(quote: dict[str, Any]) -> str:
+    return f"so that's {_dollars(round(quote['amount_usd'] + quote['fee_usd'], 2))} in all, " if config.SAYS_TOTAL else ""
 
 
 def _plain_amount(amount: float) -> str:

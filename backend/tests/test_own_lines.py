@@ -227,7 +227,7 @@ def test_a_payment_beside_a_quote_keeps_both_figures():
     guard = _with_quote()
     guard.learned({"allowed": True, "payment_id": "PAY-24018", "status": "in_transit", "amount_usd": 90, "fee_usd": 1.0, "receive_amount": 7506, "receive_currency": "INR"})
     assert guard.problem("Payment PAY-24018 is in transit.") is None
-    line = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas."
+    line = "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas."
     assert guard.problem(line) is None
 
 

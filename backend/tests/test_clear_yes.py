@@ -218,7 +218,14 @@ def test_the_total_alone_or_as_another_amount_is_no_yes(line):
 
 
 @pytest.mark.parametrize("line, goes", [("Yes, 101.20 in all.", True), ("Yes, send it, 101.20 in total.", True), ("Yes, 101.20.", True), ("Yes, what is it in all?", False), ("Yes, send 101.20.", False), ("Yes, 105 in all.", False), ("So 101.20 in all.", False)])
-def test_the_total_in_a_whole_call(line, goes):
+def test_the_total_in_a_whole_call(monkeypatch, line, goes):
+    monkeypatch.setattr("app.config.SAYS_TOTAL", True)
     said, sent = _call("send 100 dollars to Maria Gonzalez in Panama", line)
     assert "the fee is $1.20, so that's $101.20 in all, and they receive" in " ".join(said)
     assert [usd for _, usd, *_ in sent] == ([100] if goes else []), said
+
+
+@pytest.mark.parametrize("line", ["Yes, 101.20 in all.", "Yes, 101.20."])
+def test_without_the_setting_the_read_back_and_the_yes_are_as_ever(line):
+    said, sent = _call("send 100 dollars to Maria Gonzalez in Panama", line)
+    assert "the fee is $1.20, and they receive" in " ".join(said) and " in all" not in said[1] and not sent

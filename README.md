@@ -220,6 +220,9 @@ All settings are environment variables. `.env.example` lists the common ones.
 | `GEMINI_API_KEY` | empty | Without it, calls use the script. |
 | `AGENT_LEADS` | empty | `1` lets the model lead live calls. It needs a restart. |
 | `TELLER_WORDS` | off | `1` gives him the words of a teller in a London bank (`app/teller.py`). What guards the money stays word for word. It needs a restart. |
+| `SAYS_TOTAL` | off | `1` adds the sum with the fee to the read-back of a transfer, and a yes may say it back. |
+| `SAYS_RECEIPT` | off | `1` lets him point to the slip on the page when he is asked for a receipt. |
+| `NO_REPEATS` | off | `1` leaves out a sentence that was in his last answer. |
 | `FAKE_MODEL` | off | `1` forces the local fake even when a key is set, and fixed demo rates with it. |
 | `LIVE_RATES` | on | `0` uses fixed demo rates and makes no rate requests. |
 | `LIVE_MINUTES_PER_DAY` | 60 | Minutes of live Gemini calls a day, for all visitors together. |

@@ -324,7 +324,7 @@ def test_guard_passes_identity_sample_lines():
     guard.learned(prepared.data)
     _pass_guard(readback, guard)
     assert readback == (
-        "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, so that's $252.40 in all, and they receive 250 balboas. "
+        "Please confirm: send $250 to Maria Gonzalez in Panama, the fee is $2.40, and they receive 250 balboas. "
         "Shall I send it?"
     )
 

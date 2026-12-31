@@ -273,7 +273,7 @@ def test_the_place_is_out_of_the_way_of_a_name():
     assert "Mumbai" not in where.read("Send 100 to Mumbai India to Priya Shah", "", True).rest
 
 
-READ_BACK = "Please confirm: send $50 to Maria Gonzalez in Panama, the fee is $0.80, so that's $50.80 in all, and they receive 50 balboas. Shall I send it?"
+READ_BACK = "Please confirm: send $50 to Maria Gonzalez in Panama, the fee is $0.80, and they receive 50 balboas. Shall I send it?"
 QUOTED = "To send 50 dollars to Georgia, the fee is $2.40."
 
 

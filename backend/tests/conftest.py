@@ -19,6 +19,7 @@ os.environ["FAKE_MODEL_PORT"] = str(PORT)
 os.environ["EARS_URL"] = ""
 os.environ["SAID_DIR"] = ""
 os.environ["TTS_SECOND"] = ""
+os.environ["SAYS_TOTAL"] = os.environ["SAYS_RECEIPT"] = os.environ["NO_REPEATS"] = ""  # As they are live. A test that wants one sets it.
 os.environ["TTS_LINES_PER_DAY"] = os.environ["TTS_LINES_PER_MINUTE"] = ""
 for _name in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"):
     os.environ[_name] = ""  # Not popped, or a .env could bring them back. No test ever writes to a real project.

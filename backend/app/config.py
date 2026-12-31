@@ -113,6 +113,10 @@ FAKE_MODEL_HOST = os.getenv("FAKE_MODEL_HOST", "127.0.0.1")
 FAKE_MODEL_PORT = _int("FAKE_MODEL_PORT", 18766)
 
 TELLER_WORDS = _flag("TELLER_WORDS")  # He speaks as a teller in a London bank: `app/teller.py`. Needs a restart.
+# Each of these changes what he says, so each is off until somebody has heard it and wants it. `tests/test_he_sounds_the_same.py`.
+SAYS_TOTAL = _flag("SAYS_TOTAL")  # "So that's $252.40 in all", in the read-back of a transfer. A yes may say it back.
+SAYS_RECEIPT = _flag("SAYS_RECEIPT")  # Asked for a receipt, he points to the slip on the page.
+NO_REPEATS = _flag("NO_REPEATS")  # He leaves out a sentence that was in his last answer.
 
 HELLO = "Payments desk. I've read the fine print, so you don't have to. Who's calling?"
 RUSHED = "I can't skip the read-back. It's one sentence. Ready?"

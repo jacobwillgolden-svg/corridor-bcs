@@ -270,6 +270,8 @@ SECTIONS: dict[str, dict[str, str]] = {
         "script.NOT_WHAT_I_DO": "something else he doesn't do",
         "script.NO_NOTE": "a note with the transfer",
         "script.NO_RECEIPT": "a receipt",
+        "script.RECEIPT_COMES": "the same before it's sent, with `SAYS_RECEIPT`",
+        "script.RECEIPT": "the same once it's sent, with `SAYS_RECEIPT`",
         "script.HOLD": "the account waits for a check",
         "script.HOLD_AGAIN": "the same, said again",
         "script.WHY_A_PERSON": "they ask why",

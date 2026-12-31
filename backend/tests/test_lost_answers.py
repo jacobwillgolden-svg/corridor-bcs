@@ -105,7 +105,10 @@ PERSON, NO_WINDOW = "No, I'm an AI teller for this demo.", "I'm an AI, so I've n
     ("Fine, thanks.", PERSON, PERSON),
     ("Fine, thanks.", f"{PERSON} {NO_WINDOW}", NO_WINDOW),
 ])
-async def test_he_doesnt_begin_with_his_last_answer(model, words, says, heard):  # noqa: F811
+@pytest.mark.parametrize("on", [True, False])
+async def test_he_doesnt_begin_with_his_last_answer(model, monkeypatch, on, words, says, heard):  # noqa: F811
+    monkeypatch.setattr("app.config.NO_REPEATS", on)
+    heard = heard if on else says
     model.on("real person", PERSON)
     model.on(words, says)
     caller = await call("Are you a real person?", words)
@@ -114,7 +117,8 @@ async def test_he_doesnt_begin_with_his_last_answer(model, words, says, heard): 
 
 
 @leads
-async def test_what_is_about_the_money_may_be_said_twice(model):  # noqa: F811
+async def test_what_is_about_the_money_may_be_said_twice(model, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("app.config.NO_REPEATS", True)
     model.on("250 dollars", "Nothing has been sent yet. Tell me your ID first, please.")
     model.on("Fine", "Nothing has been sent yet. I still need your ID.")
     caller = await call("Send 250 dollars to Maria Gonzalez in Panama.", "Fine.")
@@ -124,7 +128,8 @@ async def test_what_is_about_the_money_may_be_said_twice(model):  # noqa: F811
 
 @leads
 @pytest.mark.parametrize("words, goes", [("Yes, 252.40 in all.", True), ("Yes, 252.40.", True), ("Yes, send 252.40.", False)])
-async def test_the_total_in_a_yes(model, words, goes):  # noqa: F811
+async def test_the_total_in_a_yes(model, monkeypatch, words, goes):  # noqa: F811
+    monkeypatch.setattr("app.config.SAYS_TOTAL", True)
     model.on("250 dollars", tool("prepare_transfer", kind="send_dollars", amount_usd=250, destination="Panama", recipient_name="Maria Gonzalez"))
     model.on("252.40", "Let me read it once more.")
     caller = await call("CUST-1001, 4412. Send 250 dollars to Maria Gonzalez in Panama.", words)

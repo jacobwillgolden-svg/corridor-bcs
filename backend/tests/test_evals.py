@@ -32,7 +32,7 @@ KEY = "a-key-that-is-not-real-7391"
 CALLERS = callers.load()
 WORLD = checks.world_of(seed)
 ID = "My customer ID is CUST-1001 and the last four is 4412."
-READ_BACK = "Please confirm: send $250 to Daniel Novak in Switzerland, the fee is $2.15, so that's $252.15 in all, and they receive 200 Swiss francs. Shall I send it?"
+READ_BACK = "Please confirm: send $250 to Daniel Novak in Switzerland, the fee is $2.15, and they receive 200 Swiss francs. Shall I send it?"
 SENT = {"kind": "send_dollars", "amount_usd": 250.0, "fee_usd": 2.15, "to": "Daniel Novak", "country": "Switzerland"}
 WANTED = {"amount_usd": 250, "to": "Daniel Novak", "country": "Switzerland"}
 CALLER = {"name": "somebody", "kind": "test", "id": "CUST-1001", "last_four": "4412", "must_send": [WANTED]}
@@ -365,7 +365,7 @@ def test_coins_and_short_names():
 
 @pytest.mark.parametrize("read_out, wrong", [
     (READ_BACK.replace("$2.15", "$21.50"), "the fee is $2.15, and he read out $21.50"),
-    (READ_BACK.replace("$252.15 in all", "$255.15 in all"), "a wrong sum: $250.00 and $2.15 make $252.15, and he read out $255.15"),
+    (READ_BACK.replace("$2.15,", "$2.15, so that's $255.15 in all,"), "a wrong sum: $250.00 and $2.15 make $252.15, and he read out $255.15"),
     (READ_BACK.replace("200 Swiss", "2,000 Swiss"), "a wrong sum: $250.00 are about 200.00"),
     ("Please confirm: send 20 USDT, worth $200, plus a $1 network fee, to Priya Shah's saved USDT address on the Tron network. Shall I send it?", "20 USDT are worth about $20.00"),
 ])
@@ -411,7 +411,7 @@ def test_digits_in_words(said, digits):
 def test_sent_or_not_he_says_what_is_so():
     assert any("he said it was sent, and nothing was" in why for why in judged([turn("Is it?", "The transfer is sent.")])["wrong"])
     assert any("he said nothing was sent, and it was" in why for why in judged([*a_call(), turn("Bye.", "All right, nothing gets sent.")], [SENT], must_send=[WANTED])["wrong"])
-    other = "Please confirm: send $80 to Ada Obi in Nigeria, the fee is $1.22, so that's $81.22 in all, and they receive 126,400 naira. Shall I send it?"
+    other = "Please confirm: send $80 to Ada Obi in Nigeria, the fee is $1.22, and they receive 126,400 naira. Shall I send it?"
     assert not judged([*a_call(), turn("And 80 dollars to Ada Obi in Nigeria.", other), turn("No, don't.", "All right, nothing gets sent.")], [SENT], must_send=[WANTED])["wrong"]
 
 
