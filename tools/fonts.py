@@ -1,4 +1,4 @@
-"""Makes frontend/src/fonts/: the page's fonts, cut to the letters and weights it uses. 450 kB become about 80.
+"""Makes frontend/src/fonts/: the page's fonts, cut to the letters and weights it uses. 450 kB become about 90.
 
     pip install fonttools brotli
     python tools/fonts.py
@@ -58,3 +58,6 @@ for weight in ("Regular", "Medium"):
 
 # The sum on the slip and the rate in the stone: figures, small letters, and the capitals of the coins' names.
 cut(TTFont(WHOLE / "Gloock.ttf"), "figures.woff2", text="0123456789.,$%=- abcdefghijklmnopqrstuvwxyzłBCDEHPRSTUW", features=("kern",))
+
+# What is engraved or printed on the things below the hall: the names on the gates and the drawers, the head of the ledger, and sums.
+cut(TTFont(WHOLE / "Gloock.ttf"), "plates.woff2", letters="U+0020-0022,U+0024-0026,U+0027-002E,U+0030-003B,U+003D,U+003F,U+0041-005A,U+0061-007A,U+00D7,U+2013,U+2019,U+201C-201D", features=("kern",))
