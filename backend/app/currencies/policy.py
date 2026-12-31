@@ -18,8 +18,8 @@ from uuid import uuid4
 
 from app import coins, metals
 from app.currencies import EXCHANGE, FACTS, SENDS, UNITS, ears, is_money, purse, rates, words
-from app.currencies.desk import Desk
 from app.currencies.money import ALL, DOLLARS, FAMILIES, HELD, MOST, PESOS, USD, among_dollars, name, one, said
+from app.currencies.wish import Desk
 from app.metals.policy import MetalPolicy
 from app.policy import PolicyEngine, PolicyResult, PreparedTransfer, clear_yes
 from app.seed import UNSUPPORTED
@@ -124,7 +124,7 @@ class MoneyRules(PolicyEngine):
         many = min(many, MOST)
         price = rates.between(gives, gets)
         out, back = (many, rates.brings(many, price, gives, gets)) if of == "gives" else (rates.takes(many, price, gives, gets), many)
-        worth = out if gives == USD else back if gets == USD else rates.in_dollars(out, gives)
+        worth = out if gives == USD else back if gets == USD else rates.in_dollars(out, gives, price)
         fee, everything = rates.fee(worth), share == 1 and gives != USD
         us = among_dollars(gives, gets)
         about |= _amounts(gives, out, gets, back)
@@ -161,7 +161,7 @@ class MoneyRules(PolicyEngine):
         corridor = self._corridor(destination) if destination.strip() else None
         if not corridor:
             return PolicyResult(False, UNSUPPORTED if destination.strip() else "destination is required", data=about, stage=self.stage)
-        cents = rates.in_dollars(many, gives)
+        cents = rates.in_dollars(many, gives, price)
         about |= _amounts(gives, many)
         refused = self._before_a_price(cents / 100, {"gives_said": about["gives_said"], "destination": corridor["destination_name"]}, SENDS)
         if refused:
@@ -204,8 +204,8 @@ class MoneyRules(PolicyEngine):
             return super()._same_as_prepared(quote, sent)
         if not (sent and is_money(sent)) or any(quote.get(key) != getattr(sent, key) for key in ("kind", "gives", "gets", "corridor_id")):
             return False
-        side = f"{getattr(sent, 'of')}_units"
-        return quote["of"] == getattr(sent, "of") and quote[side] == getattr(sent, side)
+        side = f"{sent.of}_units"  # type: ignore[union-attr]
+        return quote["of"] == sent.of and quote[side] == getattr(sent, side)
 
     @contextlib.contextmanager
     def _as_a_transfer(self) -> Iterator[None]:

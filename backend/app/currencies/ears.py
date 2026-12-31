@@ -76,7 +76,6 @@ _SIGN_FIRST = re.compile(  # "€200", "C$ 50", "EUR 200".
 )
 _TAIL = re.compile(r"(?:,?(?: and)? (?:\d\d?|[a-z]+(?:[ -][a-z]+)?) (?:cents?|pence|p|centimes?|rappen|agorot|centavos?|paise)\b| (?:\d\d|(?:ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)(?=\W*(?:$|\b(?:into|in|to|for|from|back|please)\b)))", _I)
 _SMALL_COINS = re.compile(r"\b(?:pence|p|centimes?|rappen|agorot|centavos?|paise)\b", _I)
-_GRAND = re.compile(r"\b(?:grands?)\b(?=(?: of| in)? (?:my |the )?x[A-Z])", _I)
 _ONLY_WHICH = re.compile(r"\b(?P<USD>american|u\.?s\.?(?= |\W*$)|united states)|\b(?P<CAD>canadian)|\b(?P<AUD>australian|aussie)|\b(?P<MXN>mexican)|\b(?P<COP>c[oa]l[ou]mbian)", _I)
 
 MARK = r"x(?:EUR|GBP|ILS|CHF|MXN|COP|INR|CAD|AUD|USD|DOLLARS|PESOS|OTHER)\b"
@@ -227,6 +226,7 @@ class Part:
     turn: bool = False  # The other way round.
     it: bool = False
     sends: bool = False
+    from_dollars: bool = False  # "Send Priya 200 euros from my dollars."
     other: bool = False  # It names a currency that he doesn't hold.
     named: tuple[str, ...] = ()
 
@@ -314,9 +314,13 @@ def _sides(part: Part, named: list[Mention], text: str) -> None:
     if not named:
         return
     if part.sends:
-        main = next((one for one in named if one.how in ("from", "with")), None) or next((one for one in named if one.how != "into"), named[0])
-        part.gives = main.code
         with_number = next((one for one in named if one.number is not None), None)
+        out_of = next((one for one in named if one.how in ("from", "with")), None)
+        if out_of and with_number and out_of.code in (USD, DOLLARS) and with_number.code not in (USD, DOLLARS):
+            part.from_dollars, out_of = True, None
+        measured = next((one for one in named if one.how in ("of", "in") and one.number is None and one.code not in (USD, DOLLARS)), None)  # "300 dollars' worth of my euros."
+        main = out_of or (with_number if part.from_dollars else measured) or next((one for one in named if one.how != "into"), named[0])
+        part.gives = main.code
         if with_number:
             part.number, part.of, part.of_code, part.more = with_number.number, "gives" if with_number.code == main.code else "worth", with_number.code, with_number.more
         return
@@ -403,7 +407,7 @@ _WHICH = re.compile(
 )
 _DO_YOU = re.compile(rf"\b(?:do you (?:have|do|take|handle|hold|sell|offer|deal in|deal with|change)|can i (?:hold|have|keep|get|buy)|can you (?:do|change|get)|have you got|is there|are there)\b[^.?!\d]*{MARK}", _I)
 _HOLD = re.compile(
-    rf"\bhow (?:many|much)\b[^.?!]*(?:\b(?:do i|have i|i've|i) (?:\w+ )?(?:have|got|hold|own)\b(?! to\b)|\b(?:are|is) (?:there|left|on (?:my|the) account|in (?:my|the) (?:account|balance))\b)|\bdo i (?:still |even )?(?:have|hold|own) (?:any |some )?(?:{MARK}|foreign money)|\bhave i got (?:any )?(?:{MARK}|foreign)|\bmy {MARK} (?:balance|account)\b|\bwhat(?:'s| is) (?:my|the) {MARK} balance\b|\b(?:what|which)(?: foreign)? (?:currencies|money) do i (?:have|hold)\b|\bwhat(?:'s| is) (?:on|in) my account\b", _I
+    rf"\bhow (?:many|much)\b[^.?!]*(?:\b(?:do i|have i|i've|i) (?:\w+ )?(?:have|got|hold|own)\b(?! to\b)|\b(?:are|is) (?:there|left|on (?:my|the) account|in (?:my|the) (?:account|balance))\b)|\bdo i (?:still |even )?(?:have|hold|own) (?:any |some )?(?:{MARK}|foreign money)|\bhave i got (?:any )?(?:{MARK}|foreign)|\bmy {MARK} (?:balance|account)\b|\bwhat(?:'s| is) (?:my|the) {MARK} balance\b|\b(?:what|which)(?: foreign)? (?:currencies|money) do i (?:have|hold)\b|\bwhat (?:do|have) i (?:have|got|hold)(?: left)? in {MARK}|\bwhat(?:'s| is) (?:on|in) my {MARK} (?:account|balance)|\bwhat(?:'s| is) (?:on|in) my account\b", _I
 )
 _FEE = re.compile(r"\b(?:fees?|commission|charges?|spread|what does it cost|costs? (?:extra|me anything|anything|to change|to exchange)|(?:anything|something|how much) (?:comes? |goes? |is )?on top)\b", _I)
 _FEE_OF_IT = re.compile(r"\b(?:costs?|charges?|fees?|commission)\b[^.?!]*\b(?:to|for|when i|if i) (?:chang|exchang|convert|swap)\w*|\b(?:chang|exchang|convert|swap)ing\b[^.?!]*\b(?:cost|charge|fee)|\b(?:fees?|commission)\b", _I)

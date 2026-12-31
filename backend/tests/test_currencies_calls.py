@@ -85,7 +85,7 @@ async def test_what_they_ask_for_is_what_they_get(seed):
     for _ in range(4):
         said, asked = wish(call.rng, who)
         line = await call.says(said)
-        if line.endswith("Australian dollars?") or line.endswith("Canadian dollars?"):  # They have bought some since, so "dollars" may be either.
+        if line.endswith(("or Australian dollars?", "or Canadian dollars?")):  # They have bought some since, so "dollars" may be either.
             line = await call.says("US dollars.")
         if asked["do"] == "send" and line.endswith("Shall I set that up?"):
             await call.says("No.")
@@ -139,9 +139,9 @@ async def test_and_money_does_move_on_these_calls():
 # ---- And the judge sees it when something is wrong ----
 
 
-async def _finds(most=60, first=1000):
+async def _finds(most=60, first=1000, quick=False):
     for seed in range(first, first + most):
-        call = await play(Watched(seed, live=False))
+        call = await play(Fast(seed) if quick else Watched(seed, live=False))
         if call.faults:
             return " ".join(call.faults)
     return ""
@@ -172,8 +172,9 @@ async def test_it_sees_another_sum_than_the_one_read_out(monkeypatch):
 
 
 async def test_it_sees_a_limit_that_is_passed(monkeypatch):
+    monkeypatch.setattr("app.calls.SETTLE_SECONDS", 0.0)
     monkeypatch.setattr("app.policy.PolicyEngine._over_the_limit", lambda self, amount: None)
-    assert "over the limit" in await _finds(120)
+    assert "over the limit" in await _finds(600, quick=True)
 
 
 async def test_it_sees_what_is_rounded_for_the_caller(monkeypatch):

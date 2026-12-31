@@ -434,7 +434,7 @@ def _who_that_is(person: dict[str, Any]) -> dict[str, Any]:
 def _in_short(state: CallState, payment: dict[str, Any]) -> dict[str, Any]:
     place = (state.payments.get_corridor(payment["corridor_id"]) or {}).get("destination_name")
     return {
-        **{key: payment[key] for key in ("payment_id", "recipient_name", "amount_usd", "status")},
+        **{key: payment[key] for key in ("payment_id", "recipient_name", "amount_usd", "sent_as", "status") if key in payment},
         **({"destination_name": place} if place else {}), **({} if payment["status"] == "delivered" else {"eta_minutes": payment["eta_minutes"]}),
     }
 

@@ -18,7 +18,7 @@ from app.currencies.money import ALL, DOLLARS, FAMILIES, HELD, NAMES, USD, WHICH
 
 if TYPE_CHECKING:
     from app.calls import CallState
-    from app.currencies.desk import Desk
+    from app.currencies.wish import Desk
     from app.policy import PolicyEngine
 
 SCHEMA = {
@@ -156,6 +156,8 @@ def _unsaid(state: CallState, kind: str, gives: str, gets: str, wish: dict[str, 
         return f"by the caller's own words it's {name(desk.gives)} that go out; ask them if it isn't clear" if desk.gives else "the caller hasn't said what is to go out; ask"
     if kind == EXCHANGE and desk.gets != gets:
         return f"by the caller's own words it's changed into {name(desk.gets)}; ask them if it isn't clear" if desk.gets else "the caller hasn't said which currency it's changed into; ask"
+    if desk.from_dollars:
+        return f"the caller wants it paid from their dollars: buy the {name(gives)} for them first, or make it a transfer in dollars with prepare_transfer; ask which"
     if desk.rough:
         return "the caller gave no exact amount; ask how much"
     if desk.number is not None and not desk.of:

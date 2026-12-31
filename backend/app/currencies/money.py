@@ -37,10 +37,6 @@ def units(amount: Decimal, code: str) -> int | None:
     return min(int(exact), MOST) if exact == int(exact) else None
 
 
-def family(code: str) -> str:
-    return next((name for name, members in FAMILIES.items() if code == name or code in members), "")
-
-
 def figure(many: int, code: str) -> str:
     """1,250 and 87.20: no cents where there are none."""
     text = f"{Decimal(many) / one(code):,.{places(code)}f}"

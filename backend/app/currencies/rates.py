@@ -69,8 +69,11 @@ def pesos() -> ticker.Ticker:
 
 def refresh() -> None:
     """Asks for what is due, and waits a moment for it. Never while anybody holds the lock of a call."""
-    ticker.get_ticker().refresh()
-    pesos().refresh()
+    asking = [threading.Thread(target=each.refresh, name="currencies", daemon=True) for each in (ticker.get_ticker(), pesos())]
+    for each in asking:
+        each.start()
+    for each in asking:
+        each.join()  # Each of them waits for a second at most.
 
 
 # ---- One price ----
@@ -85,6 +88,7 @@ class Price:
     per: str
     source: str
     as_of: str
+    for_a_dollar: tuple[tuple[str, Decimal], ...] = ()  # Both rates that it's made of, from the same moment.
 
 
 def _entry(code: str) -> tuple[Decimal, str, str]:
@@ -102,11 +106,11 @@ def between(gives: str, gets: str) -> Price:
     sources, days = {row[1] for row in rows} - {""}, sorted({row[2] for row in rows} - {""})
     source = next((one_ for one_ in ("simulated", "last", "live") if one_ in sources), "simulated")
     if USD in (gives, gets):
-        return Price(give * get, gets if gives == USD else gives, USD, source, days[0])
+        return Price(give * get, gets if gives == USD else gives, USD, source, days[0], ((gives, give), (gets, get)))
     weak_goes = give >= get
     exact = Fraction(give) / Fraction(get) if weak_goes else Fraction(get) / Fraction(give)
     number = _to_places(exact, 2 if exact >= 1000 else 4, up=weak_goes)
-    return Price(number, *((gives, gets) if weak_goes else (gets, gives)), source, days[0])
+    return Price(number, *((gives, gets) if weak_goes else (gets, gives)), source, days[0], ((gives, give), (gets, get)))
 
 
 def _to_places(exact: Fraction, many: int, up: bool) -> Decimal:
@@ -135,9 +139,9 @@ def takes(many: int, price: Price, gives: str, gets: str) -> int:
     return _turned(many, price, gets, gives, up=True)
 
 
-def in_dollars(many: int, code: str) -> int:
-    """What it counts for at the limits, in cents."""
-    return many if code == USD else _whole(Fraction(many, one(code)) / Fraction(_entry(code)[0]) * 100, up=True)
+def in_dollars(many: int, code: str, price: Price) -> int:
+    """What it counts for at the limits, in cents, by the rate that is quoted."""
+    return many if code == USD else _whole(Fraction(many, one(code)) / Fraction(dict(price.for_a_dollar)[code]) * 100, up=True)
 
 
 def fee(cents: int) -> int:

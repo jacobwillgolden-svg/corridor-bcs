@@ -246,7 +246,7 @@ def test_what_is_sent_and_to_whom(text, code, number, whom, call):
 
 @pytest.mark.parametrize("text", [
     "I lost 20 pounds this year.", "My flight costs 300 euros.", "He owes me 200 euros.", "I live in Europe.", "Change the amount to 300 dollars.", "The package weighs 5 pounds.", "I paid 300 pesos for lunch.", "Can you change it?", "My son is an exchange student.", "Send 100 dollars to Maria Gonzalez in Panama.", "Swap 100 USDC for bitcoin.",
-    "Buy 5 pounds of gold.", "Send 100 bucks to Ada.", "She lives in Mexico.", "I need a change.", "What's the fee to send 100 dollars to India?", "How long does it take to send money to Colombia?",
+    "Buy 5 pounds of gold.", "Send 100 dollars to Juan Perez in Colombia. How many pesos is that?", "Send 100 bucks to Ada.", "She lives in Mexico.", "I need a change.", "What's the fee to send 100 dollars to India?", "How long does it take to send money to Colombia?",
 ])
 def test_what_is_no_wish_for_foreign_money(text, call):
     wish = _heard(call, text)
@@ -733,6 +733,20 @@ def test_what_isnt_there_he_offers_to_buy_first(call):
     assert none.says("no") == "Then nothing moves. Anything else?" and not none.policy.money.later
 
 
+def test_paid_from_their_dollars_the_euros_are_bought_first(call):
+    one = call()
+    assert one.says("Send Priya 200 euros from my dollars") == "You have 640 euros. I can buy 200 euros with your dollars first. Shall I set that up?"
+    assert "change $232.56 into euros" in one.says("yes")
+    one.says("yes")
+    one.says("yes")
+    assert one.moved == [("$232.56", "200 euros"), ("200 euros", "Priya Shah")] and one.account("EUR") == (64_000,)
+
+
+def test_dollars_worth_of_what_they_hold(call):
+    assert "send 86 euros to Priya Shah in India out of your euros" in call().says("Send Priya 100 dollars worth of euros")
+    assert "send 86 euros to Priya Shah in India out of your euros" in call().says("Send 100 dollars to Priya from my euros")
+
+
 def test_he_asks_for_what_is_missing_as_for_every_transfer(call):
     one = call()
     assert one.says("Send 100 euros") == ASK_NAME
@@ -772,6 +786,7 @@ def test_a_sent_sum_is_among_their_payments(call):
     one.says("yes")
     payment = next(value for value in one.state.payments._payments.values() if value["recipient_name"] == "Priya Shah" and value["amount_usd"] == 232.56)
     assert payment["sent_as"] == "200 euros"
+    assert run_payment_tool("currencies", "get_payment_status", {"payment_id": payment["payment_id"]})["sent_as"] == "200 euros"
     assert not one.policy.money.at_hand
     one.says("sell 100 pounds")
     one.says("yes")
@@ -791,7 +806,7 @@ def test_he_gives_the_rate_and_no_advice(text, call):
 @pytest.mark.parametrize("text, line", [
     ("Do you have yen?", words.NOT_HELD), ("Change 100 dollars into yen.", words.NOT_HELD), ("Buy 100 Argentine pesos", words.NOT_HELD), ("Buy 100 Singapore dollars", words.NOT_HELD), ("Buy 500 Egyptian pounds", words.NOT_HELD), ("Which currencies can I hold?", words.WHICH_ONES), ("Can you change money?", words.WHICH_ONES),
     ("Can I withdraw my euros in cash?", words.NO_CASH), ("Buy bitcoin with 200 euros", words.NO_COINS), ("Change 200 euros into gold", words.NO_COINS), ("What does it cost to change euros?", words.HALF_A_PERCENT), ("How much is a euro?", "A dollar is 0.86 euros, and a euro is about $1.16."),
-    ("What's 300 dollars in euros?", "$300 is 258 euros right now, before the fee."), ("How much is a hundred pounds?", "100 pounds is $133.33 right now, before the fee."), ("How many euros do I have?", "You have 640 euros."), ("Do I have any shekels?", "You have no shekels."), ("Do you have francs?", "Yes. A dollar is 0.8 Swiss francs, and a Swiss franc is about $1.25."),
+    ("What's 300 dollars in euros?", "$300 is 258 euros right now, before the fee."), ("How much is a hundred pounds?", "100 pounds is $133.33 right now, before the fee."), ("How many euros do I have?", "You have 640 euros."), ("What do I have in pounds?", "You have 180 pounds."), ("Do I have any shekels?", "You have no shekels."), ("Do you have francs?", "Yes. A dollar is 0.8 Swiss francs, and a Swiss franc is about $1.25."),
     ("How much is a Colombian peso?", "A dollar is 4,120 Colombian pesos."), ("How much is a Canadian dollar?", "A US dollar is 1.37 Canadian dollars, and a Canadian dollar is about 0.73 US dollars."), ("How many pounds is 100 euros?", "100 euros is 87.20 pounds right now, before the fee."),
 ])
 def test_other_questions(text, line, call):

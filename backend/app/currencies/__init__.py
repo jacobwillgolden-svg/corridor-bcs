@@ -9,6 +9,7 @@ read-back to its end, a clear yes, never twice. What is new is that there are tw
     purse.py     who holds how much
     ears.py      what a caller says about foreign money, and what may only sound like it
     policy.py    the quote, the read-back and the yes
+    wish.py      what they want, as far as they have said
     desk.py      the clerk without a model
     lead.py      the tool and the notes for the model, when it leads the call
     claims.py    his own sentences about foreign money, each held against what code knows
