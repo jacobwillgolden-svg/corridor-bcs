@@ -227,11 +227,11 @@ inBrowser("in a hidden tab nothing runs, and whoever comes back finds the end an
 inBrowser("out of view the hall stands still, also what the styles move", async (open) => {
   const page = await inPieces(open);
   await page.evaluate(() => scrollTo({ top: innerHeight * 2.2, behavior: "instant" }));
-  await settles(page, () => (document.querySelector("[data-unseen]") ? "" : "it doesn't notice"));
+  await settles(page, () => (document.querySelector("[data-asleep]") ? "" : "it doesn't notice"));
   assert.equal(await page.evaluate(() => document.querySelector("[data-moves]")), null);
   assert.equal(await page.evaluate(RUNS), 0);
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-  await settles(page, () => (document.querySelector("[data-unseen]") ? "it stays still" : ""));
+  await settles(page, () => (document.querySelector("[data-asleep]") ? "it stays still" : ""));
   await settles(page, () => (document.getAnimations().some((one) => one.playState === "running" && (one.effect as KeyframeEffect).target?.closest(".first-clocks")) ? "" : "the pendulums don't swing again"));
 });
 
@@ -270,6 +270,13 @@ inBrowser("a phone's hall goes with the page only, and never asks for a sensor",
   await page.evaluate(() => scrollTo({ top: 200, behavior: "instant" }));
   await settles(page, (before) => (document.querySelector<HTMLElement>(".near")!.style.transform === before ? "it doesn't go along" : ""), before);
   assert.equal(await page.evaluate(() => (window as any).asked), undefined);
+});
+
+inBrowser("every piece of the hall is a picture that is whole, and none is a canvas, which Safari's engine would lose", async (open) => {
+  const page = await inPieces(open);
+  const pieces = await page.evaluate(() => [...document.querySelectorAll("[data-piece]")].map((one) => `${one.tagName} ${(one as HTMLImageElement).complete && (one as HTMLImageElement).naturalWidth > 0}`));
+  assert.ok(pieces.length >= 11, `${pieces.length} pieces`);
+  assert.deepEqual([...new Set(pieces)], ["IMG true"]);
 });
 
 inBrowser("a window that is made wider or narrower gets the pieces of its own picture", async (open) => {

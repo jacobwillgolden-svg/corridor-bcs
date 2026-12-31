@@ -38,7 +38,8 @@ function lay(one: HTMLElement, name: string) {
 }
 const patch = async (name: string) => lay(await loaded(name), name);
 
-/** Cuts a thing out of a picture that the page has, as sharp as the picture is. */
+/** Cuts a thing out of a picture that the page has, as sharp as the picture is. It ends as a picture and not as a canvas: Safari's engine loses what is on a
+ *  canvas once its layers change, and then the telephone has no shoulders. The server's rules let `blob:` in. */
 async function cut(picture: HTMLImageElement, wide: number, from: number, name: string): Promise<HTMLElement> {
   const mask = await loaded(name), k = picture.naturalWidth / wide, [left, top, width, height] = AT[name];
   const canvas = document.createElement("canvas");
@@ -48,7 +49,13 @@ async function cut(picture: HTMLImageElement, wide: number, from: number, name: 
   to.drawImage(mask, 0, 0, canvas.width, canvas.height);
   to.globalCompositeOperation = "source-in";
   to.drawImage(picture, (left - from) * k, top * k, width * k, height * k, 0, 0, canvas.width, canvas.height);
-  return lay(canvas, name);
+  const cutOut = await new Promise<Blob | null>((done) => canvas.toBlob(done));
+  canvas.width = canvas.height = 0; // Safari keeps its memory otherwise.
+  if (!cutOut) throw new Error(`${name} can't be cut out.`);
+  const image = new Image();
+  image.src = URL.createObjectURL(cutOut);
+  await image.decode();
+  return lay(image, name);
 }
 
 /** Marks for the styles. Not classes: the page writes those anew. */
@@ -79,6 +86,7 @@ export function stage(hall: HTMLElement): Stage {
   let dressing = 0;
   let gone = false;
   let called = false; // The call's picture is in pieces.
+  let off = false; // The receiver has left its cradle.
 
   const was = new WeakMap<Element, string>();
   const set = (one: HTMLElement | null | undefined, name: "transform" | "opacity" | "visibility", value: string) => {
@@ -156,18 +164,21 @@ export function stage(hall: HTMLElement): Stage {
 
   const mover: Mover = {
     step(seconds) {
-      const before = hand.value;
       let moves = lead.step(seconds, 0.0004);
       camera.target = lead.value; // It sets off gently.
       for (const spring of [camera, push, x, y, scroll]) moves = spring.step(seconds, 0.0004) || moves;
       moves = hand.step(seconds) || moves;
       if (hand.target === 0 && hand.value <= 0) {
         // It lands on its cradle, and that's hard: it gives a little, once.
-        if (before > 0.004) tell("receiver-on", 0, Math.min(1, -hand.speed / 4));
+        if (off) tell("receiver-on", 0, Math.min(1, -hand.speed / 2));
+        off = false;
         hand.value = 0;
         hand.speed = hand.speed < -0.9 ? -hand.speed * 0.16 : 0;
       }
-      if (before < 0.02 && hand.value >= 0.02 && hand.target > 0) tell("receiver-off", 0, 0.5);
+      if (!off && hand.value >= 0.02 && hand.target > 0) {
+        off = true;
+        tell("receiver-off", 0, 0.5);
+      }
       draw();
       return moves;
     },
@@ -176,6 +187,7 @@ export function stage(hall: HTMLElement): Stage {
       lead.rest();
       camera.target = lead.target;
       for (const spring of [camera, hand, push, x, y, scroll]) spring.rest();
+      off = hand.value > 0;
       draw();
     },
   };
@@ -186,7 +198,10 @@ export function stage(hall: HTMLElement): Stage {
     const picture = find<HTMLImageElement>(".first"), which = phones.matches ? "tall" : "wide", turn = ++dressing;
     if (kind === which || !picture) return;
     kind = null;
-    for (const one of sheets.splice(0)) one.remove();
+    for (const one of sheets.splice(0)) {
+      for (const piece of one.querySelectorAll<HTMLImageElement>('[src^="blob:"]')) URL.revokeObjectURL(piece.src);
+      one.remove();
+    }
     first = {};
     // In a window that somebody makes wider, the picture for the other width may still be on its way.
     const { width, height } = SHEETS[which];
@@ -279,7 +294,7 @@ export function stage(hall: HTMLElement): Stage {
   phones.addEventListener("change", () => void dressFirst().catch(warn), listen);
 
   flag(hall, "scened", true);
-  const unwatch = watch(hall, (on) => hero && flag(hero, "unseen", !on), (on) => flag(hall, "moves", on));
+  const unwatch = watch(hall, (on) => flag(hall, "asleep", !on), (on) => flag(hall, "moves", on));
   const lands = (event: TransitionEvent) => {
     const sun = event.target as HTMLElement;
     if (event.propertyName !== "opacity" || !sun.classList?.contains("sun") || !sun.classList.contains("here")) return;
@@ -314,8 +329,9 @@ export function stage(hall: HTMLElement): Stage {
       stop(mover);
       away.abort();
       unwatch();
-      for (const name of ["scened", "deep", "travels", "rides", "moves"]) flag(hall, name, false);
+      for (const name of ["scened", "deep", "travels", "rides", "moves", "asleep"]) flag(hall, name, false);
       for (const one of [view, far, near, find(".hall-call"), find(".call-view")]) one?.removeAttribute("style");
+      for (const one of hall.querySelectorAll<HTMLImageElement>('[src^="blob:"]')) URL.revokeObjectURL(one.src);
       for (const one of sheets) one.remove();
       sized.disconnect();
     },

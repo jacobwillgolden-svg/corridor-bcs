@@ -243,9 +243,13 @@
   }
 }
 
-/* The slip's first line shows through the line that it's folded to. */
+/* The slip's first line shows through the line that it's folded to, and that line comes when the slip is nearly folded. */
 .banknote.folded .gate-line {
   color: transparent;
+}
+
+.fold-line {
+  animation: engraved var(--as-quick-ms, 0.24s) ease-out 0.26s backwards;
 }
 
 /* ---------- Stillness ---------- */
@@ -259,8 +263,8 @@
 }
 
 /* Out of view nothing goes on. */
-.hero[data-unseen] *,
-.hero[data-unseen] *::before,
-.hero[data-unseen] *::after {
+.hero:has(> [data-asleep]) *,
+.hero:has(> [data-asleep]) *::before,
+.hero:has(> [data-asleep]) *::after {
   animation-play-state: paused !important;
 }

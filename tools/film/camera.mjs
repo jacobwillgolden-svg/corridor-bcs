@@ -79,7 +79,9 @@ async function run() {
           [hand.x, hand.y] = [start.x + (move[0] * viewport.width - start.x) * eased, start.y + (move[1] * viewport.height - start.y) * eased];
           await page.mouse.move(hand.x, hand.y);
         }
-        if (film && !unseen) film.stdin.write(await page.screenshot({ type: "jpeg", quality: 92 }));
+        if (!film || unseen) continue;
+        await page.evaluate(() => window.__settle()); // Or a part of the page may not be drawn yet, and is black in the film.
+        film.stdin.write(await page.screenshot({ type: "jpeg", quality: 92 }));
       }
     },
     /** Waits for files. The film runs on. */

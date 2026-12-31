@@ -76,7 +76,7 @@ export type Tube = {
 
 export function tube(): Tube {
   const { brass, slam, hand } = MATERIALS;
-  const gates = GATES.map(() => ({ open: new Spring(0, brass), red: new Spring(0, slam), lever: new Spring(0, { response: 0.24, damping: 0.42 }), hit: false }));
+  const gates = GATES.map(() => ({ open: new Spring(0, brass), red: new Spring(0, slam), lever: new Spring(0, { response: 0.24, damping: 0.42 }), hit: false, slammed: false }));
   const tilt = new Spring(0, hand), breath = new Spring(0, { response: 1.4, damping: 1 }), lit = GATES.map(() => 0);
   let truth: Truth = { seals: GATES.map(() => "pale"), priced: false, sent: false, calm: false, pressed: false };
   let roll: { at: number; speed: number; seen: number; tilt: number } | null = null;
@@ -104,7 +104,7 @@ export function tube(): Tube {
   const turnGates = () => {
     gates.forEach((gate, i) => {
       const passed = truth.seals[i] === "yes", no = truth.seals[i] === "no";
-      if (gate.red.target !== (no ? 1 : 0)) gate.red.target = no ? 1 : 0;
+      if (gate.red.target !== (no ? 1 : 0)) [gate.red.target, gate.slammed] = [no ? 1 : 0, false];
       const turn = (!i || gates[i - 1].open.value >= OPENS) && (!i || !roll || late() || roll.at > AT[i] - AHEAD);
       const wants = passed ? (turn ? 1 : gate.open.target) : 0;
       if (wants === gate.open.target) return;
@@ -179,12 +179,13 @@ export function tube(): Tube {
     let moves = false;
     turnGates();
     gates.forEach(({ open, red, lever }, i) => {
-      const [was, wasRed] = [open.value, red.value];
+      const was = open.value;
       lever.target = Math.max(0, Math.min(1, (open.value - 0.18) / 0.7)); // The lever lags behind its shutter.
       const now = [open.step(dt), red.step(dt), lever.step(dt)].some(Boolean);
       moves ||= now;
       if (!gates[i].hit && was < 1 && open.value >= 1 && open.target === 1) tell("gate-open", i, open.speed / 11), (gates[i].hit = true);
-      if (wasRed < 1 && red.value >= 1 && red.target === 1) {
+      if (!gates[i].slammed && red.value >= 1 && red.target === 1) {
+        gates[i].slammed = true;
         tell("gate-refused", i, 1);
         if (roll && roll.at > 0 && roll.at < AT[i]) roll.speed -= KNOCK;
       }

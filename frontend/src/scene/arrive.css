@@ -100,3 +100,10 @@
     background: radial-gradient(48% 24% at 48% 80%, #050706d9 60%, transparent);
   }
 }
+
+/* Without script nobody would ever light it. */
+@media (scripting: none) {
+  .lights {
+    display: none;
+  }
+}

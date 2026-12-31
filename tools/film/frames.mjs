@@ -51,6 +51,6 @@ await during("sent", 2600, () => says(part(3)));
 await page.waitForTimeout(3500);
 await during("hanging up", 1300, () => press(".end"));
 console.log(`${size}, ${times} times slower`);
-console.table(rows);
+process.argv.includes("--json") ? console.log("JSON" + JSON.stringify(rows)) : console.table(rows);
 await chromium.close();
 close();
