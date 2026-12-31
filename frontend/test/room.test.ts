@@ -13,11 +13,11 @@ function files(list: File[]) {
   }));
 }
 let cases = 0;
-async function judged(list: File[], connection?: object, told = files(list) as { entryType: string }[]) {
+async function judged(list: File[], connection?: object, told = files(list) as { entryType: string }[], ours = false) {
   performance.getEntriesByType = ((type: string) => told.filter((file) => file.entryType === type)) as unknown as typeof performance.getEntriesByType;
   Object.defineProperty(globalThis.navigator, "connection", { value: connection, configurable: true });
   const { line } = (await import(`../src/ui/room.ts?${++cases}`)) as typeof import("../src/ui/room.ts");
-  return line();
+  return line(ours);
 }
 const PAGE = { name: "/", kB: 7 };
 
@@ -124,4 +124,13 @@ test("what the browser knows itself comes first", async () => {
   assert.equal(await judged(fine, { effectiveType: "2g" }), "poor");
   assert.equal(await judged(fine, { effectiveType: "3g" }), "weak");
   assert.equal(await judged(fine, { effectiveType: "4g" }), "good");
+});
+
+test("for the pictures the browser's \"3g\" counts only until the page's own files have shown better", async () => {
+  const seen = (list: File[], told: object) => judged(list, told, undefined, true);
+  const page = { ...PAGE, connect: 60, answer: 70, ms: 5 };
+  assert.equal(await seen([page], { effectiveType: "3g" }), "weak", "nothing is known yet");
+  assert.equal(await seen([page, { at: 200, answer: 65, kB: 80, ms: 110 }], { effectiveType: "3g" }), "good");
+  assert.equal(await seen([page, { at: 200, answer: 65, kB: 80, ms: 1000 }], { effectiveType: "3g" }), "weak", "it is slow indeed");
+  for (const told of [{ effectiveType: "2g" }, { saveData: true }]) assert.equal(await seen([page, { at: 200, answer: 65, kB: 80, ms: 110 }], told), "poor");
 });

@@ -47,13 +47,15 @@ function look() {
 }
 
 /** good: everything. weak: the 3D scenes come late, one at a time, and not during a call. poor, or the data saver is on: still
- *  pictures in their place. */
-export function line(): Line {
+ *  pictures in their place.
+ *  "3g" is the browser's guess, and it learns it from any slow page that was open. For the voice it counts. `ours`: once this page's own
+ *  files have shown how fast they come, they count and not the guess, or somebody on a good line would miss half of what there is to see. */
+export function line(ours = false): Line {
   look();
   const told = (navigator as { connection?: Told }).connection;
   const far = speed > FAST && speed < Infinity ? 0 : trip === Infinity ? guess : trip;
   if (told?.saveData || told?.effectiveType?.includes("2g") || far > TOO_FAR_MS || speed < TOO_SLOW) return "poor";
-  if (told?.effectiveType === "3g" || far > FAR_MS || speed < SLOW || soFar < THIN) return "weak";
+  if ((told?.effectiveType === "3g" && !(ours && speed < Infinity)) || far > FAR_MS || speed < SLOW || soFar < THIN) return "weak";
   return "good";
 }
 

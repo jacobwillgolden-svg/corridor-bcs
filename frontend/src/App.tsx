@@ -756,7 +756,7 @@ export default function App() {
               {quote ? <QuoteCard quote={quote} state={quoteState} ready={ready} onAmount={changeAmount} account={quoteState === "sent" || offered ? null : wallet} /> : null}
               {!quote || offered || quoteState === "sent" ? wallet : null}
             </div>
-            <Printed paper={paperRef} note={noteRef} still={!swings} sent={quoteState === "sent"} />
+            <Printed paper={paperRef} note={noteRef} still={!swings} sent={quoteState === "sent"} stands={!!said && callState === "listening"} />
           </div>
         )}
         {clocks ? (

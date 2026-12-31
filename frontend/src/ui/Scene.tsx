@@ -42,7 +42,7 @@ export function useScene(near: boolean, drawn: boolean): { draw: boolean; still:
     if (!near || draw) return;
     let forget: (() => void) | undefined;
     const ask = () => {
-      const now = line();
+      const now = line(true);
       if (now === "good") return setDraw(true);
       setStill(true);
       if (now === "weak") forget ??= onceFree(() => setDraw(true), "late");

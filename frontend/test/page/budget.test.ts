@@ -106,7 +106,7 @@ inBrowser("on a weak line the scenes wait until nobody is on the phone", async (
   const before = asked.length;
   await pause(2500);
   assert.deepEqual(asked.filter((path) => SCENES.test(path)), [], "nothing takes the line from the call");
-  assert.deepEqual(asked.slice(before).filter((path) => !/^\/api\/|live-mic\.js|\.(avif|webp|woff2)$/.test(path)), [], "whatever it is");
+  assert.deepEqual(asked.slice(before).filter((path) => !/^\/api\/|live-mic\.js|\/(note|field)-[\w-]+\.(js|css)$|\.(avif|webp|woff2)$/.test(path)), [], "whatever it is, but for the slip's own 8 KB");
   await page.click(".end");
   const end = Date.now() + 8000;
   while (!asked.some((path) => SCENES.test(path)) && Date.now() < end) await pause(100);

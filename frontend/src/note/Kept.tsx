@@ -18,7 +18,7 @@ export function Kept({ sent: { sum, to }, still }: { sent: Sent; still: boolean 
         </p>
         <p className="quote-word">Made-up money. Call again, and try to trick him.</p>
       </div>
-      <Printed paper={paper} note={note} still={still} sent={false} />
+      <Printed paper={paper} note={note} still={still} sent={false} stands />
     </>
   );
 }
