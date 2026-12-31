@@ -220,7 +220,7 @@ export default function App() {
   const heardAt = useRef(-Infinity); // When he could last be heard.
   const [Noises, setNoises] = useState<typeof TillNoises | null>(null);
   useEffect(() => {
-    if (PIECES.register && PIECES.sounds && known && !micOn && !Noises && window.matchMedia("(min-width: 900px)").matches) fetched(() => import("./hall/Noises")).then((found) => setNoises(() => found.Noises), (cause) => console.warn("The register makes no noise.", cause));
+    if (PIECES.register && PIECES.sounds && known && !micOn && !Noises && window.matchMedia("(min-width: 1200px)").matches) fetched(() => import("./hall/Noises")).then((found) => setNoises(() => found.Noises), (cause) => console.warn("The register makes no noise.", cause));
   }, [known, micOn, Noises]);
   const [micAsked, setMicAsked] = useState(false); // The browser is asking, and he hasn't picked up yet.
   const [hisVoice, setHisVoice] = useState<CallRecord | null>(null); // Of the last call: how his lines came through.
@@ -258,7 +258,7 @@ export default function App() {
   }, [row, callState]); // Not with each word of his: only what stood there when it ran out.
   const caption = useMemo(() => {
     if (said && said === asked && callState === "listening") return { who: "", text: "That price ran out, and nothing was sent. Ask him for a new one." };
-    if (said) return { who: "Teller", text: said };
+    if (said) return { who: heard ? `You: ${heard}` : "Teller", text: said }; // What he answers stays above it.
     if (heard) return { who: "You", text: heard };
     if (onCall) return { who: "", text: micAsked ? "Allow the microphone, or tap a line below." : "Calling the desk…" };
     return { who: "", text: "" };
@@ -706,7 +706,7 @@ export default function App() {
                 ref={captionsRef}
                 onScroll={(event) => event.currentTarget.classList.toggle("clipped", event.currentTarget.scrollTop > 0)}
               >
-                {caption.who ? <p className="caption-who">{caption.who}</p> : null}
+                {caption.who ? <p className={`caption-who${heard && said && said.length < 80 ? " brief-answer" : ""}`}>{caption.who}</p> : null}
                 <p className="caption-text">{caption.text}</p>
               </div>
               {/* A sentence at a time, or a screen reader starts his answer over with each one. */}
@@ -747,7 +747,8 @@ export default function App() {
               </form>
             </div>
             {noticeBox}
-            <LastDecision step={newest} number={decisions.length} />
+            {/* What was allowed for a price holds no longer than the price. */}
+            {gates.ranOut && newest?.decided === "allowed" ? null : <LastDecision step={newest} number={decisions.length} />}
             {/* What's in writing lies on the counter as a paper slip. */}
             <div className="paper" ref={paperRef}>
               <p className={`gate-line${gates.stopped || gates.ranOut || gates.held ? " gate-stop" : ""}`}>{gateWords(gates)}</p>

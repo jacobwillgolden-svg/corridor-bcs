@@ -40,6 +40,16 @@
   height: 20px;
 }
 
+.call-top > :is(.state, .live) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-top > .state {
+  flex: none;
+}
+
 .state {
   font-weight: 650;
   color: var(--text);
@@ -95,9 +105,12 @@
 }
 
 .caption-who {
+  overflow: hidden;
   font-size: 0.85rem;
   line-height: 1.25rem;
   color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .caption-text {
@@ -1049,6 +1062,22 @@
     background: linear-gradient(rgba(8, 10, 10, 0.86), transparent 64px);
   }
 
+  /* The first screen's shade goes as slowly as its picture does. At once, and the hall would flash. */
+  .in-call .hero-shade::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(9, 11, 11, 0.46), rgba(9, 11, 11, 0.62) 12%, rgba(9, 11, 11, 0.68) 40%, rgba(9, 11, 11, 0.64) 62%, transparent 78%);
+    opacity: 0;
+    animation: unveil 0.9s ease-in-out;
+  }
+
+  @keyframes unveil {
+    from {
+      opacity: 1;
+    }
+  }
+
   .call-panel {
     position: static;
     gap: 8px;
@@ -1197,7 +1226,7 @@
     padding-inline: 4px;
   }
 
-  .caption-who {
+  .caption-who:not(.brief-answer) {
     display: none;
   }
 
@@ -1419,6 +1448,20 @@
   .quote-facts div,
   .quote-foot {
     flex-wrap: wrap;
+  }
+}
+
+/* A tablet held upright: a column in the middle, or each figure stands a hand's breadth from its word. */
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 501px) {
+  .call-panel {
+    padding-inline: calc(50% - 280px);
+  }
+}
+
+/* A window with room for two lines of his has none for the caller's. */
+@media (max-width: 899px) and (max-height: 599px) {
+  .captions .caption-who {
+    display: none;
   }
 }
 
