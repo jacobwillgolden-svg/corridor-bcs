@@ -38,6 +38,7 @@ export function Gates({ still }: { still: boolean }) {
   const list = useRef<HTMLOListElement>(null);
   const roller = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(0);
+  const [read, setRead] = useState(0); // So many shutters have gone up. Their numbers are lit, and stay so.
 
   useWay(
     list,
@@ -49,6 +50,7 @@ export function Gates({ still }: { still: boolean }) {
     (at) => {
       const { gate, up } = shutter(at, gates.length);
       setNow(gate);
+      setRead((was) => Math.max(was, up > 0.5 ? gate + 1 : gate));
       roller.current?.style.setProperty("--up", still ? "1" : up.toFixed(4));
     },
     still,
@@ -100,7 +102,7 @@ export function Gates({ still }: { still: boolean }) {
 
         <ol className="gate-list" ref={list}>
           {gates.map((gate, i) => (
-            <li key={gate.name} className={i === now ? "now" : ""}>
+            <li key={gate.name} className={still || i < read ? "burning" : ""}>
               <span className="gate-number" aria-hidden="true">{i + 1}</span>
               <h3>{curly(gate.rule)}</h3>
               <p>{curly(gate.says)}</p>

@@ -27,12 +27,15 @@ inBrowser("each shutter goes up on its own lines of code, and is down in between
         const here = document.querySelector(".window figure.here"), roller = document.querySelector(".roller")!.getBoundingClientRect(), inside = document.querySelector(".window-inside")!.getBoundingClientRect();
         if (!here?.textContent?.includes(words)) return `gate ${gate + 1} shows ${here?.textContent}`;
         if (inside.top < -1 || inside.bottom > innerHeight) return "the window isn't in sight";
-        return roller.bottom <= inside.top + 1 ? "" : `the shutter of gate ${gate + 1} isn't up`;
+        if (roller.bottom > inside.top + 1) return `the shutter of gate ${gate + 1} isn't up`;
+        const lit = [...document.querySelectorAll(".gate-list li")].map((one) => (one.className === "burning" ? 1 : 0)).join("");
+        return lit === "11111".slice(0, gate + 1).padEnd(5, "0") ? "" : `with gate ${gate + 1} read these numbers burn: ${lit}`;
       }, { gate, words }, PATIENCE);
     }
     await scrolls(page, ".gate-list li:nth-child(2)", 0, line);
     await settles(page, () => {
       const roller = document.querySelector(".roller")!.getBoundingClientRect(), inside = document.querySelector(".window-inside")!.getBoundingClientRect();
+      if (document.querySelectorAll(".gate-list .burning").length < 5) return "a number went out again";
       return roller.bottom >= inside.bottom - 2 ? "" : "the shutter isn't down between two gates";
     }, undefined, PATIENCE);
   }
@@ -49,6 +52,7 @@ inBrowser("the cube is fetched only when it comes near, and has closed in the mi
   await settles(page, () => (document.querySelector(".five canvas.drawn, .five .still.here") ? "" : "neither the cube nor its picture is there"), undefined, 30);
   assert.equal(cubes(), before + 1);
   const calm = await below(open, COMPUTER, true);
+  assert.equal(await calm.evaluate(() => document.querySelectorAll(".gate-list .burning").length), 5, "with less motion the numbers simply burn");
   await scrolls(calm, ".five", 0.5, 0.5);
   await settles(calm, () => (document.querySelector<HTMLImageElement>(".five .still.here")?.naturalWidth ? "" : "with less motion its picture isn't there"));
   assert.equal(await calm.evaluate(() => document.querySelectorAll(".five canvas").length), 0);

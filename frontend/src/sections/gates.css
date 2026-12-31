@@ -226,8 +226,8 @@
   font-family: var(--plate);
   font-size: var(--s8);
   line-height: 1;
-  color: rgba(243, 199, 119, 0.5);
-  transition: color 0.4s;
+  color: #80663c;
+  transition: color 0.5s, text-shadow 0.9s;
 }
 
 .gate-list h3 {
@@ -243,8 +243,10 @@
   color: var(--muted);
 }
 
-.now .gate-number {
-  color: var(--brass);
+/* As the hall's lamps burn. */
+.burning .gate-number {
+  color: #ffcf8c;
+  text-shadow: 0 0 0.1em rgba(255, 158, 56, 0.75), 0 0 0.35em rgba(255, 158, 56, 0.45), 0 0 0.9em rgba(255, 140, 40, 0.35);
 }
 
 /* ---------- All five are true ---------- */
@@ -551,6 +553,7 @@
   --up: 1;
 }
 
+.at-peace .gate-number,
 .at-peace .five-scene img {
   transition: none;
 }
