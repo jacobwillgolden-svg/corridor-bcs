@@ -1,0 +1,265 @@
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index 01b9964..73b0372 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -601,7 +601,7 @@ export default function App() {
+         tabIndex={-1}
+         ref={heroSection}
+       >
+-        <Hall onCall={onCall} gates={gates} on={onCounter} swings={swings} onClocks={showClocks} />
++        <Hall onCall={onCall} gates={gates} on={onCounter} speaks={callState === "speaking"} swings={swings} onClocks={showClocks} />
+         <div className="hero-shade" />
+         {!onCall ? (
+           <div className="hero-copy">
+diff --git a/frontend/src/hall/Counter.tsx b/frontend/src/hall/Counter.tsx
+index 5d9b34b..f890537 100644
+--- a/frontend/src/hall/Counter.tsx
++++ b/frontend/src/hall/Counter.tsx
+@@ -11,7 +11,9 @@ import { Folded } from "./Folded";
+ import { beside, dollarName, fan, OTHERS, PAPER } from "./notes";
+ import { Piece } from "./Piece";
+ import { DARK, LIT, LIT_TOP, SUN } from "./pictures";
+-import { Tube } from "./Tube";
++import { GateNames, Tube } from "./Tube";
++import "../scene/scene.css";
++import { useLinger, useShots } from "../scene/useShots";
+ 
+ const PHONES = "(max-width: 899px)";
+ /** What the price is about. The rate goes, and the notes stay in the shade, once it has run out. */
+@@ -80,7 +82,7 @@ function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
+   return (
+     <>
+       {fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}${lit}`} at={at} />)}
+-      {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} /> : null}
++      {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} className="theirs" /> : null}
+       {!other && on.country ? <Paper sum={Math.floor(on.receives).toLocaleString("en-US")} money={CURRENCIES[on.country]} /> : null}
+     </>
+   );
+@@ -120,21 +122,42 @@ function Rate({ on, light }: { on: OnCounter; light: Light }) {
+ }
+ 
+ /** What a call sees of the hall: the counter in the shade and in the sun, what lies on it, and the tube. A file of its own, fetched for a call. */
+-export function Counter({ onCall, gates, on, onHere }: { onCall: boolean; gates: Gates; on: OnCounter | null; onHere: () => void }) {
++export function Counter({ onCall, here, gates, on, speaks, still, onHere }: {
++  onCall: boolean; here: boolean; gates: Gates; on: OnCounter | null; speaks: boolean; still: boolean; onHere: () => void;
++}) {
++  const inside = useRef<HTMLDivElement>(null);
++  useShots({ inside, onCall, here, gates, speaks, still });
++  const { shown, leaves } = useLinger(on, 240);
+   const light = lightOf(gates);
+   const notes = on && !on.kind ? on : null;
+   const single = on ? besideCoin(on) : undefined;
+   return (
+     <>
+-      <Layer files={DARK} onHere={onHere} />
+-      <div className="hall-clocks"><Clocks where="call" /></div>
++      <div data-depth="hall" ref={inside}>
++        <Layer files={DARK} onHere={onHere} />
++        <div className="behind" />
++        <div className="hall-clocks"><Clocks where="call" /></div>
++        <div className="hush" />
++      </div>
++      <div data-depth="counter">
++        <div className="marble" />
++        {onCall ? (
++          <>
++            {shown ? <div className={`dealt${leaves ? " leaves" : ""}`}><Money on={shown} /></div> : null}
++            <Sun light={light} on={on} />
++            {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
++          </>
++        ) : null}
++      </div>
++      <div data-depth="phone" />
++      <div data-depth="tube">
++        <div className="glass" />
++        {onCall ? <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} /> : null}
++      </div>
+       {onCall ? (
+         <>
+-          {on ? <Money on={on} /> : null}
+-          <Sun light={light} on={on} />
+           <Folded on={on} />
+-          <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} />
+-          {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
++          <GateNames gates={gates} />
+           {single ? <p className="note-names"><span /><span>{dollarName([single])}</span></p> : null}
+           {notes ? (
+             <p className="note-names">
+diff --git a/frontend/src/hall/Hall.tsx b/frontend/src/hall/Hall.tsx
+index bb2ec8e..849bdd4 100644
+--- a/frontend/src/hall/Hall.tsx
++++ b/frontend/src/hall/Hall.tsx
+@@ -6,6 +6,7 @@ import type { Counter, OnCounter } from "./Counter";
+ import { crop, PHONE, PICTURE, type Room } from "./crop";
+ import type { Gates } from "./gates";
+ import { FIRST } from "./first";
++import { useLight } from "../scene/light";
+ 
+ const PHONES = "(max-width: 899px)";
+ 
+@@ -23,7 +24,7 @@ function free(hall: DOMRect): Room {
+ /** The marble hall behind the first screen and the call. The words and the button never wait for it: at first there is only a shadow of it,
+  *  which the page brings along, then a picture. The call has its own, with the receiver off the hook, and they come only when the
+  *  connection has room for them. Without them the first picture stays, and the call works just the same. */
+-export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean; gates: Gates; on: OnCounter | null; swings: boolean; onClocks: () => void }) {
++export function Hall({ onCall, gates, on, speaks, swings, onClocks }: { onCall: boolean; gates: Gates; on: OnCounter | null; speaks: boolean; swings: boolean; onClocks: () => void }) {
+   const hall = useRef<HTMLDivElement>(null);
+   const picture = useRef<HTMLDivElement>(null);
+   const [up, setUp] = useState(false);
+@@ -40,6 +41,7 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
+   }, [draw, Inside]);
+ 
+   useEffect(() => setUp(true), []);
++  const light = useLight(first);
+ 
+   // The first screen's picture has clocks on a computer only. Their hands come right after it, and not while a call needs the line.
+   useEffect(() => {
+@@ -65,6 +67,7 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
+       const { scale, x, y } = crop(seen, free(seen), phone, document.querySelector(".folded") ? 0 : undefined); // The whole tube, while the capsule goes.
+       if (picture.current) picture.current.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+       box.style.setProperty("--scale", `${scale}`);
++      box.style.setProperty("--x", `${x}px`);
+       box.style.setProperty("--ends", `${y + PICTURE.height * scale}px`);
+       box.style.setProperty("--from", `${phone ? PHONE.from : 0}px`);
+       box.style.setProperty("--wide", `${phone ? PHONE.to - PHONE.from : PICTURE.width}px`);
+@@ -78,14 +81,22 @@ export function Hall({ onCall, gates, on, swings, onClocks }: { onCall: boolean;
+   }, [onCall, draw]);
+ 
+   return (
+-    <div className={`hall${answered ? " answered" : ""}${swings ? "" : " at-rest"}`} ref={hall}>
+-      <div className="hero-soft" />
+-      {up ? <Still files={FIRST} className="first" alt={onCall ? "" : "A red telephone on the marble counter of a banking hall"} away={answered} onDone={() => setFirst(true)} /> : null}
+-      {Hands ? <div className={`hall-clocks first-clocks${answered ? "" : " here"}`} aria-hidden="true"><Hands where="first" /></div> : null}
++    <div className={`hall${answered ? " answered" : ""}${swings ? "" : " at-rest"}${light}`} ref={hall}>
++      <div className="view first-view">
++        <div className="far">
++          <div className="hero-soft" />
++          {up ? <Still files={FIRST} className="first" alt={onCall ? "" : "A red telephone on the marble counter of a banking hall"} away={answered} onDone={() => setFirst(true)} /> : null}
++          {Hands ? <div className={`hall-clocks first-clocks${answered ? "" : " here"}`} aria-hidden="true"><Hands where="first" /></div> : null}
++        </div>
++        <div className="near" aria-hidden="true" />
++        <div className="lights"><i /><i /><i /><i /></div>
++      </div>
+       {draw ? (
+         <div className="hall-call" aria-hidden="true">
+-          <div className="hall-picture" ref={picture}>
+-            {Inside ? <Inside onCall={onCall} gates={gates} on={on} onHere={() => setHere(true)} /> : null}
++          <div className="call-view">
++            <div className="hall-picture" ref={picture}>
++              {Inside ? <Inside onCall={onCall} here={here} gates={gates} on={on} speaks={speaks} still={!swings} onHere={() => setHere(true)} /> : null}
++            </div>
+           </div>
+         </div>
+       ) : null}
+diff --git a/frontend/src/hall/Tube.tsx b/frontend/src/hall/Tube.tsx
+index bbb221e..76c14a2 100644
+--- a/frontend/src/hall/Tube.tsx
++++ b/frontend/src/hall/Tube.tsx
+@@ -1,65 +1,35 @@
+-import { useEffect, useRef } from "react";
+-import { isStill } from "../ui/motion";
++import { Way } from "../scene/Way";
+ import { seals as sealsOf, type Gates } from "./gates";
+ import { drawn, Piece } from "./Piece";
+ import places from "./places.json";
+-import { between, GATES, pointAt, shareFor, type Point } from "./way";
++import { GATES } from "./way";
+ 
+ /** Their names end just left of the leftmost gate. */
+ const BESIDE = 1920 + 12 - Math.min(...Object.entries(places.at).filter(([name]) => name.startsWith("gate")).map(([, [left]]) => left));
+ const RULES = ["Who's calling", "The amount", "Price holds", "Read back", "Your clear yes"];
+ 
+-const [DRAWN_X, DRAWN_Y, DRAWN_TURN, DRAWN_SIZE] = pointAt(places.drawn); // Where it was when its picture was made.
+-const place = ([x, y, turn, size]: Point) => `translate(${x - DRAWN_X}px, ${y - DRAWN_Y}px) rotate(${turn - DRAWN_TURN}deg) scale(${size / DRAWN_SIZE})`;
+-
+-function Capsule({ name, share }: { name: string; share: number }) {
+-  const box = useRef<HTMLDivElement>(null);
+-  const was = useRef(share);
+-  const gone = share === 1;
+-
+-  useEffect(() => {
+-    const from = was.current;
+-    was.current = share;
+-    if (from === share || !box.current || isStill()) return;
+-    const way = Math.abs(share - from);
+-    const moving = box.current.animate(
+-      between(from, share).map((point) => ({ transform: place(point), offset: Math.abs(point[4] - from) / way, opacity: gone && point[4] > 0.9 ? 0 : 1 })),
+-      { duration: gone ? 1300 : 500 + 900 * way, delay: gone ? 850 : 0, fill: "backwards", easing: gone ? "cubic-bezier(0.6, 0, 0.8, 0.6)" : "cubic-bezier(0.4, 0, 0.2, 1)" },
+-    );
+-    return () => moving.cancel();
+-  }, [share, gone]);
+-
++/** The five rules as five gates of a pneumatic tube. Each lights up when the server has let the caller through it, a refusal stops at its
++ *  own, and the capsule with the money goes when the server says "sent". How they move is the scene's (scene/Way.tsx). */
++export function Tube({ gates, coin }: { gates: Gates; coin: string }) {
++  const capsule = `tube/capsule-${coin.toLowerCase() || "usd"}`;
+   return (
+-    <div className="capsule" ref={box} style={{ transform: place(pointAt(share)), transformOrigin: `${DRAWN_X}px ${DRAWN_Y}px`, opacity: gone ? 0 : 1 }}>
+-      <Piece name={name} />
+-    </div>
++    <Way gates={gates} picture={drawn(capsule) ? capsule : "tube/capsule-usd"}>
++      <Piece name="tube/tube-front" />
++    </Way>
+   );
+ }
+ 
+-/** The five rules as five gates of a pneumatic tube. Each lights up when the server has let the caller through it, a refusal stops at its
+- *  own, and the capsule with the money goes when the server says "sent". */
+-export function Tube({ gates, coin }: { gates: Gates; coin: string }) {
++/** They stand still when the tube moves a little with the camera: small print never moves. */
++export function GateNames({ gates }: { gates: Gates }) {
+   const seals = sealsOf(gates);
+-  const capsule = `tube/capsule-${coin.toLowerCase() || "usd"}`;
+   return (
+-    <>
+-      {gates.priced && drawn(capsule) ? <Capsule name={capsule} share={shareFor(seals)} /> : null}
+-      <Piece name="tube/tube-front" />
+-      {/* Open they are cream, with the lever out, and shut red, with the lever in. Dark they are in the picture of the hall itself. */}
+-      {seals.map((_, i) => (
+-        <div key={i} className={`gate${seals[i] === "yes" ? " open" : ""}`} style={{ transitionDelay: gates.sent ? `${(i - 3) * 0.35}s` : "0s" }}>
+-          <Piece name={`tube/gate-${i + 1}`} />
+-        </div>
+-      ))}
+-      {seals.map((seal, i) => (seal === "no" ? <Piece key={i} name={`tube/gate-${i + 1}-red`} /> : null))}
++    <ol className="gate-names">
+       {/* The fifth stands a little lower, or it would cover the name of Sydney on its clock. */}
+-      <ol className="gate-names">
+-        {RULES.map((rule, i) => (
+-          <li key={rule} className={seals[i]} style={{ top: GATES[i] + (i === 4 ? 24 : 0), right: BESIDE }}>
+-            {seals[i] === "no" ? (gates.ranOut ? "price ran out" : gates.stopped?.why) : rule}
+-          </li>
+-        ))}
+-      </ol>
+-    </>
++      {RULES.map((rule, i) => (
++        <li key={rule} className={seals[i]} style={{ top: GATES[i] + (i === 4 ? 24 : 0), right: BESIDE }}>
++          {seals[i] === "no" ? (gates.ranOut ? "price ran out" : gates.stopped?.why) : rule}
++        </li>
++      ))}
++    </ol>
+   );
+ }
+diff --git a/frontend/src/note/Printed.tsx b/frontend/src/note/Printed.tsx
+index 05e65e7..65da53e 100644
+--- a/frontend/src/note/Printed.tsx
++++ b/frontend/src/note/Printed.tsx
+@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
+ import { useReducedMotion } from "../ui/motion";
+ import { fetched } from "../ui/room";
+ import { useScene } from "../ui/Scene";
++import { once } from "../scene/moments";
+ import type { Note } from "./note";
+ 
+ /** Prints the slip as a banknote once the connection has room for it. Until then, and without it, the slip is plain green paper. */
+@@ -28,8 +29,10 @@ export function Printed({ paper, note, still, sent }: { paper: RefObject<HTMLEle
+ 
+   useEffect(() => note.current?.set({ still: still || less }), [still, less, here, note]);
+   useEffect(() => {
+-    if (sent && !was.current) note.current?.wave();
++    const now = sent && !was.current;
+     was.current = sent;
++    // It rings out as the sun lands on the other money. Without the hall, at once.
++    if (now) return once("light-lands", 2, document.querySelector("[data-deep]") ? 3500 : 0, () => note.current?.wave());
+   }, [sent, note]);
+   return null;
+ }
