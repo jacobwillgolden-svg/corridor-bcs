@@ -24,6 +24,7 @@ export type Moment =
   | "held" // A person has to look at it first.
   | "hanging-up" // The call is over: the receiver goes back.
   // What can be heard, one by one.
+  | "dialled" // The dial has run back to its rest. `at`: the digit, 0 to 9.
   | "receiver-off" // The receiver leaves its cradle.
   | "receiver-on" // The receiver lands on its cradle.
   | "note-dealt" // A note lands on the marble. `at`: which one.

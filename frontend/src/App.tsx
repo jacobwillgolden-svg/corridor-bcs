@@ -18,6 +18,7 @@ import {
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
 import { afterHisTurn, afterReadOut, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
 import type { Noises as TillNoises } from "./hall/Noises";
+import { quiet } from "./hall/dial/quiet";
 import type { Note } from "./note/note";
 import { Kept, type Sent } from "./note/Kept";
 import { Printed } from "./note/Printed";
@@ -226,6 +227,8 @@ export default function App() {
   const [micOn, setMicOn] = useState(false);
   const heardAt = useRef(-Infinity); // When he could last be heard.
   const [Noises, setNoises] = useState<typeof TillNoises | null>(null);
+  useEffect(() => quiet.set(micOn), [micOn]); // The telephone's dial is silent while he listens, and under his voice.
+  useEffect(() => void (quiet.speaks = () => performance.now() - heardAt.current < 300), []);
   useEffect(() => {
     if (PIECES.register && PIECES.sounds && known && !micOn && !Noises && window.matchMedia("(min-width: 1200px)").matches) fetched(() => import("./hall/Noises")).then((found) => setNoises(() => found.Noises), (cause) => console.warn("The register makes no noise.", cause));
   }, [known, micOn, Noises]);

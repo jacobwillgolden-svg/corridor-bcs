@@ -267,6 +267,12 @@ runs after what the server has decided and never ahead of it. Every curve and le
 other things can wait for. With less motion wanted, or at a press of the page's own button, each state is there at once and stands still.
 `tools/depth_pictures.py` makes the masks, and has to run again when one of the hall's pictures changes.
 
+The telephone's dial can be turned (`frontend/src/hall/dial/`): by hand to the stop, or with a tap on a hole, and it runs back at the pace of a real one. When a
+call starts it spins one short digit by itself, and the call waits for none of it. `turn.ts` is the motion, `dial.ts` draws the holes over the picture, and
+`sound.ts` puts the clicks together out of one small file. They were built from a CC0 clock ([Clock (tic tac)](https://commons.wikimedia.org/wiki/File:Clock_(tic_tac).ogg))
+and code, obey the hall's sound button and are silent while the microphone is open. `moments.ts` tells which digit was dialled. The dial is only for play: nothing
+needs it, so the keyboard passes it by.
+
 Five pendulum clocks stand in it, with the real time in New York, where the dollars start, and in São Paulo, London, Mumbai and Sydney,
 where they can go (`cities.ts`). Only their cases are in the picture: the page draws the hands. A button stops the pendulums, and they hang
 still for whoever has asked for less motion.

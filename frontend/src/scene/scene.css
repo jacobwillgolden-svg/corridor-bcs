@@ -26,6 +26,7 @@
     inset: auto 0 0;
     height: 96px;
     background: linear-gradient(transparent, var(--ground));
+    pointer-events: none; /* The lower half of the dial lies under it. */
   }
 }
 
@@ -117,6 +118,46 @@
   opacity: 1;
   visibility: visible;
   transition: opacity var(--as-slow-ms, 0.9s) ease-in-out;
+}
+
+/* ---------- The dial ---------- */
+
+/* Over the telephone in the picture (hall/dial). At rest the picture is all there is. */
+.dial-turns,
+.dial-hand {
+  position: absolute;
+  max-width: none;
+}
+
+.dial-turns {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+
+.dial-turns.here {
+  opacity: 1;
+  transition-duration: 0.09s;
+}
+
+/* The receiver's picture reaches over the dial, with nothing on it there. */
+[data-piece] {
+  pointer-events: none;
+}
+
+/* A finger on it turns it. Beside it the page goes up and down as everywhere. */
+.dial-hand {
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dial-hand.on-hole,
+.dial-hand.held {
+  cursor: pointer;
 }
 
 /* ---------- The money ---------- */

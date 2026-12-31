@@ -4,6 +4,8 @@
 
 import { between, EDGE, laid, lifted, onMarble, seated, seen, upright, type Eye, type Seen } from "./camera";
 import { isStillNow, move, stop, watch, type Mover } from "./frame";
+import type { Dial } from "../hall/dial/dial";
+import { onceFree } from "../ui/room";
 import { tell } from "./moments";
 import places from "./places.json";
 import { CURVES, inCss, LENGTHS, MATERIALS, Spring } from "./time";
@@ -90,6 +92,8 @@ export function stage(hall: HTMLElement): Stage {
   let gone = false;
   let called = false; // The call's picture is in pieces.
   let off = false; // The receiver has left its cradle.
+  let dial: Dial | null = null; // The telephone's, once it can be turned.
+  let dials = false; // It turns by itself for the call that begins, and the receiver waits for it.
 
   const was = new WeakMap<Element, string>();
   const set = (one: HTMLElement | null | undefined, name: "transform" | "opacity" | "visibility", value: string) => {
@@ -228,6 +232,8 @@ export function stage(hall: HTMLElement): Stage {
     far.append(box(behind));
     near.append(box(body, cord, receiver, prongs));
     draw(); // Exactly over what was there.
+    if (dial) void dial.over(which, body).catch(warnDial);
+    else getDial();
   };
 
   const dressCall = async () => {
@@ -250,6 +256,7 @@ export function stage(hall: HTMLElement): Stage {
       strip.append(again);
       for (const [host, ...inside] of [[find(".behind")!, behind], [counter, strip, under], [phone, cord, body, receiver], [tube, glass]] as HTMLElement[][]) host.replaceChildren(...inside);
       call = { receiver, cord };
+      void dial?.over("call", body).catch(warnDial);
       flag(hall, "deep", true);
       go();
     } catch (cause) {
@@ -257,6 +264,20 @@ export function stage(hall: HTMLElement): Stage {
       throw cause;
     }
   };
+  const warnDial = (cause: unknown) => console.warn("The dial can't be turned.", cause);
+  /** The dial comes after all that the first screen needs, and never while a weak line has a call on it. */
+  let asksDial = () => {};
+  const getDial = () => {
+    asksDial();
+    asksDial = onceFree(() => void import("../hall/dial/dial").then((found) => {
+      if (gone || dial) return;
+      dial = found.dial();
+      const first = find(`[data-piece="${kind}-near"]`), again = find('[data-piece="call-near"]');
+      return Promise.all([kind && first && dial.over(kind, first), again && dial.over("call", again)]);
+    }).catch(warnDial));
+  };
+  /** How far off its cradle the receiver has to be. */
+  const reaches = () => (now.onCall && !dials ? (now.here ? 1 : HOVERS) : 0);
   /** The shade behind the words is another one during a call, and the words of the first screen are new when it comes back. Neither may jump. */
   let shade = "";
   const words = (onCall: boolean) => {
@@ -319,17 +340,28 @@ export function stage(hall: HTMLElement): Stage {
       now = next;
       if (next.here) void dressCall().catch(warn);
       lead.target = push.target = next.onCall && next.here ? 1 : 0;
-      hand.target = next.onCall ? (next.here ? 1 : HOVERS) : 0;
       if (next.onCall !== before.onCall) {
-        if (next.onCall) hand.speed = Math.max(hand.speed, 1.2); // It answers the tap at once.
+        // It answers the tap at once: with one short digit, and then the receiver goes up. The call itself waits for neither.
+        const lifts = () => {
+          dials = false;
+          if (!now.onCall || gone) return;
+          hand.target = reaches();
+          hand.speed = Math.max(hand.speed, 1.2);
+          go();
+        };
+        dials = next.onCall && !!dial?.short(lifts);
+        if (next.onCall && !dials) hand.speed = Math.max(hand.speed, 1.2);
         scroll.target = 0;
         words(next.onCall);
       }
+      hand.target = reaches();
       go();
     },
     dispose() {
       gone = true;
       stop(mover);
+      asksDial();
+      dial?.dispose();
       away.abort();
       unwatch();
       for (const name of ["scened", "deep", "travels", "rides", "moves", "asleep"]) flag(hall, name, false);
