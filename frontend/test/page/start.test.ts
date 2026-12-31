@@ -211,6 +211,9 @@ inBrowser("a link further down goes there also before that part is here, with th
     const top = document.querySelector("#record")?.getBoundingClientRect().top;
     return location.hash === "#record" && top !== undefined && Math.abs(top) < 120 ? "" : `at ${location.hash}, ${top}`;
   }, undefined, 8);
+  await pause(600); // And it stays there: a glide that was still on its way once took it half a window further.
+  const slips = await page.evaluate(() => Math.abs(document.querySelector("#record")!.getBoundingClientRect().top));
+  assert.ok(slips < 120, `it slips on by ${slips}`);
   await page.keyboard.press("Tab");
   assert.ok(await page.evaluate(() => document.activeElement!.getBoundingClientRect().top > -50), "the next stop of the keyboard is from there on");
 });

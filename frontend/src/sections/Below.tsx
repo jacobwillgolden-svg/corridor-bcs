@@ -63,6 +63,14 @@ export function Below(props: RestProps) {
   useEffect(() => {
     const there = Rest && document.getElementById(wanted.current.slice(1));
     if (!there || (!pressed.current && window.scrollY > 0)) return; // Who has scrolled on by now isn't waiting for it.
+    // The way here may still be gliding, and a jump on top of a glide ends too far down. So for these two frames nothing glides.
+    const root = document.documentElement;
+    root.style.scrollBehavior = "auto";
+    window.scrollTo({ top: window.scrollY, behavior: "instant" });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      there.scrollIntoView();
+      root.style.scrollBehavior = "";
+    }));
     // The browser's own jump takes the keyboard along. It needs an address that changes.
     if (window.location.hash === wanted.current) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
