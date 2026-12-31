@@ -843,7 +843,7 @@ def test_half_of_what_is_on_the_table(first, text, gives, call):
     assert len(call.moved) == 1
 
 
-@pytest.mark.parametrize("between, line", [("Hold on.", "Take your time."), ("Wait, let me think.", "Take your time."), ("Send them to Priya.", "One at a time. Please confirm: change $348.84 into euros"), ("Do you have yen?", words.NOT_HELD)])
+@pytest.mark.parametrize("between, line", [("Hold on.", "Take your time."), ("Wait, let me think.", "Take your time."), ("Send them to Priya.", "One at a time. Please confirm: change $348.84 into euros"), ("Do you have yen?", words.NOT_HELD), ("Change it back.", "Then nothing moves.")])
 def test_what_comes_between_doesnt_change_it(between, line, call):
     call = call()
     call.says("Buy 300 euros.")
@@ -918,6 +918,32 @@ def test_sell_all_my_canadian_dollars_begins_anew(call):
     assert call.says("Change 40000 Colombian pesos into Aussie dollars.").startswith("The smallest amount is $10.")
     line = call.says("Sell all my Canadian bucks.")
     assert (call.policy.prepared.gives, call.policy.prepared.gets) == ("CAD", "USD"), line
+
+
+def test_a_yes_that_doesnt_count_is_followed_by_one_that_can(call, monkeypatch):
+    """Something they said before stands against it. He reads it out anew, and the next plain yes is about that."""
+    call = call()
+    call.says("Buy 100 pounds.")
+    monkeypatch.setattr(call.policy, "_asked_for_another", lambda turns, only="", at=call.policy.prepared.transfer_id: call.policy.prepared.transfer_id == at)
+    assert call.says("Yes.").startswith("I need a clear yes. Please confirm: change $133.34") and not call.moved
+    call.says("Yes.")
+    assert len(call.moved) == 1
+
+
+def test_change_the_euros_back_with_pounds_on_the_table(call):
+    call = call()
+    for each in ("Buy 100 euros.", "Yes.", "Buy 200 pounds."):
+        call.says(each)
+    call.says("No, change the euros back.")
+    assert (call.policy.prepared.gives_said, call.policy.prepared.gets) == ("100 euros", "USD")
+
+
+def test_what_came_in_isnt_all_they_have(call):
+    call = call()
+    call.says("Change 500 dollars into pesos.")
+    call.says("Yes.")
+    assert claims.check(call.state, "You have 9,000 Mexican pesos.")[0] and not claims.check(call.state, "You have 10,850 Mexican pesos.")[0]
+    assert not claims.check(call.state, "You've got 9,000 Mexican pesos more.")[0]
 
 
 def test_do_that_after_a_price(call):

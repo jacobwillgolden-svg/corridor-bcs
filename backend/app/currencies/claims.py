@@ -26,6 +26,7 @@ _DID = re.compile(
 )
 _GOT = re.compile(r"\b(?:you|i)(?: just| now| already)? (?:got|received|picked up)\b", _I)
 _HOLDS = re.compile(rf"\byou(?:'ve| have| own| hold| still have| also have|'ve got| have got)\b|\byour (?:\d[\d,.]* )?{MARK}|\bleft\b|\b(?:on|in) (?:your|the) (?:account|balance)\b", _I)
+_CAME_IN = re.compile(r"\b(?:more|new|extra|fresh|now yours|got|for (?:that|it|your|those))\b", _I)  # "You have 258 euros" isn't so with 640 there before, and "you've got 258 euros more" is.
 _NOT_YET = re.compile(r"\b(?:if|once|when|after|then|would|'ll|will|could|can)\b", _I)
 _ADVICE = re.compile(
     rf"\b(?:strong|weak|cheap|expensive|high|low|good|great) (?:right now|now|at the moment|today|these days|lately|this (?:week|month|year))\b|\b(?:good|great|right|perfect|best|bad) (?:time|moment|day|rate|deal|bet)\b|\bi(?:'d| would) (?:\w+ )?(?:buy|sell|hold|wait|keep|change|exchange|go for|pick)\b|"
@@ -258,7 +259,7 @@ def _sums_wrong(policy: Any, text: str, named: list[Mention], trade: Any, done: 
             return _FOREIGN
         if claims_to_have:
             there = [Decimal(held.get(code, 0)) / one(code) for code in _which(each.code)]
-            just = _sums_of(done[-1]).get(each.code, set()) if done and done[-1]["gets"] == each.code else set()
+            just = _sums_of(done[-1]).get(each.code, set()) if done and done[-1]["gets"] == each.code and _CAME_IN.search(text) else set()
             of_the_trade = _sums_of(trade).get(each.code, set()) if trade else set()
             if not any(_near(each.number, value, bool(_ABOUT.search(text[: each.start][-24:]))) for value in (*there, *just, *of_the_trade)) and not _is_rate(text, each, named):
                 return _BALANCE

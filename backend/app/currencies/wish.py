@@ -307,7 +307,8 @@ class Desk:
             self.share, self.of = None, "gives"
 
     def _take_exchange(self, part: Part) -> None:
-        fresh = not self.at_hand or self.kind == SENDS
+        done = self.last_done
+        fresh = not self.at_hand or self.kind == SENDS or bool(part.back and done and part.gives and part.gives == done.gets and not part.gets)  # "Change the euros back", with pounds on the table.
         both = bool(part.gives and part.gets)
         begins = fresh or both and (part.amount or not self._same_sides(part)) or part.verb in (ears.BUY, SELL) and bool(part.gives or part.gets) and (part.number is not None or part.share is not None)
         done, asked = self.last_done, self.asked_about

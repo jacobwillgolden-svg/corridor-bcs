@@ -78,7 +78,8 @@ class MoneyRules(PolicyEngine):
             self.money.hear(raw, "", set(), None, known=False)  # What the last one wanted isn't theirs.
         if self.about == "money":
             self.domestic = False
-        if trade and self.money.changed and self._open_money() and (trade.kind == SENDS or ears_changed(raw, trade, self)):
+        back = any(part.back for part in self.money.heard.parts)  # "Change it back", and it isn't changed yet. That's a no.
+        if trade and self._open_money() and (back or self.money.changed and (trade.kind == SENDS or ears_changed(raw, trade, self))):
             self.discard_quotes()  # Another sum or currency, or the other way round: what was read out before counts no more.
 
     def _somebody_else(self) -> None:
@@ -472,7 +473,7 @@ def ears_changed(raw: str, trade: Any, policy: MoneyRules) -> bool:
         return False  # "Send them to Priya", before they are changed. That comes after it, and changes nothing here.
     marks, sums = _marks(trade), _sums(trade)
     for part in heard.parts:
-        if part.rough or part.more or part.times or part.turn or part.back or part.other or part.sends != (trade.kind == SENDS) and (part.sends or part.verb):
+        if part.rough or part.more or part.times or part.turn or part.other or part.sends != (trade.kind == SENDS) and (part.sends or part.verb):
             return True
         if not _the_same_way(part, trade, marks) or trade.kind == SENDS and part.loose and marks.get(f"x{part.loose}") != trade.gives:
             return True

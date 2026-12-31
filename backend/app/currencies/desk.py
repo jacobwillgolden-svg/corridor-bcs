@@ -101,6 +101,8 @@ def reply(state: CallState, text: str) -> str | None:
         return _say(told, _their_transfer(state))
     if waiting and heard.also:
         return _say("One at a time.", _ready(state, desk)[1])
+    if desk.at_hand and not desk.changed and not told and any(part.back for part in heard.parts):
+        return AFTER_NO  # "Change it back", and nothing has been changed yet.
     if waiting and not desk.changed and not told and _A_MOMENT.fullmatch(text):
         return TAKE_YOUR_TIME
     if not desk.changed and not told and (_OFF.search(text) or _NO.search(text) and not _NOT_A_NO.search(text)):
@@ -241,6 +243,9 @@ def _yes(state: CallState, desk: Desk) -> str:
         return _say(RAN_OUT, _ready(state, desk)[1])
     if "limit" in reason or "enough" in reason:
         return _refused(policy, desk, result)
+    if reason.startswith("changed amount") and desk.at_hand:
+        policy.discard_quotes()
+        policy.dropped = None  # Got ready anew: they hear it all once more, and the next yes is about that and not about what was said before it.
     return _say(NOT_HEARD if "played" in reason else CLEAR_YES, _ready(state, desk)[1])
 
 
