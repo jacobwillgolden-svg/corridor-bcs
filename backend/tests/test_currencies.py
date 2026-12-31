@@ -949,6 +949,22 @@ def test_no_and_never_mind_and_goodbye(call):
     assert other.says("No, that's all, thank you.") == GOODBYE
 
 
+@pytest.mark.parametrize("line, asks", [
+    ("Shall I exchange it?", True), ("Want me to change them now?", True), ("That's 258 euros. Should I change it?", True), ("Ready to exchange?", True),
+    ("What should I change?", False), ("Do you want to change the amount?", False), ("Which currency shall I change it into?", False), ("Shall I change the name?", False), ("How many shall I change?", False),
+])
+def test_what_asks_for_a_yes(line, asks):
+    assert words.asks_for_a_yes(line) is asks
+
+
+def test_nobody_on_the_accounts_is_named_in_his_notes():
+    """The model sees them before he knows who is calling."""
+    from app.currencies import lead as notes
+
+    told = notes.BRIEF + json.dumps(notes.SCHEMA)
+    assert not [name for name in ("Priya", "Ada", "Maria", "Juan", "Hans", "Alex", "Riley") if name in told]
+
+
 def test_he_asks_for_a_clear_yes(call):
     one = call()
     one.says("change 50 dollars into euros")

@@ -8,6 +8,7 @@ from typing import Any
 
 from app.currencies import SENDS, rates
 from app.currencies.money import AUD, CAD, FAMILIES, HELD, USD, WHICH, among_dollars, list_of, name, said, single
+from app.guard import sentences
 from app.seed import SPOKEN_CURRENCY
 
 # The lines that would be recorded. The last two are the ones for gold and silver, so one recording serves both.
@@ -191,7 +192,10 @@ _ASKS = re.compile(
 )
 
 
+_OF_THE_WISH = re.compile(r"\b(?:what|which|how|when|why|where|who)\b(?:[^.?!]|\.(?=\d))*\b(?:exchange|change|convert)\b|\bchange (?:the|your|her|his|their) (?:amount|sum|name|number|country|order|mind)\b", re.IGNORECASE)  # "What should I change?"
+
+
 def asks_for_a_yes(line: str) -> bool:
-    return bool(_ASKS.search(line))
+    return any(_ASKS.search(part) and not _OF_THE_WISH.search(part) for part in sentences(line))
 
 
