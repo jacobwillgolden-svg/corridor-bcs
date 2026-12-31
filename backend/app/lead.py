@@ -905,6 +905,7 @@ async def _answer(session: CallSession, turn: Turn) -> str:
         session._replaced("The model", f"asked again: {wrong}", first, " ".join(kept))
     elif wrong:
         session._replaced("The guard", f"left out a sentence: {wrong}", said, " ".join(kept))
+    kept = _not_word_for_word(session, turn, kept)
     kept = _and_how_long(session, turn, _and_its_done(session, _and_nobody_picks_up(session, kept)))
     line = _with_the_warning(session, _and_once_more(session, turn, " ".join(kept)) or with_read_back(session, " ".join(kept)))
     if turn.two_versions and not _this_turn(session, "prepare_transfer") and not _asks_which(session, line):
@@ -991,6 +992,23 @@ def _and_nobody_picks_up(session: CallSession, kept: list[str]) -> list[str]:
 _SAYS_DONE = re.compile(
     r"\b(?:sent|sending|on (?:its|the) way|off it goes|gone|goes? out|went|done|through|swapped|moved|transferred|arriv\w*|land\w*|(?:should|will|'ll) have|has it|complete\w*|confirmed|all set)\b", re.IGNORECASE
 )
+
+
+_ONCE_MORE = re.compile(r"\?|\b(?:again|once more|repeat|pardon|sorry|what|say|said|hear|heard|catch|caught)\b", re.IGNORECASE)
+
+
+def _not_word_for_word(session: CallSession, turn: Turn, kept: list[str]) -> list[str]:
+    """"No, I'm an AI teller." To "No, leave it" he said that again. A sentence of his last answer goes, unless they may want to hear it once more,
+    it's about the money, or it's all he says."""
+    if len(kept) < 2 or _ONCE_MORE.search(turn.text):
+        return kept
+    prepared, last = session.policy.prepared, sentences(turn.line)
+    ours = [*sentences(prepared.readback), prepared.readback, *sentences(session.state.warning[1])] if prepared else []
+    rest = [
+        part for part in kept
+        if part not in last or part in ours or part.endswith("?") or len(part.split()) < 4 or extract_numbers(part) or _SAYS_DONE.search(part)
+    ]
+    return rest if any(part not in ours for part in rest) else kept
 
 
 def _and_its_done(session: CallSession, kept: list[str]) -> list[str]:

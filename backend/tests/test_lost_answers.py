@@ -92,3 +92,31 @@ def test_and_one_about_the_money_still_counts(said, country):
 
 def test_a_place_is_the_answer_when_he_has_just_asked():
     assert where.read("Is it in India?", "Which country is it going to?", True).country == "India"
+
+
+PERSON, NO_WINDOW = "No, I'm an AI teller for this demo.", "I'm an AI, so I've no window."
+
+
+@leads
+@pytest.mark.parametrize("words, says, heard", [
+    ("No, leave it.", f"{PERSON} We'll leave that transfer aside. Anything else today?", "We'll leave that transfer aside. Anything else today?"),
+    ("Sorry, say that again.", f"{PERSON} I run on a computer.", f"{PERSON} I run on a computer."),
+    ("Are you sure?", f"{PERSON} I run on a computer.", f"{PERSON} I run on a computer."),
+    ("Fine, thanks.", PERSON, PERSON),
+    ("Fine, thanks.", f"{PERSON} {NO_WINDOW}", NO_WINDOW),
+])
+async def test_he_doesnt_begin_with_his_last_answer(model, words, says, heard):  # noqa: F811
+    model.on("real person", PERSON)
+    model.on(words, says)
+    caller = await call("Are you a real person?", words)
+    assert last(caller) == heard
+    await caller.hang_up()
+
+
+@leads
+async def test_what_is_about_the_money_may_be_said_twice(model):  # noqa: F811
+    model.on("250 dollars", "Nothing has been sent yet. Tell me your ID first, please.")
+    model.on("Fine", "Nothing has been sent yet. I still need your ID.")
+    caller = await call("Send 250 dollars to Maria Gonzalez in Panama.", "Fine.")
+    assert last(caller).startswith("Nothing has been sent yet.")
+    await caller.hang_up()
