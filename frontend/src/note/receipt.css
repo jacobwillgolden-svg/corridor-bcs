@@ -11,6 +11,19 @@
   font-size: 0.9rem;
 }
 
+/* The number stays on the line. The day is today's. */
+@media (max-width: 480px) {
+  .sent-at span {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .sent-at {
+    display: none;
+  }
+}
+
 /* Only where there is no room for the line that says so (call.css). */
 .receipt-line i {
   display: none;

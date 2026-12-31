@@ -150,8 +150,8 @@ export function QuoteCard({ quote: quoted, state, ready, receipt, onAmount, acco
           ) : null}
           {sent && receipt ? (
             <div>
-              <dt>Receipt</dt>
-              <dd>{receipt.at ? `${sentWhen(receipt.at)}, ` : ""}<b className="receipt-number">{receipt.number}</b></dd>
+              <dt>Payment number</dt>
+              <dd>{receipt.at ? <span className="sent-at"><span>{sentWhen(receipt.at).replace(/[^,]*$/, "")} </span>{sentWhen(receipt.at).replace(/.*, /, "")}, </span> : null}<b className="receipt-number">{receipt.number}</b></dd>
             </div>
           ) : null}
           {rate && !sent ? (

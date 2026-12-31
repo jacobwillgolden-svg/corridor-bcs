@@ -20,7 +20,7 @@ export function Kept({ sent: { sum, to, receipt }, still }: { sent: Sent; still:
         </p>
         {receipt ? (
           <p className="receipt-line">
-            <span>Receipt</span> <b>{receipt.number}</b><i>, made up</i>
+            <span>Payment number</span> <b>{receipt.number}</b><i>, made up</i>
           </p>
         ) : null}
         <p className="quote-word">Made-up money. Call again, and try to trick him.</p>

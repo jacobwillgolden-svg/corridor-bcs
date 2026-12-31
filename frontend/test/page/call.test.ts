@@ -383,11 +383,12 @@ inBrowser("the second half of a double tap on the start button says nothing for 
   assert.equal(await page.evaluate(() => (window as any).desk.sent.length), 0);
 });
 
-for (const size of ["wide screen", "laptop", "phone", "short phone", "small phone", "phone on its side"] as Size[]) {
-  inBrowser(`the read-back is in sight from its first word to its last, ${size}`, async (open) => {
+// The server can say what it is in all, or not.
+for (const [size, inAll] of (["wide screen", "laptop", "phone", "short phone", "small phone", "phone on its side"] as Size[]).flatMap((size) => [[size, ", so that's $252.68 in all"], [size, ""]] as const)) {
+  inBrowser(`the read-back is in sight from its first word to its last, ${size}${inAll ? ", with what it is in all" : ""}`, async (open) => {
     const page = await open({ size });
     await startCall(page);
-    const words = "You already sent Maria the same amount today, so this would be a second one. Check the country: your saved Maria Gonzalez is in Panama, not Nigeria. Please confirm: send $250 to Maria Gonzalez in Nigeria, the fee is $2.68, so that's $252.68 in all, and they receive 348,148.20 naira. Shall I send it?";
+    const words = `You already sent Maria the same amount today, so this would be a second one. Check the country: your saved Maria Gonzalez is in Panama, not Nigeria. Please confirm: send $250 to Maria Gonzalez in Nigeria, the fee is $2.68${inAll}, and they receive 348,148.20 naira. Shall I send it?`;
     await says(page, [...part(0), ...part(1), ...part(2).map((one) => (one.type === "agent" ? { ...one, text: words } : one))]);
     await settles(page, () => (document.querySelector(".quote-ready") ? "" : "no price that waits for a yes"));
     if (size === "phone") await page.evaluate(() => matchMedia("(pointer: fine)").matches && document.querySelector<HTMLElement>("#caller-text")!.focus()); // A narrow window, and no keyboard on it.

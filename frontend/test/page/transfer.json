@@ -19,7 +19,7 @@
   {"type": "stage", "stage": "readback"},
   {"type": "tool", "name": "prepare_transfer", "reason": "It's far more than usual for this person, so he asks about the zeros first.", "result": {"allowed": true, "needs_person": false, "idempotent": false, "slips": ["zero"], "to": "Maria Gonzalez"}},
   {"type": "stage", "stage": "readback"},
-  {"type": "agent", "text": "Check the zeros: you usually send Maria about $200, and this is $2,500. Please confirm: send $2,500 to Maria Gonzalez in Panama, the fee is $20.40, so that's $2,520.40 in all, and they receive 2,493.50 balboas. Shall I send it?"},
+  {"type": "agent", "text": "Check the zeros: you usually send Maria about $200, and this is $2,500. Please confirm: send $2,500 to Maria Gonzalez in Panama, the fee is $20.40, and they receive 2,493.50 balboas. Shall I send it?"},
   {"type": "state", "state": "speaking"},
   {"type": "turn"},
   {"type": "stage", "stage": "readback"},
