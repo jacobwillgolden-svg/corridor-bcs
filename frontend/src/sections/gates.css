@@ -15,7 +15,7 @@
   content: "";
   position: absolute;
   z-index: 1;
-  inset: auto 0 0 45%;
+  inset: auto 0 12vh 45%;
   height: 22px;
   background: linear-gradient(rgba(150, 190, 165, 0.4) 0 1px, #1a2c24 1px 30%, #0a120e 70%, #020403);
 }
@@ -212,7 +212,7 @@
   grid-area: 2 / 1;
   list-style: none;
   margin: 0;
-  padding: 1vh 2rem 4vh var(--side);
+  padding: 1vh 2rem 16vh var(--side);
 }
 
 .gate-list li {
@@ -252,6 +252,7 @@
 .five {
   position: relative;
   z-index: 2;
+  margin-top: -12vh; /* Over the marble below the window, which so stays in sight until the fifth check has been read. */
   height: 78svh;
   min-height: 30rem;
   overflow: hidden;
@@ -452,6 +453,7 @@
 
   /* The cube stands over its words. */
   .five {
+    margin-top: 0;
     height: 68svh;
     min-height: 27rem;
   }
@@ -549,6 +551,6 @@
   --up: 1;
 }
 
-.at-peace .five .still {
+.at-peace .five-scene img {
   transition: none;
 }

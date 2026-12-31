@@ -11,8 +11,9 @@ export function duneHeight(x: number, z: number) {
   return -.4 + under * (ridge * envelope + .22 * Math.sin(x * .94 - z * .31) + .16);
 }
 
-/** Paper shreds, lying on dunes: thick near the camera, and darker the deeper they lie in the pile. */
-export function createDunes(scene: T.Scene, eye: T.Vector3, phone: boolean) {
+/** Paper shreds, lying on dunes: thick near the camera, and darker the deeper they lie in the pile.
+ *  `pause` lets the page breathe, and says whether this is still wanted. */
+export async function createDunes(scene: T.Scene, eye: T.Vector3, phone: boolean, pause: () => Promise<boolean>) {
   const random = rng(3847);
   const texture = canvasTexture(1024, 1024, (ctx) => {
     ctx.fillStyle = '#3a3529';
@@ -31,7 +32,8 @@ export function createDunes(scene: T.Scene, eye: T.Vector3, phone: boolean) {
   });
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
   texture.repeat.set(11, 11);
-  const bedGeometry = new T.PlaneGeometry(46, 46, 260, 260);
+  await pause();
+  const bedGeometry = new T.PlaneGeometry(46, 46, 200, 200);
   bedGeometry.rotateX(-Math.PI / 2);
   const pos = bedGeometry.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, duneHeight(pos.getX(i), pos.getZ(i)));
@@ -41,6 +43,7 @@ export function createDunes(scene: T.Scene, eye: T.Vector3, phone: boolean) {
   bed.receiveShadow = bed.castShadow = true;
   scene.add(bed);
 
+  await pause();
   // A shred is a strip with a fold across it, so that its two halves take the light differently.
   const shred = new T.BufferGeometry();
   shred.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, -.5, .5, 0, -.5, -.5, .14, 0, .5, .14, 0, -.5, 0, .5, .5, 0, .5], 3));
@@ -54,6 +57,7 @@ export function createDunes(scene: T.Scene, eye: T.Vector3, phone: boolean) {
   const spin = new T.Quaternion(), color = new T.Color();
   const ahead = Math.atan2(-eye.x, -eye.z);
   for (let i = 0; i < count; i++) {
+    if (i % 9000 === 8999 && !(await pause())) break;
     const far = 3.5 + (REACH - 3.5) * random() ** 1.7;
     const way = ahead + (random() - .5) * 1.75;
     const x = eye.x + Math.sin(way) * far, z = eye.z + Math.cos(way) * far;

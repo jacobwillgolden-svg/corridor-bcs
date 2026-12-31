@@ -39,9 +39,7 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
   lights[1].position.set(0, 3, 0);
   lights[2].position.set(.9, .1, .9);
   scene.add(...lights);
-  const blocks = createBlocks(scene);
-  const disposeDunes = createDunes(scene, new T.Vector3(6.2, 0, 11.2), phone);
-  const dust = createDust(scene, camera, phone);
+  let blocks: ReturnType<typeof createBlocks> | undefined, dust: ReturnType<typeof createDust> | undefined, disposeDunes: (() => void) | undefined;
 
   const fadeGeometry = new T.PlaneGeometry(2, 2);
   const fadeMaterial = new T.ShaderMaterial({
@@ -71,8 +69,8 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
   let width = 1, height = 1, ratio = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
   const raycaster = new T.Raycaster(), at = new T.Vector2();
   let hand: { x: number; y: number } | null = null; // Where the cursor or the finger is in the window.
-  let frame = 0, previous = 0, slow = 0, late = 0, visible = true, lost = false, disposed = false;
-  const canDraw = () => visible && !document.hidden && !lost && !disposed;
+  let frame = 0, previous = 0, slow = 0, late = 0, visible = true, lost = false, disposed = false, ready = false;
+  const canDraw = () => ready && visible && !document.hidden && !lost && !disposed;
 
   function resize() {
     width = Math.max(1, canvas.clientWidth);
@@ -107,8 +105,8 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
     lights[1].intensity = 7 * open;
     lights[2].intensity = 2.6 + 6 * open;
     camera.updateMatrixWorld();
-    if (blocks.update(current, time, dt, line())) renderer.shadowMap.needsUpdate = true;
-    dust.update(time);
+    if (blocks!.update(current, time, dt, line())) renderer.shadowMap.needsUpdate = true;
+    dust!.update(time);
     renderer.render(scene, camera);
   }
 
@@ -180,7 +178,23 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
   canvas.addEventListener('webglcontextlost', contextLost);
   canvas.addEventListener('webglcontextrestored', contextRestored);
   resize();
-  sync();
+  /** Step by step, with a pause after each, so that whoever scrolls past doesn't feel it. */
+  async function build() {
+    const pause = async () => (await new Promise((done) => setTimeout(done, 24)), !disposed);
+    if (!(await pause())) return;
+    blocks = createBlocks(scene);
+    if (!(await pause())) return;
+    disposeDunes = await createDunes(scene, new T.Vector3(6.2, 0, 11.2), phone, pause);
+    if (disposed) return disposeDunes();
+    dust = createDust(scene, camera, phone);
+    if (!(await pause())) return;
+    await renderer.compileAsync(scene, camera);
+    if (disposed) return;
+    ready = true;
+    current = desired;
+    sync();
+  }
+  void build();
   return {
     progress(value) {
       if (disposed || !Number.isFinite(value)) return;
@@ -199,7 +213,7 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
       window.removeEventListener('pointerout', leave);
       canvas.removeEventListener('webglcontextlost', contextLost);
       canvas.removeEventListener('webglcontextrestored', contextRestored);
-      blocks.dispose(); disposeDunes(); dust.dispose();
+      blocks?.dispose(); disposeDunes?.(); dust?.dispose();
       key.shadow.dispose();
       fadeGeometry.dispose(); fadeMaterial.dispose();
       renderer.dispose();
