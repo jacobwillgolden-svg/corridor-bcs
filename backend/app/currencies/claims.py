@@ -243,7 +243,7 @@ def _sums_wrong(policy: Any, text: str, named: list[Mention], trade: Any, done: 
         return "spoke of an account before he knew whose it is"
     for each in foreign:
         has = [code for code in _which(each.code) if held.get(code)]
-        if claims_to_have and each.number is None and has and re.search(rf"\b(?:no|don't have (?:any)?|haven't (?:any|got any)|not any)\b[^.?!]{{0,12}}$", text[: each.start], _I):
+        if claims_to_have and each.number is None and has and re.search(r"\b(?:no|don't have (?:any)?|haven't (?:any|got any)|not any)\b[^.?!]{0,12}$", text[: each.start], _I):
             return _BALANCE
         if each.number is None:
             continue
