@@ -26,6 +26,7 @@ export function useEndInView(box: RefObject<HTMLElement | null>, on: boolean) {
     };
     const again = () => {
       near = true;
+      left = window.scrollY; // The event of a scroll right before the tap may still be on its way.
     };
     const sizes = new ResizeObserver(follow);
     sizes.observe(element);
