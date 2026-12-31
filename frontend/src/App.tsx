@@ -593,7 +593,7 @@ export default function App() {
       <p className="sr-only" role="status">
         {shown ? `${shown.text} ${shown.next}` : ""}
       </p>
-      <p className="sr-only" role="status">
+      <p className="sr-only" aria-live="polite">
         {gateNews}
       </p>
       <header className="top">
