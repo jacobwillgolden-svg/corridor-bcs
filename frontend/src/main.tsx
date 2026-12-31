@@ -1,6 +1,7 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { Page } from "./Page";
 import { starts } from "./ui/room";
+import { marksUnseen } from "./ui/unseen";
 import "./App.css";
 import "./hall/hall.css";
 import "./call/call.css";
@@ -14,4 +15,5 @@ export function start() {
   starts();
   if (root.firstElementChild) hydrateRoot(root, <Page />);
   else createRoot(root).render(<Page />); // npm run dev
+  marksUnseen();
 }

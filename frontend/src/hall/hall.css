@@ -55,8 +55,6 @@
   overflow: hidden;
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat; /* Or its bright last row comes again as a hairline along the upper edge. */
-  mask-repeat: no-repeat;
   opacity: 0;
   transition: transform 1.9s var(--walk), opacity 0.7s ease-in 0.9s;
 }

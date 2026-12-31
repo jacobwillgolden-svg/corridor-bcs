@@ -18,7 +18,7 @@ button:active {
   }
 }
 
-/* Nobody sees the hall while they read below, so its clocks and lights wait (App.tsx). */
+/* Nobody sees the hall while they read below, so its clocks and lights wait (unseen.ts). */
 .hero[data-unseen] *,
 .hero[data-unseen] *::after {
   animation-play-state: paused !important;
