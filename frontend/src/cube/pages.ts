@@ -4,7 +4,7 @@ import { rng } from '../hero/paper';
  * The pages printed on the blocks: six from "Bitcoin: A Peer-to-Peer Electronic Cash System" by Satoshi Nakamoto
  * (bitcoin.org/bitcoin.pdf). The words are the paper's own; its diagrams are redrawn to be readable this small.
  */
-const SIZE = 768, LEFT = 20, RIGHT = SIZE - 20, INK = '#141626';
+const SIZE = 768, LEFT = 20, RIGHT = SIZE - 20, INK = '#161c18';
 type Ctx = CanvasRenderingContext2D;
 type At = [number, number];
 

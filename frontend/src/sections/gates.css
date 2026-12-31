@@ -212,14 +212,14 @@
   grid-area: 2 / 1;
   list-style: none;
   margin: 0;
-  padding: 3vh 2rem 12vh var(--side);
+  padding: 1vh 2rem 4vh var(--side);
 }
 
 .gate-list li {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: max(47vh, 19rem);
+  min-height: max(35vh, 17.5rem);
 }
 
 .gate-number {
@@ -247,10 +247,49 @@
   color: var(--brass);
 }
 
+/* ---------- All five are true ---------- */
+
+.five {
+  position: relative;
+  z-index: 2;
+  height: 78svh;
+  min-height: 30rem;
+  overflow: hidden;
+  background: var(--ground);
+}
+
+.five-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.five-words {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(34rem, 42%);
+  height: 100%;
+  padding-left: var(--side);
+  pointer-events: none;
+}
+
+.five-words h3 {
+  font-size: var(--s5);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.five-words p {
+  margin-top: 1rem;
+  font-size: var(--s1);
+  color: var(--muted);
+}
+
 /* ---------- How it works: one sentence ---------- */
 
 .works {
-  padding-top: calc(var(--room) * 0.9);
+  padding-top: calc(var(--room) * 0.35);
 }
 
 .walk .works-way {
@@ -394,7 +433,7 @@
     display: grid;
     grid-template-columns: 3.4rem minmax(0, 1fr);
     align-content: center;
-    min-height: max(41svh, 16rem);
+    min-height: max(31svh, 13.5rem);
   }
 
   .gate-number {
@@ -409,6 +448,22 @@
 
   .gate-list p {
     grid-column: 2;
+  }
+
+  /* The cube stands over its words. */
+  .five {
+    height: 68svh;
+    min-height: 27rem;
+  }
+
+  .five-words {
+    justify-content: flex-end;
+    width: auto;
+    padding: 0 var(--side) 1.4rem;
+  }
+
+  .five-words h3 {
+    font-size: var(--s4);
   }
 
   .walk .works-way {
@@ -492,4 +547,8 @@
 
 .at-peace .roller {
   --up: 1;
+}
+
+.at-peace .five .still {
+  transition: none;
 }

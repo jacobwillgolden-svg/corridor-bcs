@@ -2,6 +2,7 @@ import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from "
 import { curly } from "./curly";
 import gates from "./gateCode.json";
 import "./gates.css";
+import { Five } from "./Five";
 import { shutter, useWay } from "./way";
 
 export const CODE = "https://github.com/jacobwillgolden-svg/corridor-bcs/blob/main/";
@@ -107,6 +108,8 @@ export function Gates({ still }: { still: boolean }) {
           ))}
         </ol>
       </div>
+
+      <Five still={still} />
 
       <div className="room works" id="how">
         <p className="works-way">

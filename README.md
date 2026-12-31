@@ -317,9 +317,10 @@ const { ref, near } = useNear<HTMLDivElement>();
 </div>
 ```
 
-`drawModel` gets a canvas and gives back an object with `dispose()`. Three tools make the files that go with the scenes:
-`tools/stills.py` makes their still pictures, `tools/models.ts` works out the small file of the paper block, and
-`tools/fonts.py` cuts the fonts down to the letters that are used.
+`drawModel` gets a canvas and gives back an object with `dispose()`. Four tools make the files that go with the scenes:
+`tools/stills.py` makes the cube's still pictures, `tools/bridge_pictures.py` those of the arch at the end of the page,
+`tools/models.ts` works out the small file of the paper block, and `tools/fonts.py` cuts the fonts down to the letters
+that are used. The colour of the light in the cube and the arch is one setting, `frontend/src/light.json`.
 
 ## How a call is traced
 

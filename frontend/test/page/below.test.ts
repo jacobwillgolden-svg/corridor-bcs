@@ -1,6 +1,6 @@
 // The page below the hall: the slips on the counter, the five shutters, the ledger, the drawers and the door.
 import assert from "node:assert/strict";
-import { inBrowser, part, pause, says, settles, SIZES, startCall, type Page, type Size } from "./page.ts";
+import { asked, inBrowser, part, pause, says, settles, SIZES, startCall, type Page, type Size } from "./page.ts";
 
 const COMPUTER = { size: "wide screen" } as const;
 const PATIENCE = 12; // Seconds. Several tests at once, without a graphics chip, draw a frame or two in each.
@@ -36,6 +36,22 @@ inBrowser("each shutter goes up on its own lines of code, and is down in between
       return roller.bottom >= inside.bottom - 2 ? "" : "the shutter isn't down between two gates";
     }, undefined, PATIENCE);
   }
+});
+
+inBrowser("the cube is fetched only when it comes near, and has closed in the middle of the window", async (open) => {
+  const page = await below(open);
+  const cubes = () => asked.filter((path) => /\/scene-[\w-]+\.js/.test(path)).length;
+  const before = cubes();
+  await scrolls(page, "#slips");
+  await pause(400);
+  assert.equal(cubes(), before, "nobody is near it");
+  await scrolls(page, ".five", 0.5, 0.5);
+  await settles(page, () => (document.querySelector(".five canvas.drawn, .five .still.here") ? "" : "neither the cube nor its picture is there"), undefined, 30);
+  assert.equal(cubes(), before + 1);
+  const calm = await below(open, COMPUTER, true);
+  await scrolls(calm, ".five", 0.5, 0.5);
+  await settles(calm, () => (document.querySelector<HTMLImageElement>(".five .still.here")?.naturalWidth ? "" : "with less motion its picture isn't there"));
+  assert.equal(await calm.evaluate(() => document.querySelectorAll(".five canvas").length), 0);
 });
 
 inBrowser("the ledger turns its leaves with the scroll, back too, and can be laid out", async (open) => {
@@ -96,7 +112,7 @@ inBrowser("a drawer opens with the mouse and with the arrow keys, and on a phone
 inBrowser("with less motion, or once the pendulums are stopped, nothing down there moves and everything is to be read", async (open) => {
   const still = async (page: Page, how: string) => {
     await settles(page, () => (document.querySelector(".walk.at-peace") ? "" : "it isn't at peace"));
-    for (const what of ["#slips", ".gate-list", "#record", "#regulators", ".foot"]) {
+    for (const what of ["#slips", ".gate-list", ".five", "#record", "#regulators", ".foot"]) {
       await scrolls(page, what);
       await pause(120);
       const moving = await page.evaluate(() => document.getAnimations().filter(({ effect, playState }) => playState === "running" && (effect as KeyframeEffect).target?.closest(".walk")).map(({ effect }) => (effect as KeyframeEffect).target!.className));
@@ -120,7 +136,7 @@ for (const size of Object.keys(SIZES) as Size[]) {
   inBrowser(`below the call nothing is wider than the window, and no words lie over others, ${size}`, async (open) => {
     const page = await below(open, { size });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), SIZES[size].width);
-    for (const place of ["#slips", "#gates", "#how", "#record", "#regulators", ".balance-sheet"]) {
+    for (const place of ["#slips", "#gates", ".five", "#how", "#record", "#regulators", ".balance-sheet"]) {
       await scrolls(page, place);
       await pause(60);
       const out = await page.evaluate((place) => [...document.querySelectorAll<HTMLElement>(`${place} :is(h2, h3, p, dt, dd, button, a)`)].filter((one) => {

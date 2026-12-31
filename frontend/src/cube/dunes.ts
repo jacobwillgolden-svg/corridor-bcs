@@ -24,7 +24,7 @@ export function createDunes(scene: T.Scene, eye: T.Vector3, phone: boolean) {
       ctx.rotate((random() - .5) * 2.4);
       ctx.fillStyle = `rgba(22, 16, 8, .5)`;
       ctx.fillRect(2, 2, 2 + random() * 4, 10 + random() * 34);
-      ctx.fillStyle = `rgb(${c}, ${c + 5}, ${c + 14})`;
+      ctx.fillStyle = `rgb(${c}, ${c + 2}, ${c})`;
       ctx.fillRect(0, 0, 2 + random() * 4, 10 + random() * 34);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -36,7 +36,7 @@ export function createDunes(scene: T.Scene, eye: T.Vector3, phone: boolean) {
   const pos = bedGeometry.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, duneHeight(pos.getX(i), pos.getZ(i)));
   bedGeometry.computeVertexNormals();
-  const bedMaterial = new T.MeshStandardMaterial({ map: texture, color: 0xdccfb4, roughness: 1 });
+  const bedMaterial = new T.MeshStandardMaterial({ map: texture, color: 0xd6d7d2, roughness: 1 });
   const bed = new T.Mesh(bedGeometry, bedMaterial);
   bed.receiveShadow = bed.castShadow = true;
   scene.add(bed);
@@ -46,8 +46,8 @@ export function createDunes(scene: T.Scene, eye: T.Vector3, phone: boolean) {
   shred.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, -.5, .5, 0, -.5, -.5, .14, 0, .5, .14, 0, -.5, 0, .5, .5, 0, .5], 3));
   shred.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]);
   shred.computeVertexNormals();
-  const material = new T.MeshStandardMaterial({ color: 0xf0e8d6, roughness: 1, side: T.DoubleSide });
-  const count = phone ? 22000 : 74000;
+  const material = new T.MeshStandardMaterial({ color: 0xecece8, roughness: 1, side: T.DoubleSide });
+  const count = phone ? 22000 : 56000;
   const shreds = new T.InstancedMesh(shred, material, count);
   shreds.receiveShadow = true;
   const dummy = new T.Object3D(), normal = new T.Vector3(), up = new T.Vector3(0, 1, 0);
@@ -72,7 +72,7 @@ export function createDunes(scene: T.Scene, eye: T.Vector3, phone: boolean) {
     dummy.updateMatrix();
     shreds.setMatrixAt(i, dummy.matrix);
     const light = .2 + .8 * lies ** 1.3 * (.6 + .4 * random());
-    shreds.setColorAt(i, color.setRGB(light * 1.04, light, light * .92));
+    shreds.setColorAt(i, color.setRGB(light, light, light * .985));
   }
   scene.add(shreds);
   return () => {

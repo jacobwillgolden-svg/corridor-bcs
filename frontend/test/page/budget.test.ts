@@ -77,7 +77,7 @@ inBrowser("no scene, picture or font is fetched before a call can be made", asyn
 });
 
 const everySection = async (page: Parameters<typeof settles>[0]) => {
-  for (const what of ["#gates", "#record", "#regulators", ".door-stage"]) {
+  for (const what of ["#gates", ".five", "#record", "#regulators", ".door-stage"]) {
     await page.evaluate((what) => document.querySelector(what)?.scrollIntoView({ behavior: "instant" }), what);
     await pause(400);
   }
@@ -92,6 +92,7 @@ inBrowser("with the data saver on no scene is ever fetched, and its still pictur
   await page.click(".to-record"); // This fetches the page below, which nothing else has done.
   await settles(page, () => (document.querySelector("#record") ? "" : "the example call doesn't come"));
   await everySection(page);
+  assert.equal(await page.evaluate(() => document.querySelectorAll(".five canvas, .foot-scene canvas").length), 0);
   await settles(page, () => (document.querySelector<HTMLImageElement>(".foot-scene img")?.naturalWidth ? "" : "no picture at the end of the page"));
   assert.deepEqual(asked.filter((path) => SCENES.test(path)), []);
 });

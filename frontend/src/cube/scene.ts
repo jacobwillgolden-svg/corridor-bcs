@@ -2,6 +2,7 @@ import * as T from 'three';
 import { createBlocks } from './blocks';
 import { createDunes } from './dunes';
 import { createDust } from './dust';
+import { LIGHT } from '../light';
 
 export type Cube = { progress(value: number): void; dispose(): void };
 
@@ -15,11 +16,12 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
   renderer.setClearColor(sky);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false; // Only when a block has moved.
   const scene = new T.Scene();
   scene.fog = new T.FogExp2(sky, .05);
   const camera = new T.PerspectiveCamera(39, 1, .1, 90);
   const target = new T.Vector3();
-  const key = new T.DirectionalLight(0xfff0dc, 3.1);
+  const key = new T.DirectionalLight(0xf4f4ee, 3.1);
   key.position.set(-8, 6.4, 3.4);
   key.castShadow = true;
   key.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
@@ -29,8 +31,10 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
   key.shadow.camera.far = 24;
   key.shadow.normalBias = .035;
   key.shadow.bias = -.0003;
-  scene.add(key, new T.HemisphereLight(0xc8b48f, 0x1c140a, .62));
-  const lights = [new T.PointLight(0xffa040, 1, 6), new T.PointLight(0xffa040, 1, 5), new T.PointLight(0xffa040, 1, 4.5)];
+  scene.add(key, new T.HemisphereLight(0xa9b3aa, 0x101512, .62));
+  // Paler than the joints, or paper would look like grass in it.
+  const falls = new T.Color().setRGB(LIGHT.glow[0], LIGHT.glow[1], LIGHT.glow[2], T.SRGBColorSpace).lerp(new T.Color(0xffffff), .3);
+  const lights = [6, 5, 4.5].map((far) => new T.PointLight(falls, 1, far));
   lights[0].position.set(0, 1.3, 0);
   lights[1].position.set(0, 3, 0);
   lights[2].position.set(.9, .1, .9);
@@ -50,7 +54,7 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
       void main() {
         float left = smoothstep(0., mix(.48,.07,mobile), vUv.x);
         float right = smoothstep(0., .09, 1.-vUv.x);
-        float bottom = smoothstep(0., mix(.15,.35,mobile), vUv.y);
+        float bottom = smoothstep(mix(0.,.14,mobile), mix(.15,.46,mobile), vUv.y);
         float top = smoothstep(0., .09, 1.-vUv.y);
         gl_FragColor = vec4(sky, 1.-left*right*bottom*top);
         #include <colorspace_fragment>
@@ -65,21 +69,23 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
 
   let desired = 0, current = 0, time = 0, pointerX = 0, pointerY = 0, leanX = 0, leanY = 0;
   let width = 1, height = 1, ratio = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
-  let frame = 0, previous = 0, slow = 0, visible = true, lost = false, disposed = false;
+  const raycaster = new T.Raycaster(), at = new T.Vector2();
+  let hand: { x: number; y: number } | null = null; // Where the cursor or the finger is in the window.
+  let frame = 0, previous = 0, slow = 0, late = 0, visible = true, lost = false, disposed = false;
   const canDraw = () => visible && !document.hidden && !lost && !disposed;
 
   function resize() {
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
     const aspect = width / height, tall = narrow.matches || aspect < .9;
-    const maxRatio = tall ? 1.5 : 2;
+    const maxRatio = 1.5;
     ratio = Math.min(ratio, maxRatio);
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     camera.aspect = aspect;
     // Alone in its space, the cube and the blocks in the air just fit, whichever of the two sides is short.
     camera.fov = tall ? T.MathUtils.radToDeg(2 * Math.atan(Math.min(1, Math.max(.39, .343 / aspect)))) : 39;
-    camera.setViewOffset(width, height, tall ? 0 : -width * .215, tall ? height * (narrow.matches ? .11 : .17) : 0, width, height);
+    camera.setViewOffset(width, height, tall ? 0 : -width * .215, tall ? height * (narrow.matches ? .15 : .17) : 0, width, height);
     camera.updateProjectionMatrix();
     fadeMaterial.uniforms.mobile.value = Number(tall);
     if (reduced.matches && canDraw()) draw(0);
@@ -94,15 +100,26 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
     leanY += (pointerY - leanY) * response;
     const open = 1 - current;
     // The camera comes nearer as the cube closes, and goes a little round it.
-    const near = 1 - .24 * (1 - open * open);
+    const near = 1 - .33 * (1 - open * open);
     camera.position.set((6.2 - current * 1.5) * near + leanX * .35, 2.2 + 1.5 * near + leanY * .24, 11.2 * near);
     camera.lookAt(target.set(0, 1.45 + .95 * open, 0));
     lights[0].intensity = .5 + 4 * open;
     lights[1].intensity = 7 * open;
-    lights[2].intensity = 5 + 4 * open;
-    blocks.update(current, time);
+    lights[2].intensity = 2.6 + 6 * open;
+    camera.updateMatrixWorld();
+    if (blocks.update(current, time, dt, line())) renderer.shadowMap.needsUpdate = true;
     dust.update(time);
     renderer.render(scene, camera);
+  }
+
+  /** The line from the eye through the hand. The page may have scrolled under it since it last moved. */
+  function line() {
+    if (!hand || reduced.matches) return null;
+    const { left, top } = canvas.getBoundingClientRect();
+    at.set((hand.x - left) / width * 2 - 1, 1 - (hand.y - top) / height * 2);
+    if (Math.abs(at.x) > 1 || Math.abs(at.y) > 1) return null;
+    raycaster.setFromCamera(at, camera);
+    return raycaster.ray;
   }
 
   function tick(now: number) {
@@ -116,6 +133,11 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
       renderer.setPixelRatio(ratio);
       renderer.setSize(width, height, false);
       slow = 0;
+    }
+    late = elapsed > .055 && elapsed < 1 ? late + 1 : Math.max(0, late - 1);
+    if (late > 50 && ratio <= .75) { // Even so it can't keep up. Whoever shows this puts the picture there.
+      canvas.dispatchEvent(new Event('tired', { bubbles: true }));
+      return;
     }
     draw(Math.min(.05, elapsed));
     frame = requestAnimationFrame(tick);
@@ -133,12 +155,15 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
   function pointer(event: PointerEvent) {
     if (!fine.matches || reduced.matches) return;
     const rect = canvas.getBoundingClientRect();
+    hand = { x: event.clientX, y: event.clientY };
     pointerX = T.MathUtils.clamp((event.clientX - rect.left) / rect.width * 2 - 1, -1, 1);
     pointerY = T.MathUtils.clamp(1 - (event.clientY - rect.top) / rect.height * 2, -1, 1);
   }
-  function leave() { pointerX = pointerY = 0; }
+  function leave() { pointerX = pointerY = 0; hand = null; }
+  // A finger does the same while it scrolls. These only listen, so the page scrolls as it always does.
+  function finger(event: TouchEvent) { hand = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }
   function contextLost(event: Event) { event.preventDefault(); lost = true; pause(); }
-  function contextRestored() { lost = false; resize(); sync(); }
+  function contextRestored() { lost = false; renderer.shadowMap.needsUpdate = true; resize(); sync(); }
   const intersection = new IntersectionObserver(entries => {
     visible = entries[0].isIntersecting;
     sync();
@@ -150,6 +175,8 @@ export function createCube(canvas: HTMLCanvasElement): Cube {
   reduced.addEventListener('change', sync);
   window.addEventListener('pointermove', pointer, { passive: true });
   window.addEventListener('pointerout', leave);
+  for (const name of ['touchstart', 'touchmove'] as const) canvas.addEventListener(name, finger, { passive: true });
+  for (const name of ['touchend', 'touchcancel'] as const) canvas.addEventListener(name, leave, { passive: true });
   canvas.addEventListener('webglcontextlost', contextLost);
   canvas.addEventListener('webglcontextrestored', contextRestored);
   resize();
