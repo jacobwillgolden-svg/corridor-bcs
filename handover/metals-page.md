@@ -59,7 +59,7 @@ It calls gold, silver and foreign money through one door, `frontend/src/holdings
 
 | File | Before | After |
 | --- | --- | --- |
-| `frontend/src/live.ts`, 475 | `case "read_out": // Only for the gates.` | the same, and under it<br>`case "metal": // What lies on the balance.`<br>In this order it takes no byte more: what a call needs has 13,000 at most. |
+| `frontend/src/live.ts` | `case "tool":` and `case "read_out":` | `default:`, so every event that it has no use for itself goes to `App.tsx` |
 | `frontend/src/decisions.ts`, 140 to 143 | the end of `STEPS` | four names: `price_metal`, `quote_metal`, `prepare_metal`, `confirm_metal` |
 | `frontend/src/decisions.ts`, 158 | `moved: name === "confirm_transfer" && allowed` | `moved: /^confirm_/.test(name) && allowed` |
 | `frontend/src/scene/moments.ts`, 39 to 44 | `\| "gate-refused";` | `\| "gate-refused"` and four moments for the sounds: `metal-set`, `weight-set`, `beam-level`, `metal-over` |

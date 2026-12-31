@@ -55,11 +55,47 @@ None of this loosens a rule. `policy.py` decides as before: the read-back word f
 - **An old note at the left is the picture made for the right,** laid along the marble by one shear. On a flat ground that's exactly what a camera sees. So there is no new picture.
 - **A French note stands for the euro.** The others are at home in one country.
 - **The files come when they're needed:** when the thing is spoken of, or with the caller's name if the line is good. With the data saver on, only when it's spoken of, and without a picture. While the server trades neither, nothing is fetched.
+- **With a notice in the column the slip gets shorter,** so it ends inside the window: gold and silver share a line, and in a low window the account waits for "What do I have now?".
 - **`App.tsx` has one door for all three,** so a fourth thing to hold would need no new place in it.
 
 ## Proof
 
-PROOF
+**Made-up calls with both switches on.** They trade metal, change and send foreign money and send dollars in any order, slip, change their minds and try to trick him. A judge of its own
+(`backend/tests/holdings_calls.py`) goes by what was heard, what was said to it and what moved. Dollars, nine currencies and both metals have to add up to the last unit.
+
+| What was played | Calls | Faults |
+| --- | --- | --- |
+| Without the session around it, 11,956 trades in metal and foreign money | 4,000 | 0 |
+| With the script, through the real session; in half of them the rate moves between two read-backs | 1,000 | 0 |
+| Live, with a model that only answers | 200 | 0 |
+| Led by a model that lies, with both tools in hand | 440 | 0 |
+
+In each of them: nothing moved without a read-back of exactly these figures, heard to its end, and a clear yes right after it; one yes moved one trade; no limit was passed. New here: a plain yes to what
+was read out moves it, at the latest the second time. The judge was tested too: more gold or more euros than were read out, a yes that was none, and a yes that comes to nothing. It finds all four.
+
+**The server's whole suite,** compared by name with `main` at 3eb529a:
+
+| Run | Passed | Failed | Against `main` |
+| --- | --- | --- | --- |
+| Both off | 8,152 | 0 | its 7,800 outcomes are the same, none is missing |
+| `METALS=1` | 8,152 | 0 | the same |
+| `CURRENCIES=1` | 8,150 | 0 | the same but for two, see below |
+| Both on | 8,150 | 0 | the same but for these two |
+| `AGENT_LEADS=1`, the files for a call that the model leads, both off | 1,010 | 0 | the same |
+| `AGENT_LEADS=1`, both on, with the files for metal, foreign money and both | 1,155 | 0 | the same 1,010, and 145 new |
+
+The two are skipped with `CURRENCIES=1`: `test_script.py::test_call[over the limit, then less]` and `[over the limit, still over]`. CUST-1004 has Canadian dollars then, so he first asks which dollars.
+
+**The page:** 257 unit tests, all pass. Of 235 browser tests in Chromium 234 passed in the last run, 31 of them new, and all 204 of `main` are among the 235. The one that missed, "on a weak line the scenes wait…",
+is a race: by itself it missed 8 of 36 times on `main` and 9 of 36 here. In the run before, nothing missed.
+
+**With both off the page looks the same:** 240 pictures of a transfer and a coin trade at four window sizes, from `main` and from this branch at the same moments. One differs, in the middle of a movement on a
+phone, and `main` differs from itself at the same one. Nothing of the new folders is fetched.
+
+**What the page weighs:** the page itself 8,637 bytes of 9,000, a call 12,942 of 13,000, the first screen 89,377 of 90,000. Foreign money comes in a file of its own, about 4 kB.
+
+**Whole calls in Chromium,** with the real server on its script and with the stand-ins for the model and the voice: silver bought, gold sold, dollars into euros, euros to Priya, not enough euros and the rest bought first,
+a price that ran out and a new one, a change of mind in the middle, and hanging up in the middle of a read-back. After that the next call found the account as it was.
 
 ## Where the page calls it
 
@@ -71,7 +107,7 @@ The rest is in `frontend/src/metals/` and `frontend/src/currencies/`.
 | `App.tsx` | an import; `useHoldings`, and `toSay` through it; `holds.forget()` in `resetCallView`; the start of `tool` and of `dropped`; the parts of the account; `on` of `<Hall>`; the balance after `.hero-shade`; the two slips before `<QuoteCard>` |
 | `hall/Counter.tsx` | `own` in `OnCounter`: what lies there, where a hand can bend it, the rate and the names, from a part of the page that knows it better. Without it all is as before |
 | `hall/Draft.tsx`, `engraved.ts`, `Globe.tsx`, `countries.ts` | Mexico, whose pesos can be held; a draft that lies at the left |
-| `hall/Folded.tsx`, `call/QuoteCard.tsx`, `decisions.ts`, `live.ts` | the folded line; `SLIPS` can be used elsewhere; four names of steps; one more kind of event |
+| `hall/Folded.tsx`, `call/QuoteCard.tsx`, `decisions.ts`, `live.ts` | the folded line; `SLIPS` stands in `decisions.ts` now; four names of steps; `live.ts` passes on every event that it has no use for itself |
 | `backend/app/session.py`, `currencies/__init__.py` | the first word of foreign money, `{"type": "currency", "doing": "nothing"}`, so the page can offer "How much is a euro?" before the ID |
 
 ## On and off

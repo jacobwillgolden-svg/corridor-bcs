@@ -193,3 +193,16 @@ inBrowser("with the data saver on their files come only when they are spoken of,
   await settles(page, () => (/^\$300/.test(document.querySelector<HTMLElement>(".money-slip")?.innerText ?? "") ? "" : "the slip doesn't come"), undefined, 8);
   assert.deepEqual(asked.filter((path) => /(eur|usd|gbp)-.*\.(avif|webp)/.test(path)), []);
 });
+
+for (const size of ["laptop", "wide screen"] as Size[]) {
+  inBrowser(`with a notice in the column the slip still ends inside the window, ${size}`, async (open) => {
+    const page = await known(open, size), ends = () => page.evaluate(() => document.querySelector(".paper")!.getBoundingClientRect().bottom - innerHeight);
+    await says(page, [{ type: "no_voice" }]);
+    await settles(page, () => (document.querySelector(".call-panel .notice") ? "" : "there is no notice"));
+    for (const [call, n] of [["changes", 2], ["changes", 3], ["sends", 2], ["sends", 3]] as const) {
+      await says(page, turn(call, n));
+      await pause(900);
+      assert.ok((await ends()) < 6, `${call} ${n}: ${await ends()} px below it`);
+    }
+  });
+}

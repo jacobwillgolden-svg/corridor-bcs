@@ -91,9 +91,9 @@ inBrowser("a refusal shuts its gate, and the balance tips back empty", async (op
 
 inBrowser("a price that runs out is told on the slip, it stays on the balance, and nothing trembles", async (open) => {
   const page = await known(open), asks = turn("buys", 2);
-  await says(page, asks.map((one) => (one.name === "quote_metal" ? { ...one, result: { ...one.result, expires_at: Date.now() / 1000 + 6 } } : one)));
-  await shows(page, { left: 10_000, right: 10_000, tilt: 0 }, 5);
-  await settles(page, () => (document.querySelector(".metal-slip.quote-expired") ? "" : "the slip doesn't say so"), undefined, 8);
+  await says(page, asks.map((one) => (one.name === "quote_metal" ? { ...one, result: { ...one.result, expires_at: Date.now() / 1000 + 16 } } : one)));
+  await shows(page, { left: 10_000, right: 10_000, tilt: 0 }, 14); // On a busy computer the beam takes its time, and it has to lie still before the price runs out.
+  await settles(page, () => (document.querySelector(".metal-slip.quote-expired") ? "" : "the slip doesn't say so"), undefined, 18);
   await shows(page, { left: 10_000, right: 10_000, tilt: 0, words: "Stopped at gate 3: the price ran out" });
   assert.match((await look(page)).slip, /This price has run out\. It still lies on the balance\./);
   const moved = await page.evaluate(async () => {

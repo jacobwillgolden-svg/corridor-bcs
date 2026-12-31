@@ -298,3 +298,23 @@
     transition: none !important;
   }
 }
+
+/* A notice stands in the column too, and the slip would end below the window: gold and silver share a line, and what code allowed steps aside, as it does in low windows. */
+@media (min-width: 900px) and (max-height: 960px) {
+  .call-panel:has(.notice):has(.metal-held) .decided-allowed,
+  .call-panel:has(.notice) .metal-held .metal-worth:not(:only-child) {
+    display: none;
+  }
+
+  .call-panel:has(.notice) .metal-held {
+    grid-template-columns: auto 1fr auto auto;
+  }
+}
+
+/* In a low window the account goes too, as it does on a phone on its side: "What do I have now?" is a tap away. */
+@media (min-width: 900px) and (max-height: 780px) {
+  .call-panel:has(.notice):has(.metal-held) .quote ~ .wallet,
+  .call-panel:has(.notice) .metal-slip:not(.quote-sent) .quote-facts > div:last-child {
+    display: none;
+  }
+}
