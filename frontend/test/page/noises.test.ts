@@ -25,13 +25,9 @@ async function atTheTill(open: Parameters<Parameters<typeof inBrowser>[1]>[0], r
   return page;
 }
 
-inBrowser("a button turns the sounds on, then the cash register is heard when it rings up a sum and when it's paid", async (open) => {
+inBrowser("the cash register is heard when it rings up a sum and when it's paid, and a button turns it off for good", async (open) => {
   const page = await atTheTill(open, { mic: false, closed: "off" });
   await settles(page, () => (document.querySelector(".turn-sounds") ? "" : "there is no button for the sounds"), undefined, 8);
-  await pause(300);
-  assert.deepEqual(mp3(), [], "nobody has asked for sounds");
-  await page.click(".turn-sounds");
-  assert.equal(await page.evaluate(() => localStorage.getItem("corridor-sounds")), "on");
   await pause(1500); // They have come, and are unpacked.
   assert.equal(new Set(mp3()).size, 11);
   await made(page);
@@ -48,7 +44,7 @@ inBrowser("a button turns the sounds on, then the cash register is heard when it
   await says(page, part(2));
   await pause(300);
   assert.deepEqual(await made(page), []);
-  assert.equal(await page.evaluate(() => localStorage.getItem("corridor-sounds")), null);
+  assert.equal(await page.evaluate(() => localStorage.getItem("corridor-sounds")), "off");
 });
 
 inBrowser("with the microphone open there are no noises, no button for them, and nothing of them is fetched", async (open) => {
