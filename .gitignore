@@ -23,6 +23,7 @@ daily_caps.json
 *.pcm
 *.mp3
 !frontend/src/hall/sounds/*.mp3
+!frontend/src/hall/dial/dial.mp3
 *.wav
 .env.*
 !.env.example
