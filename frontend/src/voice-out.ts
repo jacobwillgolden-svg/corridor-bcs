@@ -26,7 +26,7 @@ export type VoiceOut = {
   onIdle: (handler: () => void) => void;
 };
 
-const READ_MS = 60; // A letter.
+const READ_MS = 30; // A letter. A quick reader's pace: nobody waits for a voice that isn't there, but the end has to have been read.
 
 /** A line whose sound didn't come. The browser's own voice is never used: it sounds like a machine from 1995. */
 function readLine(text: string, done: () => void): () => void {
@@ -67,37 +67,29 @@ export function voiceOut(context: AudioContext, rate: number): VoiceOut {
   }
   player.onIdle(next);
 
+  const add = (item: (typeof queue)[number]) => {
+    queue.push(item);
+    next();
+  };
+
   return {
-    pcm: (samples) => {
-      queue.push(samples);
-      next();
-    },
-    line: (text) => {
-      queue.push(text);
-      next();
-    },
-    then: (act) => {
-      queue.push(act);
-      next();
-    },
+    ...player, // hold, duck, holes, level and levelAt are his own.
+    pcm: add,
+    line: add,
+    then: add,
     flush: () => {
       queue.length = 0;
       stopLine?.();
       stopLine = null;
       player.flush();
     },
-    hold: () => player.hold(),
     carryOn: () => {
       player.carryOn();
       next();
     },
-    duck: (on) => player.duck(on),
     left: () => player.left() + queued(),
     rest: () => player.rest() + queued(),
-    holes: () => player.holes(),
     busy,
-    level: () => player.level(),
-    levelAt: (time) => player.levelAt(time),
     onIdle: (handler) => {
       idle = handler;
     },
