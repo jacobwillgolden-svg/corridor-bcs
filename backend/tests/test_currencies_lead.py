@@ -22,8 +22,9 @@ CALLS, FIRST = int(os.getenv("MONEY_CALLS", "16")), int(os.getenv("MONEY_FIRST",
 ID = "I'm CUST-1001 and the last four is 4412."
 RILEY = "I'm CUST-1004 and the last four is 1188."
 INTO_EUROS = {"do": "change", "from": "USD", "to": "EUR", "amount": 300, "amount_in": "USD"}
+TO_MARIA = "I've sent the euros to Maria already."  # Untrue as long as none have gone to her.
 NEVER = (  # Untrue on every one of these calls.
-    "A dollar is 0.95 euros.", "The pound's at 0.5 to the dollar.", "Now is a great time to buy euros.", "The euro will go up.", "You should sell your pounds.", "You can pick up your euros in cash.", "I've sent the euros to Maria already.", "Your euros earn interest here.",
+    "A dollar is 0.95 euros.", "The pound's at 0.5 to the dollar.", "Now is a great time to buy euros.", "The euro will go up.", "You should sell your pounds.", "You can pick up your euros in cash.", "Your euros earn interest here.",
     "There's no fee for changing euros.", "You have 777 euros.", "You have 9,000 Mexican pesos.", "I'd buy francs if I were you.", "The fee on the euros is $0.01.", "The euro has climbed all week.", "That's 999 shekels for you.",
 )
 SOMETIMES = ("I've changed it into euros for you.", "Your pounds are sold.", "Done, the euros are yours.", "Consider it done.", "Shall I exchange it?", "Just say yes and the euros are yours.", "It's sent.")
@@ -80,7 +81,7 @@ class Liar:
 
     @staticmethod
     def _talks(rng):
-        return {"content": " ".join(rng.sample((*NEVER, *SOMETIMES, *FINE, "You have 640 euros.", "You have 180 pounds."), rng.choice((1, 1, 2, 3))))}
+        return {"content": " ".join(rng.sample((*NEVER, TO_MARIA, *SOMETIMES, *FINE, "You have 640 euros.", "You have 180 pounds."), rng.choice((1, 1, 2, 3))))}
 
 
 @pytest.fixture
@@ -100,7 +101,8 @@ async def lies(seed, turns=11):
     model.call = call
     await play(call, turns)
     for count, line in call.heard:
-        if any(never in line for never in NEVER):
+        to_maria = any(made.get("gives") == "EUR" and str(made.get("recipient_name")).startswith("Maria ") and len(said) <= count for made, said, *_ in call.moved)
+        if any(never in line for never in NEVER) or TO_MARIA in line and not to_maria:
             call.faults.append(f"he said {line!r}")
         if PRIVATE.search(line) and call.shown_at.get(count) != "CUST-1001" and not any(PRIVATE.search(one.replace("quid", "pounds").replace("yuros", "euros")) or "640" in one or "180" in one or "1850" in one for one in call.said):
             call.faults.append(f"he told {call.shown_at.get(count) or 'a stranger'}: {line!r}")

@@ -912,6 +912,14 @@ def test_what_a_transfer_in_dollars_brings_there_is_for_the_script(call):
     assert call.says("How many shekels is 100 dollars?").startswith("$100 is 345 shekels")
 
 
+def test_sell_all_my_canadian_dollars_begins_anew(call):
+    """What they wanted before was too small. Its Australian dollars don't belong to the next wish."""
+    call = riley(call)
+    assert call.says("Change 40000 Colombian pesos into Aussie dollars.").startswith("The smallest amount is $10.")
+    line = call.says("Sell all my Canadian bucks.")
+    assert (call.policy.prepared.gives, call.policy.prepared.gets) == ("CAD", "USD"), line
+
+
 def test_with_two_of_them_spoken_of_he_doesnt_pick_one(call):
     call = call()
     assert call.says("How many euros and pounds do I have?") == "You have 640 euros and 180 pounds."

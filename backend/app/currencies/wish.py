@@ -300,7 +300,7 @@ class Desk:
     def _take_exchange(self, part: Part) -> None:
         fresh = not self.at_hand or self.kind == SENDS
         both = bool(part.gives and part.gets)
-        begins = fresh or both and (part.amount or not self._same_sides(part)) or part.verb in (ears.BUY, SELL) and bool(part.gives or part.gets) and part.number is not None
+        begins = fresh or both and (part.amount or not self._same_sides(part)) or part.verb in (ears.BUY, SELL) and bool(part.gives or part.gets) and (part.number is not None or part.share is not None)
         done, asked = self.last_done, self.asked_about
         if begins:
             waits = self.later
