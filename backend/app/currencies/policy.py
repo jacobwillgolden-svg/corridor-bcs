@@ -17,7 +17,7 @@ from typing import Any
 from uuid import uuid4
 
 from app import coins, metals
-from app.currencies import EXCHANGE, FACTS, SENDS, ears, is_money, purse, rates, words
+from app.currencies import EXCHANGE, FACTS, SENDS, UNITS, ears, is_money, purse, rates, words
 from app.currencies.desk import Desk
 from app.currencies.money import ALL, DOLLARS, FAMILIES, HELD, MOST, PESOS, USD, among_dollars, name, one, said
 from app.metals.policy import MetalPolicy
@@ -39,9 +39,11 @@ class PreparedMoney(PreparedTransfer):
 
     gives: str = ""
     gives_units: int = 0
+    gives_amount: float = 0.0
     gives_said: str = ""
     gets: str = ""  # Nothing, when it's sent as it is.
     gets_units: int = 0
+    gets_amount: float = 0.0
     gets_said: str = ""
     price_said: str = ""
     total_said: str = ""
@@ -56,6 +58,7 @@ class MoneyRules(PolicyEngine):
         super().__init__(*args, **more)
         self.money = Desk()
         self.heard_raw = ""
+        self.needs = 0  # So much of it, for the last one that there wasn't enough for.
         self._as_said: dict[str, str] = {}  # Tidied up, "a grand of pounds" is a thousand dollars. So each line is kept as it came.
 
     # ---- What the caller says ----
@@ -63,8 +66,8 @@ class MoneyRules(PolicyEngine):
     def record_caller_turn(self, text: str) -> None:
         raw, self.heard_raw = self.heard_raw or text, ""
         since, trade = self.known_since, self._open_money()
-        waiting, elsewhere = bool(self.prepared) and is_money(self.prepared), self.about in ("coins", "dollars", "metal")
-        self.money.hear(raw, self.line, self._their_numbers(), self.in_the_purse() if self.verified else None, waiting=waiting, elsewhere=elsewhere, known=self.verified)
+        waiting, scale = bool(self.prepared) and is_money(self.prepared), getattr(self, "metal", None)
+        self.money.hear(raw, self.line, self._their_numbers(), self.in_the_purse() if self.verified else None, waiting=waiting, elsewhere=self.about, known=self.verified, weighing=bool(scale and (scale.at_hand or self.prepared and metals.is_metal(self.prepared))))
         said_ = text
         if waiting and _A_YES.search(text):
             said_ = _CHANGE_IT.sub("exchange ", text)  # "Yes, change it", to "Shall I exchange it?" By the desk's rules "change it" would mean that it's wrong.
@@ -74,7 +77,7 @@ class MoneyRules(PolicyEngine):
             self.money.hear(raw, "", set(), None, known=False)  # What the last one wanted isn't theirs.
         if self.about == "money":
             self.domestic = False
-        if trade and self.money.changed and self._open_money() and ears_changed(raw, trade, self):
+        if trade and self.money.changed and self._open_money() and (trade.kind == SENDS or ears_changed(raw, trade, self)):
             self.discard_quotes()  # Another sum or currency, or the other way round: what was read out before counts no more.
 
     def _somebody_else(self) -> None:
@@ -89,7 +92,7 @@ class MoneyRules(PolicyEngine):
 
     def _hear_what_is_sent(self, text: str, line: str, country: str) -> None:
         """"Put 300 dollars into euros" sends no dollars. While a trade is open, a sum belongs to it, unless they ask for something else."""
-        if self.money.other != "wants" and (self.money.at_hand or self._open_money()):
+        if self.money.other != "wants" and (self.money.at_hand or self._open_money() or self.money.heard.of_money):
             self.about = "money"
         else:
             super()._hear_what_is_sent(text, line, country)
@@ -113,7 +116,7 @@ class MoneyRules(PolicyEngine):
         if share is not None:
             if refused := self._not_known(about, share):
                 return refused
-            many, of = self._share_of(gives, share), "gives"
+            many, of = self._part_of_purse(gives, share), "gives"
             if not many:
                 return PolicyResult(False, NOTHING_THERE, data={**about, "short_of": gives, **self._holds()}, stage=self.stage)
         if not many or many <= 0:
@@ -124,7 +127,7 @@ class MoneyRules(PolicyEngine):
         worth = out if gives == USD else back if gets == USD else rates.in_dollars(out, gives)
         fee, everything = rates.fee(worth), share == 1 and gives != USD
         us = among_dollars(gives, gets)
-        about |= {"gives_units": out, "gives_said": said(out, gives, us), "gets_units": back, "gets_said": said(back, gets, us)}
+        about |= _amounts(gives, out, gets, back)
         if not back or gets == USD and back <= fee or worth < rates.LEAST_CENTS and not everything:
             return PolicyResult(False, TOO_SMALL, data=about, stage=self.stage)
         refused = self._before_a_price(worth / 100, {key: about[key] for key in ("gives_said", "gets_said")}, EXCHANGE)
@@ -135,7 +138,7 @@ class MoneyRules(PolicyEngine):
         return self._new_quote({
             "corridor_id": f"{coins.SWAP}:{EXCHANGE}:{gives}:{gets}",  # It goes to nobody, as a swap does, and the lists of payments leave out what begins so.
             "destination_name": "", "amount_usd": worth / 100, "receive_currency": gets, "receive_amount": (total if gets == USD else back) / one(gets), "fee_usd": fee / 100, "eta_minutes": 0,
-            **about, "of": of, "price_said": words.at(price), "total_said": said(total, USD, us), "all_of_it": everything,
+            **about, "gives_units": out, "gets_units": back, "of": of, "price_said": words.at(price), "total_said": said(total, USD, us), "all_of_it": everything,
             "rate": float(price.number), "rate_of": price.of, "rate_per": price.per, "rate_source": price.source, "rate_as_of": price.as_of,
         })
 
@@ -148,7 +151,7 @@ class MoneyRules(PolicyEngine):
         if share is not None:
             if refused := self._not_known(about, share):
                 return refused
-            many = self._share_of(gives, share)
+            many = self._part_of_purse(gives, share)
             if not many:
                 return PolicyResult(False, NOTHING_THERE, data={**about, "short_of": gives, **self._holds()}, stage=self.stage)
         if not many or many <= 0:
@@ -159,14 +162,14 @@ class MoneyRules(PolicyEngine):
         if not corridor:
             return PolicyResult(False, UNSUPPORTED if destination.strip() else "destination is required", data=about, stage=self.stage)
         cents = rates.in_dollars(many, gives)
-        about |= {"gives_units": many, "gives_said": said(many, gives, among_dollars(gives)), "gets_units": 0, "gets_said": ""}
+        about |= _amounts(gives, many)
         refused = self._before_a_price(cents / 100, {"gives_said": about["gives_said"], "destination": corridor["destination_name"]}, SENDS)
         if refused:
             refused.data.update(about)
             return refused
         return self._new_quote({
             "corridor_id": corridor["id"], "destination_name": corridor["destination_name"], "amount_usd": cents / 100, "receive_currency": gives, "receive_amount": many / one(gives),
-            "fee_usd": corridor["fee_flat_usd"], "eta_minutes": corridor["eta_minutes"], **about, "of": "gives", "price_said": "", "total_said": "", "all_of_it": share == 1,
+            "fee_usd": corridor["fee_flat_usd"], "eta_minutes": corridor["eta_minutes"], **about, "gives_units": many, "gets_units": 0, "of": "gives", "price_said": "", "total_said": "", "all_of_it": share == 1,
             "rate": float(price.number), "rate_of": price.of, "rate_per": price.per, "rate_source": price.source, "rate_as_of": price.as_of,
         })
 
@@ -177,7 +180,7 @@ class MoneyRules(PolicyEngine):
         self.stage = "verification"
         return PolicyResult(False, "unverified caller", data=about, stage=self.stage)
 
-    def _share_of(self, code: str, share: Fraction) -> int:
+    def _part_of_purse(self, code: str, share: Fraction) -> int:
         """Of dollars with the fee in it, or there'd never be enough."""
         held = self.in_the_purse().get(code, 0)
         part = Fraction(held) * share
@@ -270,17 +273,17 @@ class MoneyRules(PolicyEngine):
             return found
         found.data.update({key: quote[key] for key in ("kind", *FACTS) if key in quote})
         if found.allowed and self.prepared:
-            facts = {key: quote[key] for key in PreparedMoney.__dataclass_fields__ if key in FACTS}
+            facts = {key: quote[key] for key in (*FACTS, *UNITS)}
             self.prepared = PreparedMoney(**{**{key: value for key, value in vars(self.prepared).items()}, **facts})
         if found.reason == "not enough in the account" and found.data.get("short_of") == quote["gives"]:
-            found.data["needs"] = quote["gives_units"]
+            self.needs = quote["gives_units"]
             if quote["kind"] == SENDS and (offer := self.offer_for(quote["gives"], quote["gives_units"])):
                 found.data["could_do_first"] = offer[1]
         return found
 
     def confirm_transfer(self, transfer_id: str, *args: Any, **more: Any) -> PolicyResult:
         trade = self.prepared if self.prepared and is_money(self.prepared) else None
-        if trade and not self._as_read_out(trade):
+        if trade and not self._money_as_read_out(trade):
             return PolicyResult(False, "changed amount after the read-back", data=_facts(trade), stage=self.stage)
         found = super().confirm_transfer(transfer_id, *args, **more)
         moved = found.allowed and not found.data.get("idempotent")
@@ -293,6 +296,8 @@ class MoneyRules(PolicyEngine):
         return found
 
     def _it_is_done(self, trade: Any, made: dict[str, Any]) -> None:
+        if trade.kind == SENDS:
+            self.money.last_whom = f"Send dollars to {trade.recipient_name} in {trade.destination_name}."
         self.money.done(trade.kind, trade.gives, trade.gives_units, trade.gets, trade.gets_units if trade.gets != USD else trade.gets_units - words.in_cents(trade.fee_usd))
         if trade.kind == SENDS:
             assert self.customer is not None
@@ -302,7 +307,7 @@ class MoneyRules(PolicyEngine):
         if (metal := getattr(self, "metal", None)) is not None:
             metal.last_done, metal.spoken_of = ("", ""), ""  # "The same again" is about this one now.
 
-    def _as_read_out(self, trade: Any) -> bool:
+    def _money_as_read_out(self, trade: Any) -> bool:
         """The quote behind it still has the very figures that he read out."""
         quote = self.payments.get_quote(trade.quote_id) or {}
         same = all(quote.get(key) == getattr(trade, key) for key in ("kind", "gives", "gives_units", "gets", "gets_units", "amount_usd", "fee_usd"))
@@ -498,11 +503,16 @@ def names_it(raw: str, trade: Any, policy: MoneyRules) -> bool:
 
 def _of(quote: dict[str, Any]) -> PreparedMoney:
     """A quote, to be compared like a trade that was read out."""
-    facts = {key: quote[key] for key in PreparedMoney.__dataclass_fields__ if key in FACTS}
+    facts = {key: quote[key] for key in (*FACTS, *UNITS)}
     return PreparedMoney("", quote["quote_id"], quote["amount_usd"], USD, quote["receive_currency"], quote["fee_usd"], "", "", quote["destination_name"], "", 0, quote["corridor_id"], kind=quote["kind"], **facts)
 
 
+def _amounts(gives: str, out: int, gets: str = "", back: int = 0) -> dict[str, Any]:
+    us = among_dollars(gives, gets)
+    return {"gives_amount": out / one(gives), "gives_said": said(out, gives, us), "gets_amount": back / one(gets) if gets else 0.0, "gets_said": said(back, gets, us) if gets else ""}
+
+
 def _facts(trade: Any) -> dict[str, Any]:
-    return {key: getattr(trade, key) for key in ("kind", "gives", "gives_units", "gives_said", "gets", "gets_units", "gets_said", "price_said", "total_said", "all_of_it", "amount_usd", "fee_usd", "recipient_name", "destination_name")}
+    return {key: getattr(trade, key) for key in ("kind", *FACTS, "amount_usd", "fee_usd", "recipient_name", "destination_name")}
 
 

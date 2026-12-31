@@ -7,6 +7,8 @@ counter, and the tool can tell what the caller has said from what the model says
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import json
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -32,6 +34,7 @@ _ELSEWHERE = re.compile(  # What the script, or the model, has an answer to.
 )
 _IS_IT_DONE = re.compile(r"\b(?:is|was|has) (?:it|that|this)(?: been)?(?: all)? (?:done|exchanged|changed|sent|through|gone(?: through)?|settled)\b|\b(?:did|have) you (?:already |just )?(?:change|changed|exchange|exchanged|send|sent|do|done) (?:it|that)\b", _I)
 _WHAT_WAS_IT = re.compile(r"\b(?:how much|what) (?:did|have) i (?:just )?(?:pay|paid|spend|spent|get|got|change|changed|send|sent)\b|\b(?:how much|what) (?:did|was) (?:it|that)(?: all)?(?: cost)?\b(?=\W*(?:$|in|all|altogether|with))", _I)
+_TO_THEM = re.compile(r"\b(?:her|him|them|again|another|the same|more)\b", _I)
 _COINS_OR_METAL = re.compile(r"\b(?:gold|silver|troy|ounces?|grams?)\b", _I)
 _NAMES_WHOM = re.compile(r"(?:first and last name|last name|who is it going to|which country|say your .* name)", _I)
 
@@ -72,6 +75,7 @@ class Desk:
     recent: bool = False  # Foreign money is what they spoke of last.
     named: tuple[str, ...] = ()  # The currencies named outright in the sentence before.
     said_last: tuple[str, ...] = ()
+    last_whom: str = ""  # Of the last send, for "send her another 50".
     talk: list[dict[str, Any]] = field(default_factory=list)  # Since the last transfer, with every currency as dollars. The script's own ear reads the name and the country from it.
     contacts: list[dict[str, Any]] = field(default_factory=list)  # Whom they have saved, once he knows who they are.
     other: str = ""  # This line is about something else: they "want" it, or only "ask".
@@ -91,12 +95,14 @@ class Desk:
 
     # ---- Hearing ----
 
-    def hear(self, raw: str, line: str, theirs: set[str], held: dict[str, int] | None, waiting: bool = False, elsewhere: bool = False, known: bool = True) -> None:
-        """`held`: what's on their account, and None while nobody knows whose it is. `elsewhere`: a transfer in dollars or coins is being talked about."""
+    def hear(self, raw: str, line: str, theirs: set[str], held: dict[str, int] | None, waiting: bool = False, elsewhere: str = "", known: bool = True, weighing: bool = False) -> None:
+        """`held`: what's on their account, and None while nobody knows whose it is. `elsewhere`: what else is being talked about,
+        "dollars", "coins" or "metal". `weighing`: a trade in gold or silver is on the table, so a hundred pounds are a weight."""
         if self.let_go:
             self.clear()
             self.forget_said()
         self.changed = self.answered = self.let_go = False
+        before, elsewhere = self._what(), elsewhere if elsewhere in ("dollars", "coins", "metal") else ""
         his = ears.plain(line or "")
         self.named = tuple(dict.fromkeys([*self.said_last, *(each.code for each in ears.mentions(his) if each.code not in (*FAMILIES, OTHER))]))
         question = (_LAST_QUESTION.findall(line or "") or [""])[-1]
@@ -107,7 +113,7 @@ class Desk:
         heard = self.heard = ears.hear(raw, at_work, asked, frozenset(theirs), known, recent=self.recent and not elsewhere, which=which)
         self.talk.append({"role": "user", "content": _as_dollars(heard.text)})
         self.said_last = tuple(each.code for each in ears.mentions(heard.text) if each.code not in (*FAMILIES, OTHER))
-        self.other = self._something_else(heard, held)
+        self.other = "asks" if weighing and not heard.asks and not any(part.verb or part.sends or part.gives and part.gets for part in heard.parts) else self._something_else(heard, held)
         if self.other:
             self.heard = Heard(text=heard.text)
             self.let_go = self.at_hand and self.other == "wants"
@@ -118,7 +124,6 @@ class Desk:
             heard.parts = [Part(verb=CHANGE, gives=done.gives, gets=done.gets, number=Decimal(done.gives_units) / one(done.gives), of="gives", of_code=done.gives)]
         if heard.asks == "rate" and heard.convert and heard.convert[0] and (many := units(heard.convert[0], heard.convert[1] if heard.convert[1] not in FAMILIES else USD)):
             self.asked_about = (many, USD if heard.convert[1] == DOLLARS else heard.convert[1]) if heard.convert[1] in (*HELD, USD, DOLLARS) else None
-        before = self._what()
         if not heard.also:
             if held is not None and self.offered and self._agrees_to_the_offer(heard.text):
                 heard.parts = ears.hear(self.offered).parts
@@ -139,17 +144,21 @@ class Desk:
         """It's about coins, metal or a transfer in dollars, and there's no foreign money in it."""
         text = heard.text
         foreign = [each for each in ears.mentions(text) if each.code not in (DOLLARS, USD)]
-        if foreign and not (_COINS_OR_METAL.search(text) and not heard.wish):
+        if foreign and (heard.asks == "coin" or heard.wish or not _COINS_OR_METAL.search(text)):
             return ""
         if _COINS_OR_METAL.search(text):
             return "wants" if ears.verb_of(text) else "asks"
         if coins.talk(text) and not self.offered:
             return "wants" if coins.asked_for(text) else "asks"
-        if any(part.sends for part in heard.parts) and not any(part.it and not part.gives for part in heard.parts) and not self._may_be_either(held):
+        if any(part.sends for part in heard.parts) and not any(part.it and not part.gives for part in heard.parts) and not self._may_be_either(held) and not (self.recent and self._once_more(heard)):
             return "wants"
         if heard.wish and not self.at_hand and not self._begins(heard):
             return "asks"  # "Make it 300", of a transfer.
         return ""
+
+    def _once_more(self, heard: Heard) -> bool:
+        """"Send her another 50", right after 50 euros."""
+        return bool(self.last_done and self.last_done.kind == SENDS and _TO_THEM.search(heard.text)) and all(not part.gives for part in heard.parts)
 
     def _may_be_either(self, held: dict[str, int] | None) -> bool:
         """With Canadian dollars on the account, "send 100 dollars" doesn't say which."""
@@ -168,14 +177,14 @@ class Desk:
                 return True
         return False
 
-    def _take(self, part: Part, held: dict[str, int] | None, elsewhere: bool) -> None:
+    def _take(self, part: Part, held: dict[str, int] | None, elsewhere: str) -> None:
         if part.other:
             self.strange = True
             return
         self.said_codes |= set(part.named)
         if part.sends or self.kind == SENDS and self.at_hand and not self._is_an_exchange(part):
             self._take_send(part)
-        elif elsewhere and not self.at_hand and not part.verb and part.loose and part.number is not None:
+        elif elsewhere == "dollars" and not self.at_hand and not part.verb and part.loose and part.number is not None:
             self._take_send(Part(sends=True, gives=part.loose, number=part.number, of="gives", of_code=part.of_code))  # "How much would you like to send?" "200 euros."
         else:
             self._take_exchange(part)
@@ -197,8 +206,13 @@ class Desk:
             waits = self.later
             self.clear()
             self.later = waits
+            again = part.sends and self.last_whom and _TO_THEM.search(self.heard.text)
             if read_call(self.talk[-1:]).name:
                 self.talk = self.talk[-1:]  # Whom and where they spoke of before is about something else.
+            elif again:
+                self.talk = [{"role": "user", "content": self.last_whom}, *self.talk[-1:]]
+            if again and not part.gives and not part.it and part.number is not None and self.last_done:
+                self.gives = self.last_done.gives
         self.kind, self.at_hand, self.gets = SENDS, True, ""
         done = self.last_done
         code = part.gives or part.loose or part.gets
@@ -581,7 +595,7 @@ def reply(state: CallState, text: str) -> str | None:
         return AFTER_NO  # "That's not what I said."
     told = _tells(state, desk, text)
     if told and not (waiting or desk.at_hand):
-        return told
+        return _say(told, _their_transfer(state))
     if waiting and heard.also:
         return _say("One at a time.", _ready(state, desk)[1])
     if not desk.changed and not told and (_OFF.search(text) or _NO.search(text) and not _NOT_A_NO.search(text)):
@@ -606,6 +620,15 @@ def reply(state: CallState, text: str) -> str | None:
     if not (ours or told) and (_ELSEWHERE.search(text) or "?" in text and not _NAMES_WHOM.search(policy.line)):
         return None
     return _next(state, desk, told)
+
+
+def _their_transfer(state: CallState) -> str:
+    """A transfer in dollars waits for a yes. After an answer to something else he reads it out again, because a yes is for what they heard last."""
+    from app import metals
+    from app.lead import _read_again
+
+    waits = state.policy.prepared
+    return _read_again(state) if waits and not metals.is_metal(waits) and state.policy.readback_played else ""
 
 
 def _that(policy: MoneyRules, desk: Desk) -> tuple[int, str] | None:
@@ -805,7 +828,7 @@ def _refused(policy: MoneyRules, desk: Desk, result: dict[str, Any]) -> str:
 def _short(policy: MoneyRules, desk: Desk, result: dict[str, Any], held: dict[str, int]) -> str:
     """There isn't that much. Of a send he offers to buy the rest first, if their dollars would do."""
     short = str(result.get("short_of") or desk.gives)
-    if desk.kind == SENDS and short == desk.gives and (offer := policy.offer_for(short, int(result.get("needs") or 0))):
+    if desk.kind == SENDS and short == desk.gives and (offer := policy.offer_for(short, policy.needs)):
         many, line = offer
         whom, where = desk.recipient()
         desk.later = f"send {desk.much()} to {whom} in {where}"
@@ -853,7 +876,22 @@ async def turn(session: CallSession, text: str, before: list[dict[str, Any]]) ->
         from app.metals.desk import _script_knows
 
         _script_knows(session)
+    if policy.prepared and not is_money(policy.prepared):
+        _read_out_again(session)
     return None if line is None else _ours(session, line)
+
+
+def _read_out_again(session: CallSession) -> None:
+    """The script knows the transfer that waits by its number, from the talk. Read out again, it has a new one."""
+    waits = session.policy.prepared
+    for at in range(len(session.history) - 1, -1, -1):
+        message = session.history[at]
+        if message.get("role") == "tool" and '"transfer_id"' in str(message.get("content")):
+            with contextlib.suppress(ValueError):
+                result = json.loads(message["content"])
+                if waits and result.get("quote_id") == waits.quote_id and result.get("readback") == waits.readback:
+                    session.history[at] = {**message, "content": json.dumps({**result, "transfer_id": waits.transfer_id})}
+            return
 
 
 def _american_after_all(policy: MoneyRules, desk: Desk) -> str | None:
@@ -920,8 +958,9 @@ def and_the_money(session: CallSession, line: str) -> str:
     if balances and not policy.operator_note() and (told := coins.balance_line(balances)) in line:
         added = words.held_line(policy.in_the_purse(), more=True)
         rest = line.partition(told)[2]
-        metal = next((part for part in sentences(rest)[:1] if re.search(r"\bgold\b|\bsilver\b", part)), "")
-        line = line.replace(f"{told} {metal}".strip(), f"{told} {metal}".strip() + f" {added}", 1)
+        metal = next((part.strip() for part in sentences(rest)[:1] if re.search(r"\bgold\b|\bsilver\b", part)), "")
+        added = f"{metal.rstrip('.')}, and {added.removeprefix('You also have ')}" if metal and added.startswith("You also") else added  # In one sentence with the gold.
+        line = line.replace(f"{told} {metal}".strip(), f"{told} {added}", 1)
     if policy.prepared and is_money(policy.prepared) and GOODBYE not in line and HANDED_OVER not in line:
         ready, again = _ready(session.state, desk)
         if ready:

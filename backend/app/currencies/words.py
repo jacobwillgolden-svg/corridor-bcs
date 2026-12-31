@@ -7,7 +7,8 @@ from decimal import Decimal
 from typing import Any
 
 from app.currencies import SENDS, rates
-from app.currencies.money import FAMILIES, HELD, NAMES, USD, WHICH, among_dollars, list_of, name, one, said, single
+from app.currencies.money import FAMILIES, HELD, USD, WHICH, among_dollars, list_of, name, said, single
+from app.seed import SPOKEN_CURRENCY
 
 # The lines that would be recorded. The last two are the ones for gold and silver, so one recording serves both.
 ASK_INTO = "Into which currency?"
@@ -34,6 +35,11 @@ def dollars(cents: int, us: bool = False) -> str:
 
 def in_cents(usd: float) -> int:
     return round(usd * 100)
+
+
+def _fee(quote: dict[str, Any], us: bool) -> str:
+    cents = in_cents(quote["fee_usd"])
+    return f"a fee of {dollars(cents, True)}" if us else f"a {dollars(cents)} fee"
 
 
 def upper(text: str) -> str:
@@ -76,19 +82,19 @@ def read_back(quote: dict[str, Any], recipient: str = "") -> str:
         out_of = "" if quote.get("all_of_it") else f" out of your {mine}"
         return f"Please confirm: send {what(quote)} to {recipient} in {spoken(quote['destination_name'])}{out_of}, with no exchange. The fee is {fee}. Shall I send it?"
     us = among_dollars(quote["gives"], quote["gets"])
-    into, brings, fee = name(quote["gets"], us), quote["gets_said"], dollars(in_cents(quote["fee_usd"]), us)
+    into, brings, fee = name(quote["gets"], us), quote["gets_said"], _fee(quote, us)
     lead = f"Please confirm: change {what(quote)} into {into} at {quote['price_said']}, that's {brings}"
     if quote["gives"] == USD:
-        return f"{lead}, plus a {fee} fee, so {quote['total_said']} in all. Shall I exchange it?"
+        return f"{lead}, plus {fee}, so {quote['total_said']} in all. Shall I exchange it?"
     if quote["gets"] == USD:
-        return f"{lead}, less a {fee} fee, so you get {quote['total_said']}. Shall I exchange it?"
-    return f"{lead}, plus a {fee} fee from your {'US ' if us else ''}dollars. Shall I exchange it?"
+        return f"{lead}, less {fee}, so you get {quote['total_said']}. Shall I exchange it?"
+    return f"{lead}, plus {fee}{'' if us else ' from your dollars'}. Shall I exchange it?"
 
 
 def cheaper_line(quote: dict[str, Any], dollar_fee: int, arrives: str) -> str:
     """Both ways to pay are open, so he names the cheaper one with its figures."""
     mine, fee = name(quote["gives"], among_dollars(quote["gives"])), in_cents(quote["fee_usd"])
-    as_what = "" if arrives == quote["gives"] else f", and arrive as {name(arrives) if arrives in NAMES else 'their own money'}"
+    as_what = "" if arrives == quote["gives"] else f", and arrive as {SPOKEN_CURRENCY.get(arrives, 'their own money')}"
     if fee <= dollar_fee:
         return f"Your {mine} are the cheaper way: {dollars(fee)} to send and nothing to exchange, where dollars would cost {dollars(dollar_fee)}{as_what}."
     return f"From your dollars it would be cheaper: {dollars(dollar_fee)}, where your {mine} cost {dollars(fee)} to send."
@@ -123,7 +129,7 @@ def worth_line(many: int, code: str, into: str) -> str:
     brings, us = rates.brings(many, price, code, into), among_dollars(code, into)
     if not brings:
         return rate_line(code if code != USD else into, into if code != USD else code)
-    return f"{upper(said(many, code, us))} {'is' if many == one(code) or code == USD and not us else 'are'} {said(brings, into, us)} right now, before the fee."
+    return f"{upper(said(many, code, us))} is {said(brings, into, us)} right now, before the fee."
 
 
 def source_line(code: str) -> str:

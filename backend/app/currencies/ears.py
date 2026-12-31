@@ -114,6 +114,7 @@ def plain(text: str, which: bool = False) -> str:
     rest = text[at:]
     text = " ".join("".join([*found, hearing.clean(rest) if at else hearing.clean(rest)]).split())
     text = re.sub(rf"({MARK}) (?=[,.;:!?])", r"\1", text)
+    text = re.sub(rf"({MARK}) (?:2|two|too) (?={MARK})", r"\1 to ", text)  # "150 euros two pounds".
     if at:
         for said, meant in _WRONG_VERB:
             text = said.sub(meant, text)
@@ -226,7 +227,7 @@ class Part:
 
     @property
     def something(self) -> bool:
-        return bool(self.verb or self.gives or self.gets or self.loose or self.amount or self.turn or self.back)
+        return bool(self.verb or self.sends or self.gives or self.gets or self.loose or self.amount or self.turn or self.back)
 
 
 @dataclass
@@ -338,8 +339,7 @@ def _sides(part: Part, named: list[Mention], text: str) -> None:
         part.loose = loose[-1].code
     numbers = [one for one in named if one.number is not None and one.how != "or"]
     if len({(one.number, one.code) for one in numbers}) > 1:  # "Change 300 dollars into 250 euros." It can't be both.
-        part.rough = part.rough or len({one.code for one in numbers}) == 1
-        numbers = numbers[:1] if not part.rough else []
+        part.rough, numbers = True, []
     if numbers:
         one = numbers[-1]
         part.number, part.of_code, part.more = one.number, one.code, one.more
@@ -355,6 +355,9 @@ def _bare(part: Part, rest: str, at_work: bool, asked: bool, theirs: frozenset[s
     if by := hearing.by_how_much(rest) if at_work else 0.0:
         part.number, part.more = Decimal(str(by)), True
         return
+    if of_them := re.search(rf"(?<![\w.,$])({_NUMBER}) of (?:them|it|those|that|these)\b", rest, _I) if at_work or part.verb or part.sends else None:
+        part.number = _figure(of_them[1])
+        return
     rest = _ONES.sub(" ", hearing.without_references(hearing.without_asides(rest)))
     if only := _ONLY_A_NUMBER.fullmatch(rest):
         numbers = [only["number"]]
@@ -365,7 +368,7 @@ def _bare(part: Part, rest: str, at_work: bool, asked: bool, theirs: frozenset[s
         found = [-abs(one) for one in found]
     if not found:
         return
-    about = at_work or part.verb and (part.gives or part.gets)
+    about = at_work or part.gives or part.gets or part.verb and (part.back or part.it) or part.sends
     if about and (asked and len(found) == 1 or known and (only or _ANOTHER_NUMBER.search(rest))):
         part.number = found[-1]
 
@@ -408,7 +411,7 @@ def _asks(text: str, named: list[Mention], at_work: bool, recent: bool) -> str:
     about = bool(foreign or at_work or recent)
     if about and (_ADVICE.search(text) or coins.ADVICE.search(text)):
         return "advice"
-    if foreign and coins.talk(text) and not re.search(r"\b(?:what do i have|balance)\b", text, _I) and (verb_of(text) or re.search(r"\b(?:with|into|for)\b", text, _I)) and not sends_it(text, named):
+    if foreign and (coins.talk(text) or _METAL.search(text)) and not re.search(r"\b(?:what do i have|balance)\b", text, _I) and (verb_of(text) or re.search(r"\b(?:with|into|for)\b", text, _I)) and not sends_it(text, named):
         return "coin"
     if about and (foreign or recent or at_work) and _CASH.search(text):
         return "cash"
@@ -482,7 +485,7 @@ def hear(text: str, at_work: bool = False, asked: bool = False, theirs: frozense
         foreign = any(each.code not in (DOLLARS, USD) for each in named)
         heard.of_money = heard.of_money or foreign
         if not _is_wish(one, named) and ((asks := _asks(one, named, at_work, recent)) or _QUESTION.search(one)):
-            heard.question = True
+            heard.question = bool(_QUESTION.search(one))
             heard.asks = heard.asks or asks
             if asks == "rate":
                 heard.convert = _to_convert(one, named)

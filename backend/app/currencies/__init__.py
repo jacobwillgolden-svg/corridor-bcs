@@ -34,7 +34,8 @@ ON = os.getenv("CURRENCIES", "").strip().lower() in {"1", "true", "yes", "on"}
 EXCHANGE, SENDS = "change_money", "send_money"
 KINDS = (EXCHANGE, SENDS)
 TOOL = "foreign_money"  # The one tool, for the model and for the script.
-FACTS = ("gives", "gives_units", "gives_said", "gets", "gets_units", "gets_said", "of", "price_said", "total_said", "all_of_it")  # Of a quote, beside those that every quote has.
+FACTS = ("gives", "gives_amount", "gives_said", "gets", "gets_amount", "gets_said", "of", "price_said", "total_said", "all_of_it")  # Of a quote, beside those that every quote has.
+UNITS = ("gives_units", "gets_units")  # The same amounts in smallest units. They stay in the quote: in a tool's answer 30000 would be a figure that he may say.
 
 
 def with_purses(customers: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
