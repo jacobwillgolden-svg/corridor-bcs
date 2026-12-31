@@ -284,8 +284,8 @@ inBrowser("on a phone the slip folds while the capsule goes, comes back by itsel
   assert.match(await page.evaluate(() => document.querySelector(".quote-facts")!.textContent!), /2,493\.50 PAB/, "a screen reader still has it");
   await pause(600);
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".paper > :not(.fold-line, .note-lines)")].filter((one) => getComputedStyle(one).opacity !== "0" && getComputedStyle(one).display !== "none").map((one) => one.className)), [], "words show through the fold");
-  const inSight = await page.evaluate(() => [...document.querySelectorAll(".gate")].map((gate) => gate.querySelector("img")!.getBoundingClientRect()).every(({ top, bottom }) => bottom > 0 && top > -10 && bottom < document.querySelector(".paper")!.getBoundingClientRect().top));
-  assert.ok(inSight, "a gate is hidden");
+  // The slip folds first, and then the hall moves down. On a busy PC that takes a second.
+  await settles(page, () => ([...document.querySelectorAll(".gate")].map((gate) => gate.querySelector("img")!.getBoundingClientRect()).every(({ top, bottom }) => bottom > 0 && top > -10 && bottom < document.querySelector(".paper")!.getBoundingClientRect().top) ? "" : "a gate is hidden"), undefined, 2);
   await settles(page, back, undefined, 7);
   await says(page, part(2));
   await says(page, part(3));
