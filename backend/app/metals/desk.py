@@ -10,12 +10,13 @@ import asyncio
 import contextlib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING, Any
 
-from app import coins, countries
+from app import coins, countries, currencies
 from app.metals import BUY, METALS, NAMES, TOOL, ears, is_metal, weights, words
 from app.numbers import extract_numbers
 
@@ -309,6 +310,8 @@ def about_something_else(text: str) -> str:
     """There's no metal in it, and they "want" to send something or do something with coins, or only "ask" about coins."""
     if ears.of_metal(text):
         return ""
+    if foreign := currencies.about(text):
+        return foreign
     goes_somewhere = extract_numbers(text) and (countries.places(text) or _TO_SOMEBODY.search(text))
     return "wants" if _SENDS.search(text) or goes_somewhere or coins.asked_for(text) else "asks" if coins.talk(text) else ""
 
@@ -585,14 +588,19 @@ def _script_knows(session: CallSession) -> None:
         return
 
 
-async def _who_is_it(session: CallSession, text: str, before: list[dict[str, Any]]) -> str | None:
+async def _who_is_it(
+    session: CallSession, text: str, before: list[dict[str, Any]], desk: Any = None, only_who: str = "", got_it: str = "", goes_on: Callable[[CallState], str] | None = None
+) -> str | None:
     """They want to buy or sell, and say who they are, or a part of it. The script checks the two numbers as it always does, and then he goes on
-    with what they wanted."""
+    with what they wanted. The desk for foreign money comes in here too, with a `desk` and a way to go on of its own."""
     from app.calls import thanks
     from app.script import read_call
 
-    policy, desk = session.policy, session.policy.metal  # type: ignore[attr-defined]
-    ids = read_call([*before, {"role": "user", "content": _only_who(text)}])
+    policy, of_metal = session.policy, desk is None
+    if of_metal:
+        desk, only_who, goes_on = session.policy.metal, _only_who(text), _goes_on  # type: ignore[attr-defined]
+        got_it = f"Got it, {desk.wish()}." if desk.changed and desk.wish() and not desk.missing() else ""
+    ids = read_call([*before, {"role": "user", "content": only_who}])
     if not ids.told_id or not (ids.customer or ids.phone):
         return None
     said = _say(f"My customer ID is CUST-{ids.customer}." if ids.customer else "", f"The last four digits of my phone are {ids.phone}." if ids.phone else "")
@@ -602,14 +610,13 @@ async def _who_is_it(session: CallSession, text: str, before: list[dict[str, Any
     finally:
         desk.silent = False
     if not policy.verified:
-        return line if ids.phone else _say(f"Got it, {desk.wish()}." if desk.changed and desk.wish() and not desk.missing() else "", line)
+        return line if ids.phone else _say(got_it, line)
     if policy.operator_note():
         desk.clear()
         return line
     result = next((item["result"] for item in reversed(session.state.tool_events) if item["name"] == "verify_caller"), {})
     desk.changed = True  # Nothing is quoted yet that they could have heard as theirs.
-    goes_on = await asyncio.to_thread(_goes_on, session.state)
-    line = _say(thanks(result), goes_on)
+    line = _say(thanks(result), await asyncio.to_thread(goes_on, session.state))
     if session.history and session.history[-1].get("role") == "assistant":
         session.history[-1] = {"role": "assistant", "content": line}
     return line

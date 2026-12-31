@@ -173,9 +173,9 @@ SENT_TODAY: dict[str, list[tuple[str, str, float]]] = {"CUST-1001": [("maria gon
 
 
 def clone_customers() -> dict[str, dict[str, Any]]:
-    from app import metals  # It reads the settings, and they read this file.
+    from app import currencies, metals  # They read the settings, and those read this file.
 
-    return metals.with_vaults(deepcopy(CUSTOMERS))
+    return currencies.with_purses(metals.with_vaults(deepcopy(CUSTOMERS)))
 
 
 def clone_payments() -> dict[str, dict[str, Any]]:

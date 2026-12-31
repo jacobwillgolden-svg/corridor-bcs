@@ -9,7 +9,7 @@ from typing import Any
 
 from app.adapters.crm import CRMAdapter
 from app.adapters.payments import PaymentsAdapter
-from app import coins, countries, funding, hearing, metals, routes, slips, where
+from app import coins, countries, currencies, funding, hearing, metals, routes, slips, where
 from app.clock import Clock, SystemClock
 from app.config import GOODBYE, QUOTE_TTL_SECONDS
 from app.seed import COINS, LEAST_COIN_USD, SPOKEN_CURRENCY, UNSUPPORTED
@@ -773,7 +773,7 @@ class PolicyEngine:
             if person is None and not _looks_like_a_name(recipient):
                 return self._no_name("recipient name is required")
             recipient = person["name"] if person else recipient
-        elif quote.get("kind"):
+        elif quote.get("kind") and not currencies.goes_to_somebody(quote):
             recipient = ""  # A swap goes to nobody.
         elif not _looks_like_a_name(recipient):
             return self._no_name("recipient name is required")
@@ -1645,7 +1645,7 @@ def _caller_said_identity(turns: list[str], customer_id: str, phone_last4: str) 
 
 _COIN_FACTS = (
     "kind", "coin", "coin_name", "coin_amount", "network", "network_asked", "address_end", "new_address", "place", "from_coin", "from_amount",
-    "pay_from", "route", "keeps", "why_this_way", "receive_amount", "receive_currency", *metals.FACTS,
+    "pay_from", "route", "keeps", "why_this_way", "receive_amount", "receive_currency", *metals.FACTS, *currencies.FACTS,
 )  # fmt: skip
 
 
@@ -1653,6 +1653,8 @@ def _changes(quote: dict[str, Any]) -> dict[str, float]:
     """What a transfer or a swap does to the caller's balances."""
     if quote.get("metal"):
         return metals.changes(quote)
+    if currencies.is_money(quote):
+        return currencies.changes(quote)
     usd, fee, kind = float(quote["amount_usd"]), float(quote["fee_usd"]), quote.get("kind", "")
     if kind == coins.SEND:
         return {quote["coin"]: -quote["coin_amount"], "USD": -fee}
@@ -1670,6 +1672,8 @@ def _changes(quote: dict[str, Any]) -> dict[str, float]:
 def _coin_readback(quote: dict[str, Any], recipient: str, lead: str = "", pocket: str = "") -> str:
     if quote.get("metal"):
         return metals.read_back(quote)
+    if currencies.is_money(quote):
+        return currencies.read_back(quote, recipient)
     coin, usd, fee = coins.named(quote["coin"], quote["coin_amount"]), _dollars(quote["amount_usd"]), f"${quote['fee_usd']:,.2f}"
     if quote["kind"] == coins.SEND:
         where = f"{recipient}, at a new {quote['coin_name']} address" if quote.get("new_address") else f"{recipient}'s saved {quote['coin_name']} address"

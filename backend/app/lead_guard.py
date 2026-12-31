@@ -12,7 +12,7 @@ import copy
 import re
 from typing import TYPE_CHECKING, Any
 
-from app import countries, lead_before, lead_facts, metals
+from app import countries, currencies, lead_before, lead_facts, metals
 from app.guard import FIXED_LINE, sentences
 from app.numbers import extract_numbers
 
@@ -351,6 +351,9 @@ def problem(state: CallState, sentence: str) -> tuple[str, str] | None:
     wrong_of_metal, sentence = metals.claim(state, sentence)
     if wrong_of_metal or not sentence:
         return (wrong_of_metal, FIXED_LINE) if wrong_of_metal else None
+    wrong_of_money, sentence = currencies.claim(state, sentence)
+    if wrong_of_money or not sentence:
+        return (wrong_of_money, FIXED_LINE) if wrong_of_money else None
     text = _GET_IT_SENT.sub(r"\1 send \2", _DOLLARS_AND.sub(r"$\1.\2", sentence.replace("\u2019", "'")))
     text = lead_facts.without_idioms(_QUARTER_HOUR.sub("15 minutes", _HALF_HOUR.sub("30 minutes", text)))
     if not state.policy.verified and lead_before.makes_it_up(text, state.caller_turns[state.policy.known_since :], bool(state.policy.verify_failures)):

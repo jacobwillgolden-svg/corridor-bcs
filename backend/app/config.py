@@ -72,6 +72,7 @@ STT_VOCABULARY = [
     "PAY-24018",
     "PAY-24019",
     *(("gold", "silver", "troy ounces", "grams", "kilograms") if _flag("METALS") else ()),
+    *(("euros", "pounds", "shekels", "Swiss francs", "Mexican pesos", "Colombian pesos", "rupees", "Canadian dollars", "Australian dollars") if _flag("CURRENCIES") else ()),
 ]
 TTS_MODEL = "gemini-3.8-flash-tts"
 TTS_SECOND = _second_voice(os.getenv("TTS_SECOND", "").strip())  # Goes on when the first is used up, in the same voice. Empty: nobody does.

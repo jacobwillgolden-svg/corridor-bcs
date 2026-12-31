@@ -122,8 +122,10 @@ class Ticker:
         seed: int = DEFAULT_SEED,
         interval_seconds: float = STEP_SECONDS,
         market: MarketRates | None = None,
+        specs: dict[str, TickerSpec] | None = None,
     ) -> None:
         self._clock = clock or SystemClock()
+        self._specs = SPECS if specs is None else specs
         self._seed = seed
         self._market = market
         self.interval_seconds = float(interval_seconds)
@@ -131,8 +133,8 @@ class Ticker:
         self._started = self._clock.now()
         self._clock_steps = 0
         self._rng = random.Random(seed)
-        self._mids: dict[str, float] = {code: spec.seed for code, spec in SPECS.items()}
-        self._active_specs: dict[str, TickerSpec] = dict(SPECS)
+        self._mids: dict[str, float] = {code: spec.seed for code, spec in self._specs.items()}
+        self._active_specs: dict[str, TickerSpec] = dict(self._specs)
         self._meta: dict[str, dict[str, Any]] = {}
 
     def reset(self, seed: int | None = None) -> None:
@@ -142,15 +144,15 @@ class Ticker:
             self._started = self._clock.now()
             self._clock_steps = 0
             self._rng = random.Random(self._seed)
-            self._mids = {code: spec.seed for code, spec in SPECS.items()}
-            self._active_specs = dict(SPECS)
+            self._mids = {code: spec.seed for code, spec in self._specs.items()}
+            self._active_specs = dict(self._specs)
             self._meta = {}
 
     def _apply_market_anchors(self) -> None:
         if self._market is None:
             return
         metas = self._market.all_rate_metas()
-        for code, base_spec in SPECS.items():
+        for code, base_spec in self._specs.items():
             meta = metas.get(code)
             if meta is None:
                 if self._meta.pop(code, None):
@@ -249,7 +251,7 @@ class Ticker:
         """Read both legs of a swap at the same tick."""
         keys = [code.upper() for code in codes]
         for key in keys:
-            if key not in SPECS:
+            if key not in self._specs:
                 raise KeyError(key)
             if self._market is not None:
                 self._market.refresh_if_due(key)
@@ -259,7 +261,7 @@ class Ticker:
 
     def rate_detail(self, code: str, year: bool = False) -> dict[str, Any]:
         key = code.upper()
-        if key not in SPECS:
+        if key not in self._specs:
             raise KeyError(key)
         entry = self.quote(key)
         now_dt = datetime.fromtimestamp(self._clock.now(), tz=timezone.utc)
