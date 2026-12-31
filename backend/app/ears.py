@@ -49,7 +49,7 @@ class Sound(asyncio.Queue):
         return False if self.all_since is not None and time.monotonic() - self.all_since >= WORD_SECONDS else None
 
     def slow(self) -> str:
-        """"connecting 0.3 s, setting up 1.2 s, no words had come": which step was slow, and never what was said."""
+        """"connecting 0.3 s, setting up 1.2 s, no words had come": how long each step took, and never what was said."""
         ends = [since for _, since in self.steps[1:]] + [time.monotonic()]
         took = [f"{step} {end - since:.1f} s" for (step, since), end in zip(self.steps, ends)]
         return ", ".join([*took, "some words had come" if self.some else "no words had come"])
@@ -110,6 +110,7 @@ class Ears:
         try:
             text = await asyncio.wait_for(words, timeout=EARS_SECONDS)
             self._timeouts = 0
+            log.info("streaming speech to text: %s", sound.slow())
             return text
         except Exception as exc:
             sound.missed = isinstance(exc, TimeoutError) and not sound.noise

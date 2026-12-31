@@ -903,12 +903,17 @@ class CallSession:
     async def _words_of(self, sound: Sound, pcm: bytes, hears: bool) -> tuple[str, Any]:
         """What was said, and who can listen to it once more. The words come while they are spoken. When they are late, the recording is written
         down in one piece as well, and what is there first counts. He waited 1.5 s for the one, and only then began with the other."""
-        may_send = self.policy.readback_played
+        may_send, began = self.policy.readback_played, self.clock()
+
+        def by(route: str) -> None:  # Never what was said.
+            log.info("a sound of %.1f s: %s after %.1f s", len(pcm) / 32000, route, self.clock() - began)
+
         spoken = asyncio.create_task(self.ears.words(may_send_money=may_send))
         self.listening.add(spoken)  # It goes on in any case, and then its line is good for the next words.
         spoken.add_done_callback(self.listening.discard)
         await asyncio.wait({spoken}, timeout=LATE_WORDS_SECONDS + (LATE_YES_SECONDS if may_send else 0))
         if spoken.done() and (text := _words_or_none(spoken)) is not None:
+            by("words from the stream" if text else "no words, says the stream")
             return text, transcribe
         whole = asyncio.create_task(asyncio.wait_for(asyncio.to_thread(transcribe, pcm, hears), timeout=TURN_TIMEOUT_SECONDS))
         try:
@@ -916,8 +921,10 @@ class CallSession:
             if not whole.done() or whole.exception():
                 await asyncio.wait({spoken})
             if spoken.done() and (text := _words_or_none(spoken)) is not None:
+                by("words from the stream" if text else "no words, says the stream")
                 return text, transcribe
             text = await whole
+            by("words from the recording" if text else "no words, says the recording")
             if not text:
                 self.ears.was_a_noise(sound)
             return text, transcribe_by_the_first if isinstance(text, ByTheOther) else transcribe_again  # Never the same model twice.

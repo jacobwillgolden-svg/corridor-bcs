@@ -241,3 +241,18 @@ async def test_one_that_breaks_leaves_it_to_the_other(google, service, monkeypat
         await caller.turn({"type": "audio", "pcm": SOUND}, {"type": "speech_end"})
         assert caller.seen("agent")[-1]["text"] == MISHEARD and not caller.seen("you")
     await caller.hang_up()
+
+
+@pytest.mark.parametrize("answer, stream, route", [("How long does it take?", "some words had come", "words from the stream"), ((3, "Too late."), "TimeoutError", "words from the recording")])
+async def test_the_log_says_which_way_the_words_came_and_never_what_they_were(google, service, monkeypatch, caplog, answer, stream, route):  # noqa: F811
+    caplog.set_level("INFO")
+    monkeypatch.setattr("app.session.transcribe", lambda pcm, live: "How long does it take?")
+    service.answers = [answer]
+    caller = Caller()
+    await caller.turn()
+    await _says(caller)
+    await caller.hang_up()
+    said = [record.getMessage() for record in caplog.records]
+    assert any(line.startswith("streaming speech to text") and stream in line for line in said), said
+    assert any(line.startswith("a sound of 0.2 s: " + route) for line in said) or any(line.startswith("a sound of 0.3 s: " + route) for line in said), said
+    assert not any("how long does" in line.lower() for line in said if line.startswith(("streaming", "a sound"))), said
