@@ -10,8 +10,8 @@ import { Waveform, type WaveHandle } from "./call/Waveform";
 import type { CallRecord } from "./call-record";
 import { countryFromName } from "./countries";
 import {
-  balancesFromTool, coins, decisionFromStop, decisionFromTool, isStranger, isSwap, money, offerFromTool, quoteFromTool, readyFromTool,
-  type Balances, type Decision, type QuoteView, type ReadyView,
+  balancesFromTool, coins, decisionFromStop, decisionFromTool, isStranger, isSwap, money, offerFromTool, quoteFromTool, readyFromTool, receiptFromTool,
+  type Balances, type Decision, type QuoteView, type ReadyView, type Receipt,
 } from "./decisions";
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
 import { afterHisTurn, afterReadOut, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
@@ -209,6 +209,7 @@ export default function App() {
   const [bank, setBank] = useState(false);
   const [offered, setOffered] = useState(false);
   const [quoteLife, setQuoteLife] = useState<QuoteLife>("live");
+  const [receipt, setReceipt] = useState<Receipt | null>(null); // Of the last transfer.
   const [gates, setGates] = useState<Gates>(SHUT);
   const [draft, setDraft] = useState("");
   const waveRef = useRef<WaveHandle>(null);
@@ -243,8 +244,8 @@ export default function App() {
     : null;
   const sentTo = again && ready ? ready.to.split(/\s+/)[0]! : "";
   useEffect(() => {
-    if (sentTo) setLast({ sum, to: sentTo });
-  }, [sentTo, sum]);
+    if (sentTo || (swap && quoteLife === "sent" && receipt?.got)) setLast({ sum: swap ? receipt!.got : sum, to: sentTo, receipt });
+  }, [sentTo, sum, swap, quoteLife, receipt]);
   const buttons = toSay.flatMap((one) => (one.label !== "Send the same again" ? [one] : again ? [again] : []));
   const [allSaid, setAllSaid] = useState(""); // The row whose last lines a phone shows too.
   const quoteState: QuoteState =
@@ -330,6 +331,7 @@ export default function App() {
     setQuote(null);
     setReady(null);
     setLast(null);
+    setReceipt(null);
     setBalances(null);
     setBank(false);
     setOffered(false);
@@ -436,6 +438,8 @@ export default function App() {
             opened.current = false; // Somebody else has the phone: the card that says "Sent" was the last one's too.
             setQuote(null);
             setReady(null);
+            setReceipt(null);
+            setLast((was) => was && { ...was, receipt: null });
             setOffered(false);
             setClosedAt(count.current);
           },
@@ -466,7 +470,7 @@ export default function App() {
               setQuoteLife("live");
             }
             if (name === "get_quote" && !result.allowed) setQuote(null);
-            if (sends) setQuoteLife("sent");
+            if (sends) setQuoteLife("sent"), setReceipt(receiptFromTool(event));
             const at = ++count.current;
             setDecisions((prev) => [...prev, { ...decisionFromTool(event), at }]);
             setGates((now) => afterTool(now, event));
@@ -753,7 +757,7 @@ export default function App() {
             <div className="paper" ref={paperRef}>
               <p className={`gate-line${gates.stopped || gates.ranOut || gates.held ? " gate-stop" : ""}`}>{gateWords(gates)}</p>
               {known ? null : <CallerCard small={quote !== null} />}
-              {quote ? <QuoteCard quote={quote} state={quoteState} ready={ready} onAmount={changeAmount} account={quoteState === "sent" || offered ? null : wallet} /> : null}
+              {quote ? <QuoteCard quote={quote} state={quoteState} ready={ready} receipt={receipt} onAmount={changeAmount} account={quoteState === "sent" || offered ? null : wallet} /> : null}
               {!quote || offered || quoteState === "sent" ? wallet : null}
             </div>
             <Printed paper={paperRef} note={noteRef} still={!swings} sent={quoteState === "sent"} stands={!!said && callState === "listening"} />

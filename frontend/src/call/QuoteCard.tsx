@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { coins, isSwap, money, type QuoteView, type ReadyView } from "../decisions";
+import { coins, isSwap, money, sentWhen, type QuoteView, type ReadyView, type Receipt } from "../decisions";
 import { formatArrival, formatRateLine, rateNote } from "../rates";
 import { WORDS_ON_TOP } from "../ui/follow";
 import { useCount } from "../ui/motion";
@@ -66,6 +66,8 @@ type Props = {
   quote: QuoteView;
   state: QuoteState;
   ready: ReadyView | null;
+  /** Of this one, once it is sent. The server may not send one. */
+  receipt: Receipt | null;
   /** The caller wants another amount than this one, in dollars. The slip doesn't change it: only a new quote does. */
   onAmount: (figure: string) => void;
   /** What they have. It stands with the graph, which one tap opens. */
@@ -73,7 +75,7 @@ type Props = {
 };
 
 /** The price in writing, on the paper slip: the sum, who gets how much, the fee, the time, the rate and where that comes from. */
-export function QuoteCard({ quote: quoted, state, ready, onAmount, account }: Props) {
+export function QuoteCard({ quote: quoted, state, ready, receipt, onAmount, account }: Props) {
   const [more, setMore] = useState(false);
   const all = useRef<HTMLDivElement>(null);
   // On a computer the slip can end below the window. On a phone the window follows the call to its end by itself.
@@ -146,6 +148,12 @@ export function QuoteCard({ quote: quoted, state, ready, onAmount, account }: Pr
               <dd>{formatArrival(quote.etaMinutes, quote.fromBank)}</dd>
             </div>
           ) : null}
+          {sent && receipt ? (
+            <div>
+              <dt>Receipt</dt>
+              <dd>{receipt.at ? `${sentWhen(receipt.at)}, ` : ""}<b className="receipt-number">{receipt.number}</b></dd>
+            </div>
+          ) : null}
           {rate && !sent ? (
             <div className="quote-rate">
               <dt>Rate</dt>
@@ -164,6 +172,7 @@ export function QuoteCard({ quote: quoted, state, ready, onAmount, account }: Pr
       <div className="quote-foot">
         {note ? (
           <p className="quote-note">
+            {sent && receipt ? "Made-up money. " : ""}
             {note.source ? (
               <>
                 Rate {note.source.by}

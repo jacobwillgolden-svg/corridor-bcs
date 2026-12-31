@@ -41,6 +41,9 @@ export type QuoteView = {
  * network the saved address takes, which can differ from the one quoted, and what that network costs. */
 export type ReadyView = { to: string; addressEnd: string; newAddress: boolean; slips: string[]; on?: Partial<QuoteView> };
 
+/** Of what was sent, as the server booked it: its number, when, in milliseconds (0: not told), and what a swap brought. */
+export type Receipt = { number: string; at: number; got: string };
+
 /** What the account holds, as the server has it: USD, USDT, USDC, BTC and ETH. */
 export type Balances = Record<string, number>;
 
@@ -111,6 +114,18 @@ export function readyFromTool(event: Record<string, unknown>): ReadyView | null 
     : undefined;
   return { to: text(result.to), addressEnd: text(result.address_end), newAddress: Boolean(result.new_address), slips, on };
 }
+
+export function receiptFromTool(event: Record<string, unknown>): Receipt | null {
+  const result = (event.result ?? {}) as Record<string, unknown>;
+  const sent = (result.receipt ?? {}) as Record<string, unknown>;
+  if (text(event.name) !== "confirm_transfer" || !result.allowed || !text(sent.reference)) return null;
+  const amount = number(sent.amount_usd), fee = number(sent.fee_usd), coin = number(sent.coin_amount);
+  const got = !isSwap(sent.kind) ? "" : sent.kind !== "sell_coin" ? coin && coins(coin, text(sent.coin)) : amount !== null && fee !== null && money(amount - fee, "USD");
+  return { number: text(sent.reference), at: (number(sent.sent_at) ?? 0) * 1000, got: got || "" };
+}
+
+/** "31 Dec, 10:52 AM", on the visitor's own clock. */
+export const sentWhen = (at: number): string => (at ? new Date(at).toLocaleString("en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 
 /** What he just offered, and waits for a yes to: the bank, a swap, some coins for dollars, or the send a swap was for. */
 export function offerFromTool(event: Record<string, unknown>): boolean {

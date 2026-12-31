@@ -1,0 +1,18 @@
+/* The payment's number on the slip, in the call and after it. */
+.receipt-line b,
+.receipt-number {
+  font-family: var(--mono);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.receipt-line {
+  font-size: 0.9rem;
+}
+
+/* Only where there is no room for the line that says so (call.css). */
+.receipt-line i {
+  display: none;
+  font-style: normal;
+}

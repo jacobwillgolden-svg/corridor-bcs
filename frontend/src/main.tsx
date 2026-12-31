@@ -6,6 +6,7 @@ import "./App.css";
 import "./hall/hall.css";
 import "./call/call.css";
 import "./call/his-voice.css";
+import "./note/receipt.css";
 import "./ui/hand.css";
 import "./broken.css";
 
