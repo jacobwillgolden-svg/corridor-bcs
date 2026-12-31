@@ -235,7 +235,7 @@
 .note-names {
   position: absolute;
   left: 818px;
-  top: 920px;
+  top: 938px; /* Clear of the rate. */
   display: flex;
   justify-content: space-between;
   gap: calc(8px / var(--scale, 1));
@@ -341,7 +341,6 @@
   }
 
   .note-names {
-    top: 938px;
     font-size: calc(10.5px / var(--scale, 1));
   }
 
