@@ -6,8 +6,10 @@ export type PcmPlayer = {
   all: () => void;
   flush: () => void;
   stop: () => void;
-  /** Quiet at once, with his place kept. What is pushed meanwhile waits too. */
-  hold: () => void;
+  /** Quiet at once, with his place kept. What is pushed meanwhile waits too. `greeting`: only what comes before the first flush is held, and it
+   *  goes back to its start. */
+  hold: (greeting?: boolean) => void;
+  waits: () => boolean;
   /** On from the start of the phrase he was in. */
   carryOn: () => void;
   /** Quieter, while it's found out who spoke over him. */
@@ -84,6 +86,8 @@ export function pcmPlayer(context: AudioContext, rate: number): PcmPlayer {
   let said: { samples: Int16Array; startAt: number }[] = []; // What is playing or to come, and the last second before it.
   let waiting: Int16Array[] | null = null; // While he is held.
   let held = 0; // Seconds he still had to say then.
+  let first = true; // It is his greeting, and all of it is kept.
+  let again = false; // It will begin again.
   let early: Int16Array[] = []; // Here, but not enough yet to begin.
   let cushion = CUSHION;
   let inLine = false; // Some of his line has been put in the queue, and not all of it is here.
@@ -152,7 +156,7 @@ export function pcmPlayer(context: AudioContext, rate: number): PcmPlayer {
     source.start(startAt);
     next = startAt + buffer.duration;
     const recent = context.currentTime - 2 * BACK_SECONDS;
-    said = said.filter((part) => part.startAt + part.samples.length / rate > recent);
+    said = said.filter((part) => first || part.startAt + part.samples.length / rate > recent);
     said.push({ samples, startAt });
     past = past.filter((part) => part.to > recent);
     past.push({ loud: loudness(samples), from: startAt, to: next });
@@ -210,12 +214,13 @@ export function pcmPlayer(context: AudioContext, rate: number): PcmPlayer {
     said = [];
     early = [];
     waiting = null;
-    inLine = false;
+    inLine = first = again = false;
     setVolume(1, false);
   }
 
-  function hold() {
-    if (waiting) return;
+  function hold(greeting = false) {
+    if (waiting || (greeting && !(first && playing()))) return;
+    again = greeting;
     const heardTo = context.currentTime - (context.outputLatency || 0); // The speaker is a little behind.
     const all = new Int16Array(said.reduce((sum, part) => sum + part.samples.length, 0));
     let length = 0;
@@ -225,10 +230,11 @@ export function pcmPlayer(context: AudioContext, rate: number): PcmPlayer {
       if (startAt < heardTo) at = length + Math.min(samples.length, Math.floor((heardTo - startAt) * rate));
       length += samples.length;
     }
+    if (greeting) at = 0;
     held = (length - at) / rate + seconds(early);
     waiting = [...(at < length ? [all.slice(phraseStart(all, at, rate))] : []), ...early.splice(0)];
-    setVolume(0, true);
-    silence(context.currentTime + 5 * FADE_SECONDS);
+    setVolume(0, !greeting);
+    silence(greeting ? 0 : context.currentTime + 5 * FADE_SECONDS);
     said = [];
   }
 
@@ -236,6 +242,7 @@ export function pcmPlayer(context: AudioContext, rate: number): PcmPlayer {
     if (!waiting) return;
     const parts = waiting;
     waiting = null;
+    again = false;
     setVolume(1, false);
     parts.forEach(play);
     notifyIdle();
@@ -247,6 +254,7 @@ export function pcmPlayer(context: AudioContext, rate: number): PcmPlayer {
     flush,
     stop: flush,
     hold,
+    waits: () => again,
     carryOn,
     duck: (on) => {
       if (!waiting) setVolume(on ? DUCKED : 1, true);

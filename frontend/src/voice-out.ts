@@ -7,8 +7,11 @@ export type VoiceOut = {
   /** Run this once everything before it has been heard, such as showing the next caption. */
   then: (act: () => void) => void;
   flush: () => void;
-  /** Quiet at once, with his place kept, until he carries on or is flushed. */
-  hold: () => void;
+  /** Quiet at once, with his place kept, until he carries on or is flushed. `greeting`: that one goes back to its first word, and no other
+   *  line is held. */
+  hold: (greeting?: boolean) => void;
+  /** His greeting is back at its first word. */
+  waits: () => boolean;
   carryOn: () => void;
   /** Quieter, while it's found out who spoke over him. */
   duck: (on: boolean) => void;
@@ -73,7 +76,7 @@ export function voiceOut(context: AudioContext, rate: number): VoiceOut {
   };
 
   return {
-    ...player, // hold, duck, holes, level and levelAt are his own.
+    ...player, // hold, waits, duck, holes, level and levelAt are his own.
     pcm: add,
     line: add,
     then: add,

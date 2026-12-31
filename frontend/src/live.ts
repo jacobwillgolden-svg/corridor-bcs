@@ -3,7 +3,7 @@ import { Line, warmLine, type LineState } from "./line";
 import { hisEcho } from "./over-him";
 import { brought, line, trips } from "./ui/room";
 import { voiceOut } from "./voice-out";
-import { callRecord, deviceOf, type CallRecord } from "./call-record";
+import { callRecord, type CallRecord } from "./call-record";
 import { ears, type Ears } from "./listen/ears";
 import { nearVoice, SOFT } from "./listen/near";
 import { overHim } from "./listen/over";
@@ -34,6 +34,8 @@ export type CallEvents = {
   noVoice: (back: string) => void;
   /** The browser holds his voice back. Some phones do after the question about the microphone, until the next touch. */
   heldBack: (on: boolean) => void;
+  /** They have finished speaking, and not over his voice. */
+  spoke: () => void;
   /** He couldn't make out what was said. `noisy`: because it's loud around the caller. */
   lost: (noisy: boolean) => void;
   /** A yes is kept until he has finished, or it wouldn't count. `typed`: otherwise it was said, over his last words. */
@@ -88,6 +90,7 @@ const HOLD_MS = 6_000; // No answer on who has the floor, so he goes on.
 const LONGEST_FRAMES = Math.round(18_000 / FRAME_MS); // A little under the 20 seconds the server takes.
 const SETTLE_MS = 400; // A phone moves the sound over when the microphone opens, and what plays meanwhile is lost.
 const HELD_BACK_MS = 1_000; // He should be heard by now.
+const TOUCHES = ["pointerdown", "touchend", "keydown"]; // For some browsers a finger counts only once it is lifted.
 const ASK_MS = 10_000; // Nobody answered the question about the microphone, so he picks up without it.
 const READY_MS = 20_000;
 const PING_MS = 4_000;
@@ -153,7 +156,6 @@ export function startCall(events: CallEvents, talk = true): Call {
   let holding = 0;
   let talking = false; // The caller, by the microphone.
   const record = callRecord(() => performance.now() / 1000, (line) => send({ type: "record", ...line }));
-  record.record.device = deviceOf(navigator.userAgent);
   const early: string[] = []; // Typed or tapped before he picked up.
   let pickUp = (_: null) => {}; // Without an answer about the microphone.
   let keptYes = "";
@@ -191,6 +193,7 @@ export function startCall(events: CallEvents, talk = true): Call {
     if (!awaitingPlayed || voice.busy()) return;
     awaitingPlayed = false;
     saidAll = true;
+    voice.flush(); // Nothing is left of it, and his greeting won't begin again.
     record.ends("all", 0, voice.holes());
     send({ type: "played", n: turn });
     sayYes();
@@ -238,11 +241,11 @@ export function startCall(events: CallEvents, talk = true): Call {
     voice.carryOn();
   }
 
-  function cutHimOff() {
+  function cutHimOff(how: "typed" | "cut" = "typed") {
     letGo();
     forgetYes();
     if (!speaking && !voice.busy() && !awaitingPlayed) return;
-    record.ends("typed", voice.rest(), voice.holes());
+    record.ends(how, voice.rest(), voice.holes());
     voice.flush();
     awaitingPlayed = false;
     deaf = true;
@@ -260,13 +263,14 @@ export function startCall(events: CallEvents, talk = true): Call {
   // A phone stops a page's sound for a call or an alarm, and leaves it stopped.
   const soundAgain = () => {
     if (restarting) return;
-    if (sound.state === "running") heard();
+    if (sound.state === "running") runs();
     else if (!over && !document.hidden) void sound.resume().catch(() => undefined);
     if (micSound && micSound.state !== "running" && !over && !document.hidden) void micSound.resume().catch(() => undefined);
   };
   const soundChanged = () => {
     record.sound(sound.state);
     soundAgain();
+    silenced();
   };
 
   /** Starts it, and again whenever the phone has stopped it. */
@@ -292,17 +296,21 @@ export function startCall(events: CallEvents, talk = true): Call {
     still = [0, 0];
     restarting = true;
     record.stuck();
+    voice.hold(true);
     const all = micSound ? [sound, micSound] : [sound];
     const stopped = Promise.all(all.map((one) => one.suspend().catch(() => undefined)));
     void Promise.race([stopped, new Promise((done) => window.setTimeout(done, STOPS_MS))]).then(() => {
       restarting = false;
-      if (!over) for (const one of all) void one.resume().catch(() => undefined);
+      if (over) return;
+      for (const one of all) void one.resume().catch(() => undefined);
+      soundAgain(); // Some never say that it runs again.
+      silenced();
     });
   }, PULSE_MS);
 
   let heldBack = 0;
   const speaks = () => {
-    if (heldBack || sound.state === "running") return;
+    if (heldBack || (sound.state === "running" && !voice.waits())) return;
     heldBack = window.setTimeout(() => events.heldBack(true), HELD_BACK_MS);
   };
   const heard = () => {
@@ -311,9 +319,29 @@ export function startCall(events: CallEvents, talk = true): Call {
     heldBack = 0;
     events.heldBack(false);
   };
+  /** Nobody hears him now. His greeting begins again when somebody can. A read-back never does: it counts by what was heard of it. */
+  const silenced = () => {
+    if ((sound.state === "running" && !voice.waits()) || !voice.busy()) return;
+    voice.hold(true);
+    speaks();
+  };
+  /** It says so. His greeting waits until the clock has moved for a while: what plays as a phone moves the sound over is lost. */
+  let steady = 0;
+  const runs = () => {
+    if (!voice.waits()) return heard();
+    if (steady) return;
+    const at = sound.currentTime;
+    steady = window.setTimeout(() => {
+      steady = 0;
+      if (over || sound.state !== "running") return;
+      if (sound.currentTime === at) return runs();
+      heard();
+      voice.carryOn();
+    }, SETTLE_MS);
+  };
   sound.addEventListener("statechange", soundChanged);
   document.addEventListener("visibilitychange", soundAgain);
-  document.addEventListener("pointerdown", soundAgain); // Some phones give it back only to a touch.
+  for (const touch of TOUCHES) document.addEventListener(touch, soundAgain); // Some phones give it back only to a touch.
 
   // The line can be gone after a while in the background, and still look open.
   let checking = 0;
@@ -340,13 +368,14 @@ export function startCall(events: CallEvents, talk = true): Call {
     if (over) return;
     over = true;
     document.removeEventListener("visibilitychange", soundAgain);
-    document.removeEventListener("pointerdown", soundAgain);
+    for (const touch of TOUCHES) document.removeEventListener(touch, soundAgain);
     document.removeEventListener("visibilitychange", stayAwake);
     document.removeEventListener("visibilitychange", lineThere);
     window.clearTimeout(checking);
     window.clearTimeout(holding);
     window.clearTimeout(passing);
     window.clearTimeout(heldBack);
+    window.clearTimeout(steady);
     void awake?.release().catch(() => undefined);
     sound.removeEventListener("statechange", soundChanged);
     window.clearTimeout(giveUp);
@@ -489,7 +518,7 @@ export function startCall(events: CallEvents, talk = true): Call {
         if (said.state !== "listening") break;
         spoke = false; // It was a noise, or he has finished.
         if (!asked) askedAt = 0;
-        if (sound.state !== "running") {
+        if (sound.state !== "running" || voice.waits()) {
           // The phone stopped the sound, and the server stopped waiting for it. What's left of it isn't an answer now.
           letGo();
           record.ends("sound stopped", voice.rest(), voice.holes());
@@ -523,7 +552,7 @@ export function startCall(events: CallEvents, talk = true): Call {
           record.came(samples.length / OUT_RATE);
           voice.pcm(samples);
         }
-        speaks();
+        silenced();
         return;
       }
       let said: unknown;
@@ -656,6 +685,7 @@ export function startCall(events: CallEvents, talk = true): Call {
       else if (hisToo) overHimEnds(0);
       else {
         if (keptYes) [askedAt, asked] = [performance.now(), 0];
+        else events.spoke();
         send({ type: "speech_end", ...(near.noisy() ? { noisy: true } : {}) });
       }
       tooLong = held && sentFrames >= LONGEST_FRAMES;
@@ -669,7 +699,7 @@ export function startCall(events: CallEvents, talk = true): Call {
 
     const heard = (ear = ears(({ pcm, level, his }, known) => {
       const sure = known?.sure;
-      const hisTurn = voice.busy() || (speaking && !saidAll); // Between two sentences there's nothing to play, but it's still his turn.
+      const hisTurn = !voice.waits() && (voice.busy() || (speaking && !saidAll)); // Between two sentences there's nothing to play, but it's still his turn.
       frameAt = performance.now();
       const limit = echo.frame(near.voice(level, sure), his, talking);
       const loud = near.frame({ level, sure, anybody: known?.anybody, talking, his: limit, lingers: echo.lingers(), over: voice.busy() && !keptYes ? new Int16Array(pcm) : undefined }); // After a yes a short "stop" mustn't pass for a breath.
@@ -710,6 +740,10 @@ export function startCall(events: CallEvents, talk = true): Call {
           if (overHis) since = earlier(lately.length - lately.findIndex((frame) => frame.loud));
         }
         window.clearTimeout(holding); // They go on before it's known what they said first.
+        if (voice.waits()) {
+          cutHimOff("cut"); // They were first. A greeting after that would talk over his answer.
+          saidAll = true;
+        }
         talking = true;
         sounds += 1;
         words = false;

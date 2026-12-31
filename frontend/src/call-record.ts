@@ -40,7 +40,7 @@ export type LineRecord = {
 };
 
 export type CallRecord = {
-  /** Such as "iPhone, Safari 26.1". */
+  /** Such as "iPhone, Safari 26.1". Empty until the call is over (device.ts). */
   device: string;
   /** Of the microphone, once it's open: samples a second. */
   mic: number;
@@ -50,15 +50,6 @@ export type CallRecord = {
 };
 
 const round = (value: number, by = 100) => Math.round(value * by) / by;
-
-export function deviceOf(agent: string): string {
-  const [, kind, version] = /\((iPhone|iPad)[^)]*? OS (\d+_\d+)/.exec(agent) ?? [];
-  const safari = /Version\/([\d.]+)/.exec(agent)?.[1];
-  if (kind && Number.parseInt(safari ?? "0") >= 26) return `${kind}, Safari ${safari}`; // From there on it always says iOS 18.
-  if (kind) return `${kind}, iOS ${version.replace("_", ".")}, Safari ${safari ?? "?"}`;
-  const [, android] = /Android (\d+)/.exec(agent) ?? [];
-  return android ? `Android ${android}` : /Mac OS X/.test(agent) ? "Mac" : /Windows/.test(agent) ? "Windows" : "a computer";
-}
 
 /** `now` in seconds. `done` gets each line as soon as it has ended, so that a call that breaks off is still on record. */
 export function callRecord(now: () => number, done: (line: LineRecord) => void) {

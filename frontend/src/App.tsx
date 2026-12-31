@@ -6,8 +6,10 @@ import { HisVoice } from "./call/HisVoice";
 import { LastDecision } from "./call/LastDecision";
 import { QuoteCard, type QuoteState } from "./call/QuoteCard";
 import { Wallet } from "./call/Wallet";
+import { unheardWords, type Unheard } from "./call/unheard";
 import { Waveform, type WaveHandle } from "./call/Waveform";
 import type { CallRecord } from "./call-record";
+import { deviceOf } from "./device";
 import { countryFromName } from "./countries";
 import {
   balancesFromTool, coins, decisionFromStop, decisionFromTool, isStranger, isSwap, money, offerFromTool, quoteFromTool, readyFromTool, receiptFromTool,
@@ -167,7 +169,9 @@ type QuoteLife = "live" | "sent" | "expired";
 const KEPT: Notice = { text: "He'll take your yes when he has read it all out.", next: "" };
 const AWAY: Notice = { text: "Your connection is weak, and he can't be reached just now.", next: "The call goes on by itself, from where it was." };
 const MIC_STOPPED: Notice = { text: "Your microphone stopped.", next: "Type your lines, or turn it on again.", micAgain: true };
-const HELD_BACK: Notice = { text: "Your browser is holding his voice back.", next: "Tap anywhere to hear him." };
+const HELD_BACK: Notice = { text: "Tap for sound.", next: "Your browser is holding his voice back." };
+/** Under every other notice: these come and go by themselves. */
+const UNHEARD = { working: { text: "Still working out what you said.", next: "" }, missed: { text: "I didn't catch that.", next: "Say it again, or type it." } } satisfies Record<string, Notice>;
 
 export default function App() {
   const callRef = useRef<Call | null>(null);
@@ -209,6 +213,8 @@ export default function App() {
   const [bank, setBank] = useState(false);
   const [offered, setOffered] = useState(false);
   const [quoteLife, setQuoteLife] = useState<QuoteLife>("live");
+  const [unheard, setUnheard] = useState<Unheard>("");
+  const [words] = useState(() => unheardWords(setUnheard));
   const [receipt, setReceipt] = useState<Receipt | null>(null); // Of the last transfer.
   const [gates, setGates] = useState<Gates>(SHUT);
   const [draft, setDraft] = useState("");
@@ -345,6 +351,7 @@ export default function App() {
     setMode(null);
     setMicOn(false);
     setMicAsked(false);
+    words.over();
     setTapped([]);
     setYesWaits(false);
     taken.current = [];
@@ -386,8 +393,12 @@ export default function App() {
           },
           noVoice: (back) => setNotice((now) => (now?.micAgain ? now : noVoiceNotice(back))),
           heldBack: (on) => passes(HELD_BACK, on),
-          lost: (noisy) => setNotice(lostNotice(noisy)),
-          record: setHisVoice,
+          spoke: words.spoke,
+          lost: (noisy) => {
+            words.over();
+            setNotice(lostNotice(noisy));
+          },
+          record: (record) => setHisVoice({ ...record, device: deviceOf(navigator.userAgent) }),
           kept: (on, typed) => {
             setYesWaits(on);
             if (on && !typed) return;
@@ -395,6 +406,7 @@ export default function App() {
             passes(KEPT, on);
           },
           you: (text) => {
+            words.over();
             taken.current.push(text);
             setOffered(false);
             setNotice((now) => (now?.typeInstead ? null : now?.brief ? { ...now, read: true } : now));
@@ -406,6 +418,7 @@ export default function App() {
             setGates((now) => afterWords(now, text));
           },
           agent: (text) => {
+            words.over();
             unanswered.current = false;
             window.setTimeout(called, ALL_SAID_MS, false);
             const goesOn = !freshTurn.current; // One answer, shown a sentence at a time as he says it.
@@ -419,7 +432,10 @@ export default function App() {
               return [...prev.slice(0, -1), { ...last, text: `${last.text} ${text}` }];
             });
           },
-          state: setCallState,
+          state: (state) => {
+            setCallState(state);
+            words.state(state);
+          },
           turn: () => {
             freshTurn.current = true;
             notSaid.current = false;
@@ -507,6 +523,7 @@ export default function App() {
             noteRef.current?.set({ voice: level });
           },
           ended: (why, spoke) => {
+            words.over();
             called(false);
             callRef.current = null;
             turned.current = performance.now();
@@ -552,6 +569,7 @@ export default function App() {
 
   /** Until he has picked up it waits, and he picks up for it. */
   function say(line: string, tap: boolean) {
+    words.over();
     callRef.current?.sendText(line);
     if (tap && !A_YES.test(line)) setTapped((before) => [...before, line]);
   }
@@ -594,7 +612,8 @@ export default function App() {
   }
 
   const closedToday = !onCall && (hours.closed === "site" || hours.closed === "visitor") ? closedNotice(hours.closed, hours.opens) : null;
-  const shown = notice ?? closedToday;
+  const told = notice ?? closedToday;
+  const shown = onCall && unheard && (!told || told.read) ? UNHEARD[unheard] as Notice : told;
   const noticeBox = shown && !(onCall && shown.read) ? (
     <div className="notice">
       <p>{shown.text}</p>
@@ -696,7 +715,7 @@ export default function App() {
             <div className="call-top">
               <Waveform ref={waveRef} />
               <p className={`state state-${callState}`}>{STATE_WORDS[callState]}</p>
-              <p className="live">{mode ? LINES[mode] : "Calling"}{shown?.read && shown.brief?.trim() ? <span className="brief"> · {shown.brief}</span> : null}</p>
+              <p className="live">{mode ? LINES[mode] : "Calling"}{told?.read && told.brief?.trim() ? <span className="brief"> · {told.brief}</span> : null}</p>
               <button type="button" className="end" onClick={endCall}>
                 End call
               </button>
