@@ -148,6 +148,26 @@ inBrowser("with less motion wanted the cash register shows the sum at once", asy
   await rings(page, { sum: "$20", drawer: "20-6" });
 });
 
+inBrowser("the globe turns to the country that the money goes to, and a pin marks it", async (open) => {
+  const page = await inTheHall(open, { size: "laptop" });
+  const globe = () => {
+    const pin = document.querySelector<HTMLElement>(".globe-pin"), canvas = document.querySelector<HTMLCanvasElement>(".globe canvas");
+    const drawn = !!canvas?.width && canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] > 200;
+    return { drawn, pin: pin?.classList.contains("here") ? `${pin.style.left} ${pin.style.top}` : "" };
+  };
+  await says(page, part(1));
+  await settles(page, () => { const canvas = document.querySelector<HTMLCanvasElement>(".globe canvas"); return canvas && canvas.width > 0 && canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] > 200 ? "" : "the globe isn't drawn"; });
+  assert.equal((await page.evaluate(globe)).pin, "", "no pin before there is a country");
+  const pinned = () => settles(page, () => (document.querySelector(".globe-pin.here") ? "" : "there is no pin"));
+  await says(page, [COLOMBIA]);
+  await pinned();
+  const first = (await page.evaluate(globe)).pin;
+  await says(page, [{ ...QUOTED, result: { ...(QUOTED.result as object), destination_name: "Japan", receive_currency: "JPY", rate: 155, receive_amount: 387_500 } }]);
+  await settles(page, () => (document.querySelector(".globe-pin.here") ? "the pin is still in the old country" : ""));
+  await pinned();
+  assert.notEqual((await page.evaluate(globe)).pin, first);
+});
+
 inBrowser("a phone has the money on the counter, and fetches neither the cash register nor the globe", async (open) => {
   const page = await inTheHall(open);
   await says(page, [...part(1), ...part(2)]);

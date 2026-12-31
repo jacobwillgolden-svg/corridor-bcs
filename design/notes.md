@@ -12,7 +12,7 @@ A free picture doesn't settle whether money may be shown. So the page keeps to t
 - nothing of ours printed on a note, and nothing changed in it;
 - beside them stands "Simulated money. Historic notes, shown for the currency, not their value."
 
-A country without a note that is clearly allowed gets the page's own paper with the sum on it.
+A country without a note that is clearly allowed gets a banker's draft with the sum on it: our own drawing, and beside it stands "made up".
 
 | File | Country | Note | Year | Who made the scan | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -38,3 +38,9 @@ A country without a note that is clearly allowed gets the page's own paper with 
 | chf-100-2nd-series-front | Switzerland | 100 francs, 2nd series | this one signed 1947 | the Swiss National Bank, which gave Commons the picture | [Commons](https://commons.wikimedia.org/wiki/File:CHF100_2_front_horizontal.jpg) |
 | uah-100hryvnia-1918-front | Ukraine | 100 hryvnia, People's Republic | 1918 | a scan put on Commons by user Transcan; the page doesn't name the maker outright. Design: Heorhii Narbut | [Commons](https://commons.wikimedia.org/wiki/File:Ukrainian_100_hryvnia's_note_of_the_People's_repub.jlic_of_Ukraine_(1918)_front_side.jpg) |
 | gbp-20pounds-1838-front | United Kingdom | 20 pounds, Bank of England, old white note | 1838 | the Bank of England, from its page on withdrawn notes | [Commons](https://commons.wikimedia.org/wiki/File:20_BoE_issue_I456A.jpg) |
+
+## The other things on the counter
+
+The cash register is our own design, after the look of brass registers of about 1900 to 1910, with no maker's name on it. The map on the globe is
+drawn from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain, without names and with all borders alike. One thing differs from
+its default: Crimea belongs to Ukraine, as in United Nations General Assembly resolution 68/262.

@@ -10,6 +10,7 @@ import { PICTURE } from "./crop";
 import { light as lightOf, type Gates, type Light } from "./gates";
 import { Draft } from "./Draft";
 import { Folded } from "./Folded";
+import { Globe } from "./Globe";
 import { IdCard, type Customer, type Where } from "./IdCard";
 import { counted, dollarName, fan, IN_FRONT, inDrawer, OTHERS, type Note } from "./notes";
 import { Piece } from "./Piece";
@@ -122,6 +123,7 @@ export function Counter({ onCall, gates, on, card, swings, onHere }: { onCall: b
         <>
           {on ? <Money on={on} /> : null}
           <Sun light={light} on={on} />
+          {PIECES.globe && wide && (gates.known || on) ? <Globe to={on?.country ?? null} /> : null}
           {register && (gates.known || on) ? (
             <div className={`till${till ? "" : " away"}`}>
               <Register till={!on || on.kind ? "shut" : on.state === "sent" ? "paid" : "open"} sum={on && !on.kind ? on.dollars : 0} />

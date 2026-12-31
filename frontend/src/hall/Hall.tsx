@@ -10,7 +10,7 @@ import { FIRST } from "./first";
 
 const PHONES = "(max-width: 899px)";
 /** The same from the start of a call, so that the picture stays where it is when they come. */
-const WIDE = { left: PIECES.register ? WITH_TILL.left : SEEN.left, right: SEEN.right };
+const WIDE = { left: PIECES.register ? WITH_TILL.left : SEEN.left, right: PIECES.globe ? WITH_TILL.right : SEEN.right };
 
 /** The part of the hall that no words of the call cover. */
 function free(hall: DOMRect): Room {

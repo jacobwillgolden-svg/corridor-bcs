@@ -1,0 +1,29 @@
+/* The globe on the counter (Globe.tsx). The marble under its foot ends before the other country's note begins. */
+.globe .piece {
+  -webkit-mask-image: linear-gradient(#000 78%, transparent 81%);
+  mask-image: linear-gradient(#000 78%, transparent 81%);
+}
+
+.globe-pin {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3cf, #e0ab4a 45%, #7c4d12);
+  box-shadow: 1px 2px 2px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.globe-pin.here {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.12s ease-out, transform 0.28s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-pin.here {
+    transition: none;
+  }
+}

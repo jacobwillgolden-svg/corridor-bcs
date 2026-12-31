@@ -6,4 +6,6 @@ export const PIECES = {
   card: true,
   /** The brass cash register in a transfer to another country (hall/Register.tsx). Without it the dollars lie on the counter. */
   register: true,
+  /** The globe beside the tube (hall/Globe.tsx). */
+  globe: true,
 };
