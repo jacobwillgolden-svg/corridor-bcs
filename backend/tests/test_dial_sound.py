@@ -14,6 +14,7 @@ def test_what_is_not_understood_turns_it_off(written, means):
 
 def test_the_page_is_told(monkeypatch):
     page = TestClient(main.app)
+    monkeypatch.setattr(main, "DIAL_SOUND", "")
     assert page.get("/api/dial").json() == {"heard": ""}
     monkeypatch.setattr(main, "DIAL_SOUND", "computers")
     answer = page.get("/api/dial")

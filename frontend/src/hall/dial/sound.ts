@@ -28,7 +28,8 @@ const wanted = () => {
 export const heardHere = (where: string, finger: boolean) => where === "" || (where === "computers" && !finger);
 async function allowed() {
   const answer = await fetch("/api/dial");
-  const { heard = "" } = answer.ok ? ((await answer.json()) as { heard?: string }) : {};
+  if (!answer.ok) return false; // Without a clear word it stays silent.
+  const { heard = "off" } = (await answer.json()) as { heard?: string };
   return heardHere(heard, matchMedia("(pointer: coarse)").matches);
 }
 

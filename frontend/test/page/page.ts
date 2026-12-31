@@ -146,6 +146,7 @@ export function inBrowser(name: string, run: (open: (visit?: Visit) => Promise<P
           answers.clear();
           waiting.clear();
           answers.set("/api/rates/PAB", RATES);
+          answers.set("/api/dial", { heard: "" });
           for (const [path, answer] of Object.entries(api)) answers.set(path, answer);
           pauseAfter = half;
           if (until) waiting.set(half ? NOTHING : hold!, until);

@@ -249,9 +249,9 @@ inBrowser("he begins to speak while the dial runs back during a call: it ends un
   await dialled(page, "10");
 });
 
-for (const [heard, size] of [["off", "laptop"], ["computers", "phone"]] as const)
-  inBrowser(`the server can silence the dial: "${heard}" on a ${size}`, async (open) => {
-    const page = await withDial(open, size, watchesSound, { "/api/dial": { heard } });
+for (const [answer, size] of [[{ heard: "off" }, "laptop"], [{ heard: "computers" }, "phone"], [{}, "laptop"], [undefined, "laptop"]] as const)
+  inBrowser(`the dial is silent when the server says ${JSON.stringify(answer) ?? "nothing, but gives an error"}, on a ${size}`, async (open) => {
+    const page = await withDial(open, size, watchesSound, { "/api/dial": answer });
     await page.mouse.click(...(await hole(page, 2)));
     await dialled(page, "2");
     assert.deepEqual([await noises(page), (await done(page)).length, asked.filter((path) => /\/dial-.*mp3/.test(path)).length], [0, 0, 0]);
