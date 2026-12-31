@@ -979,7 +979,10 @@ def test_nobody_on_the_phone_writes_in_his_notes(call):
 
 
 def test_his_set_lines_are_few_and_the_stock_has_them(monkeypatch):
+    monkeypatch.setattr(metals, "ON", False)
     assert len(words.LINES) == len(set(words.LINES)) <= 17 and currencies.lines() == words.LINES
+    monkeypatch.setattr(metals, "ON", True)
+    assert not set(currencies.lines()) & set(metals.lines()) and set(currencies.lines()) | set(metals.lines()) >= set(words.LINES), "each is made once"
     assert not set(words.LINES) & set(stock.LINES) or currencies.lines()
     monkeypatch.setattr(currencies, "ON", False)
     assert currencies.lines() == ()

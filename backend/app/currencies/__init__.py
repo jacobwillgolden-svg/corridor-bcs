@@ -230,11 +230,12 @@ def says_it_too(line: str, prepared: Any) -> bool:
 
 
 def lines() -> tuple[str, ...]:
-    """His fixed ones, to be recorded."""
+    """His fixed ones, to be recorded. "Done. It's on your account." belongs to gold too, and is made once."""
     if not ON:
         return ()
+    from app import metals
     from app.currencies import words
 
-    return words.LINES
+    return tuple(line for line in words.LINES if line not in metals.lines())
 
 
