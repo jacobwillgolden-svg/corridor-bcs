@@ -222,6 +222,33 @@ inBrowser("when the call's clock stands still, the dial's own is asleep, so that
   assert.equal(await page.evaluate(() => (window as any).dials), "suspended");
 });
 
+inBrowser("he begins to speak while the dial runs back during a call: it ends under his first word", async (open) => {
+  const page = await withDial(open, "laptop");
+  await page.click(".start-row .primary");
+  await dialled(page, "1");
+  await settles(page, () => ((window as any).desk.line?.onmessage ? "" : "the page hasn't called the server"), undefined, 5);
+  await says(page, [{ ...READY, mic: false, closed: "off" }]);
+  await pause(2300);
+  await page.evaluate(() => {
+    const w = window as any, start = AudioBufferSourceNode.prototype.start;
+    w.dial = new Set();
+    AudioBufferSourceNode.prototype.start = function (...rest) {
+      if (/\/dial-/.test(new Error().stack ?? "")) {
+        w.dial.add(this);
+        this.addEventListener("ended", () => w.dial.delete(this));
+      }
+      return start.apply(this, rest as []);
+    };
+  });
+  await page.mouse.click(...(await hole(page, 0, 0, ".hall-call")));
+  await settles(page, () => ((window as any).dial.size > 15 ? "" : "the dial doesn't run back"), undefined, 5);
+  await says(page, [{ type: "agent", text: "Payments desk." }, { type: "state", state: "speaking" }]);
+  await page.evaluate(() => (window as any).desk.speaks(3));
+  await pause(350); // His voice begins within a moment, and nine clicks were still to come.
+  assert.equal(await page.evaluate(() => (window as any).dial.size), 0, "it clicks on under his words");
+  await dialled(page, "10");
+});
+
 for (const [heard, size] of [["off", "laptop"], ["computers", "phone"]] as const)
   inBrowser(`the server can silence the dial: "${heard}" on a ${size}`, async (open) => {
     const page = await withDial(open, size, watchesSound, { "/api/dial": { heard } });

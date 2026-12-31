@@ -525,7 +525,10 @@ export default function App() {
           // 25 and 60 times a second, so past React, or the whole page would be drawn again each time.
           micLevel: (level) => waveRef.current?.mic(level),
           voiceLevel: (level) => {
-            if (level > 0.01) heardAt.current = performance.now();
+            if (level > 0.01) {
+              if (performance.now() - heardAt.current >= 300) quiet.hush(); // He begins: what still sounds of the dial ends.
+              heardAt.current = performance.now();
+            }
             waveRef.current?.voice(level);
             noteRef.current?.set({ voice: level });
           },

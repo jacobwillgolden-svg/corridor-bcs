@@ -31,6 +31,7 @@ export const quiet = Object.assign(() => mic || speaks() || performance.now() < 
   },
   calling: () => calling,
   lent: () => lent,
+  hush,
   mic(open: boolean) {
     mic = open;
     if (open) hush();
