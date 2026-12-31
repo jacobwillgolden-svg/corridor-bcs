@@ -7,6 +7,8 @@ export const PICTURE = { width: 1920, height: 1080 };
 export const SEEN = { left: 790, right: 1776, top: 222, bottom: 966 };
 /** How far down the customer card reaches on a phone, before there's any money. */
 export const CARD_ENDS = 1036;
+/** On a phone the names of the notes are larger beside the picture, so they end further down. */
+export const PHONE_ENDS = 984;
 /** With the cash register on the left and the globe on the right. */
 export const WITH_TILL = { left: 655, right: 1850 };
 

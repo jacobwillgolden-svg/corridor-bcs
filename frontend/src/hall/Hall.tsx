@@ -4,12 +4,14 @@ import { Still, useScene } from "../ui/Scene";
 import type { Clocks } from "./Clocks";
 import type { Card, Counter, OnCounter } from "./Counter";
 import { PIECES } from "../pieces";
-import { CARD_ENDS, crop, PHONE, PICTURE, SEEN, WITH_TILL, type Room } from "./crop";
+import { CARD_ENDS, crop, PHONE, PHONE_ENDS, PICTURE, SEEN, WITH_TILL, type Room } from "./crop";
 import type { Gates } from "./gates";
 import { FIRST } from "./first";
 
-const PHONES = "(max-width: 899px)";
-/** The same from the start of a call, so that the picture stays where it is when they come. */
+const PHONES = "(max-width: 899px)", ROOMY = "(min-width: 1200px)";
+/** Without the register and the globe. The customer's card reaches further to the right than the money. */
+const CARD_WHOLE = { left: SEEN.left, right: WITH_TILL.right };
+/** With them. The same from the start of a call, so that the picture stays where it is when they come. */
 const WIDE = { left: PIECES.register ? WITH_TILL.left : SEEN.left, right: PIECES.globe ? WITH_TILL.right : SEEN.right };
 
 /** The part of the hall that no words of the call cover. */
@@ -66,7 +68,7 @@ export function Hall({ onCall, gates, on, card, swings, onClocks }: { onCall: bo
     if (!onCall || !box) return;
     const place = () => {
       const seen = box.getBoundingClientRect(), phone = window.matchMedia(PHONES).matches;
-      const { scale, x, y } = crop(seen, free(seen), phone, document.querySelector(".folded") ? 0 : undefined, phone && lone ? CARD_ENDS : undefined, phone ? undefined : WIDE); // The whole tube, while the capsule goes.
+      const { scale, x, y } = crop(seen, free(seen), phone, document.querySelector(".folded") ? 0 : undefined, phone ? (lone ? CARD_ENDS : PHONE_ENDS) : undefined, phone ? undefined : window.matchMedia(ROOMY).matches ? WIDE : CARD_WHOLE); // The whole tube, while the capsule goes.
       if (picture.current) picture.current.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
       box.style.setProperty("--scale", `${scale}`);
       box.style.setProperty("--ends", `${y + PICTURE.height * scale}px`);
