@@ -1,0 +1,256 @@
+/* Gold and silver on the counter. What moves by script is in Scale.tsx, and curves and lengths come from scene/time.ts. The measure is the hall's picture, 1920 by 1080. */
+
+.metal-box,
+.m-counter {
+  position: absolute;
+  inset: 0;
+}
+
+.metal-box {
+  pointer-events: none;
+}
+
+.metal-box.leaves {
+  opacity: 0;
+  transition: opacity 0.5s ease-in;
+}
+
+.metal-box.at-once {
+  transition-duration: var(--as-quick-ms, 0.24s);
+}
+
+.m-counter {
+  isolation: isolate; /* What stands in front of what is settled in here. */
+}
+
+.m-counter > *,
+.m-place > *,
+.m-thing > *,
+.m-thing img {
+  position: absolute;
+}
+
+.m-balance,
+.m-place {
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.m-balance {
+  z-index: 2;
+  will-change: transform;
+}
+
+.m-dollars {
+  z-index: 1;
+}
+
+.m-gone {
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.m-beam,
+.m-pan {
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  will-change: transform;
+}
+
+.m-thing {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.m-thing img {
+  max-width: none;
+  opacity: 0;
+}
+
+/* Drawn, until the renders bring their own. Everything on the marble has one. */
+.m-foot-shade,
+.m-pan-shade,
+.m-under {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(2, 5, 3, 0.86), rgba(2, 5, 3, 0.62) 52%, rgba(2, 5, 3, 0.2) 80%, transparent);
+}
+
+.m-foot-shade {
+  left: 942px;
+  top: 786px;
+  width: 218px;
+  height: 100px;
+}
+
+.m-pan-shade {
+  top: 790px;
+  width: 204px;
+  height: 78px;
+  opacity: 0.62;
+}
+
+.m-pan-shade.left {
+  left: 792px;
+}
+
+.m-pan-shade.right {
+  left: 1097px;
+}
+
+.m-behind :is(.m-foot-shade, .m-pan-shade) {
+  translate: 14px 13px;
+}
+
+/* ---------- Dollars ---------- */
+
+.m-dollars > div:not(.m-under) {
+  position: absolute;
+  transform-origin: 1614px 796px;
+}
+
+.m-under {
+  position: absolute;
+  left: 1432px;
+  top: 758px;
+  width: 366px;
+  height: 96px;
+  opacity: 0.8;
+}
+
+.m-dollars {
+  left: 0;
+  top: 0;
+  animation: m-dealt var(--as-paper-ms, 0.6s) var(--as-paper, var(--out)) backwards;
+  transition: transform 0.8s var(--as-wood, var(--ease)), opacity 0.45s ease-in 0.25s;
+}
+
+@keyframes m-dealt {
+  from {
+    opacity: 0;
+    transform: translate(150px, 70px) rotate(2deg);
+  }
+}
+
+/* Over to the banker: towards the back of the counter, and in behind the telephone. */
+.m-dollars.paid {
+  opacity: 0;
+  transform: translate(-190px, -96px) scale(0.93);
+}
+
+/* ---------- The light ---------- */
+
+/* As hall/hall.css has it for what lies flat: a window on to the same things in the sun. */
+.m-sun {
+  --walk: cubic-bezier(0.5, 0, 0.2, 1);
+  position: absolute;
+  overflow: hidden;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  opacity: 0;
+  transition: transform 1.9s var(--walk), opacity 0.7s ease-in 0.9s;
+}
+
+.m-sun.here {
+  opacity: 1;
+  transition: transform 1.9s var(--walk), opacity 0.8s ease-out 0.2s;
+}
+
+.m-behind {
+  position: absolute;
+  width: 1920px;
+  height: 1080px;
+  transition: transform 1.9s var(--walk);
+}
+
+[data-shot="sent"] :is(.m-sun, .m-behind) {
+  transition-delay: 0.7s, 1s;
+}
+
+/* What they get for their metal lies in the pan, and the light goes there. */
+.sun.m-sold {
+  opacity: 0;
+  transform: translateX(var(--home)) !important;
+}
+
+.sun.m-sold .sun-behind {
+  transform: translateX(calc(-1 * var(--home))) !important;
+}
+
+.sun.m-sold:has(~ .sun.m-sold ~ .sun.m-sold) {
+  opacity: 1;
+}
+
+/* ---------- Words ---------- */
+
+.m-rate {
+  font-size: 41px;
+}
+
+.m-names span {
+  position: absolute;
+  padding: 0 calc(5px / var(--scale, 1) / var(--lean, 1));
+  border-radius: calc(4px / var(--scale, 1) / var(--lean, 1));
+  background: rgba(6, 12, 9, 0.72);
+  font-size: calc(12.5px / var(--scale, 1) / var(--lean, 1));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: #ffe9c4;
+  transform: translateX(-50%);
+}
+
+.m-names span:empty {
+  display: none;
+}
+
+.m-names {
+  position: absolute;
+  left: 0;
+}
+
+.hall[data-notes] > .simulated:not(.m-simulated) {
+  display: none;
+}
+
+/* ---------- The slip ---------- */
+
+.metal-held {
+  grid-template-columns: auto 1fr;
+}
+
+.wallet + .metal-held {
+  margin-top: 2px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.metal-worth {
+  color: var(--muted);
+}
+
+/* ---------- A phone ---------- */
+
+@media (max-width: 899px) {
+  .hall-picture {
+    transition: transform 0.6s var(--out), translate 0.9s var(--walk, cubic-bezier(0.5, 0, 0.2, 1)), scale 0.9s var(--walk, cubic-bezier(0.5, 0, 0.2, 1));
+  }
+
+  .hall[data-metal] .hall-call::after {
+    inset-block-start: calc(var(--metal-ends, var(--ends, 100%)) - 34px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metal-box *,
+  .hall-picture {
+    animation: none !important;
+    transition: none !important;
+  }
+}

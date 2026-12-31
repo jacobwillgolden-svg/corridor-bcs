@@ -129,6 +129,9 @@ def heard(session: CallSession) -> dict[str, Any] | None:
     return page.weighing(session.policy)
 
 
+NOTHING_YET = {"type": "metal", "doing": "nothing"}  # The first word a page hears of it: gold and silver are traded here, and the balance is empty.
+
+
 def on_page(name: str, result: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     if not ON:
         return event

@@ -718,7 +718,9 @@ def test_each_gate_has_an_event_of_its_own(call):
     for line in ("buy 10 grams of gold", "yes", "buy 30 grams of gold"):
         one.says(line)
     known, ready, done, over = _events(one)
-    assert known["result"]["metals"] == {"gold": {"grams": 20.0, "amount": 20.0, "unit": "gram", "said": "20 grams"}, "silver": {"grams": 311.035, "amount": 10.0, "unit": "troy_ounce", "said": "10 troy ounces"}}
+    assert known["result"]["metals"] == {
+        "gold": {"grams": 20.0, "amount": 20.0, "unit": "gram", "said": "20 grams", "worth_usd": 2314.8}, "silver": {"grams": 311.035, "amount": 10.0, "unit": "troy_ounce", "said": "10 troy ounces", "worth_usd": 420.0},
+    }
     assert (ready["name"], done["name"], over["name"]) == ("prepare_metal", "confirm_metal", "quote_metal")
     assert ready["result"] | {"weight": None} == ready["result"] | {"weight": None, "allowed": True, "metal": "gold", "direction": "buy", "amount_usd": 1157.4, "fee_usd": 5.79, "total_usd": 1163.19, "price": {"usd": 115.74, "a": "gram"}}
     assert done["result"]["metals"]["gold"]["said"] == "30 grams" and done["result"]["balances"]["USD"] == 1836.81

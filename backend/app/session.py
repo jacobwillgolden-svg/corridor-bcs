@@ -356,6 +356,8 @@ class CallSession:
                     "opens": opens_at(),
                 }
             )
+            if metals.ON:
+                await self.transport.send_event(metals.NOTHING_YET)
             self.log.add(self.call_id, "stage", {"stage": self.policy.stage})
             self._start(self._greet())
             browser = asyncio.create_task(self._from_browser())

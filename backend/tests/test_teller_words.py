@@ -251,7 +251,7 @@ async def test_a_call_without_a_voice(words, on, line):
 
 
 def _run(*args, **settings):
-    own = {**os.environ, "PYTHONPATH": str(ROOT / "backend"), "FAKE_MODEL": "1", "GEMINI_API_KEY": "", "TELLER_WORDS": "", "AGENT_LEADS": "1", **settings}
+    own = {**os.environ, "PYTHONPATH": str(ROOT / "backend"), "FAKE_MODEL": "1", "GEMINI_API_KEY": "", "TELLER_WORDS": "", "METALS": "", "AGENT_LEADS": "1", **settings}
     done = subprocess.run([sys.executable, *args], env=own, cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     return done

@@ -137,6 +137,10 @@ const STEPS: Record<string, string> = {
   confirm_transfer: "Send it",
   get_payment_status: "Look up a payment",
   hand_off_to_human: "Hand over to a person",
+  price_metal: "Look up the price of metal",
+  quote_metal: "Weigh it and look up the price",
+  prepare_metal: "Prepare the trade",
+  confirm_metal: "Make the trade",
 };
 
 export function decisionFromTool(event: Record<string, unknown>): Decision {
@@ -151,7 +155,7 @@ export function decisionFromTool(event: Record<string, unknown>): Decision {
   const needsPerson = Boolean(result.needs_person) || name === "hand_off_to_human";
   const allowed = Boolean(result.allowed);
   const decided: DecisionKind = needsPerson ? "needs a person" : allowed ? "allowed" : "refused";
-  return { asked, decided, why, moved: name === "confirm_transfer" && allowed };
+  return { asked, decided, why, moved: /^confirm_/.test(name) && allowed };
 }
 
 export function decisionFromStop(spoken: string, why: string): Decision {

@@ -471,6 +471,7 @@ export function startCall(events: CallEvents, talk = true): Call {
         events.stage(String(said.stage ?? ""));
         break;
       case "tool":
+      case "metal": // What lies on the balance.
       case "read_out": // Only for the gates.
         events.tool(said);
         break;

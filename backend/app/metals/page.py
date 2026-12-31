@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.metals import BUY, KINDS, METALS, NAMES, TOOL, ears, weights
+from app.metals import BUY, KINDS, METALS, NAMES, TOOL, ears, prices, weights
 from app.metals.policy import NO_AMOUNT, NO_KIND, NO_METAL, NOTHING_THERE, TOO_SMALL, MetalPolicy
 from app.policy import WHO_FIRST, PolicyEngine
 
@@ -92,12 +92,17 @@ def step(name: str, result: dict[str, Any], event: dict[str, Any]) -> dict[str, 
 
 
 def _in_the_vault(held: dict[str, str]) -> dict[str, dict[str, Any]]:
-    """What they hold, for the pan or a shelf beside it."""
+    """What they hold, for the pan or a shelf beside it, and what it's worth at the price of this moment."""
     found = {}
+    codes = {name: metal for metal, name in NAMES.items()}
     for name, said in held.items():
         weighed = ears.weighed(ears.plain(said))
         weight = weights.weigh(weighed[0].number, weighed[0].unit) if weighed else 0
-        found[name] = on_the_scale(weight, weighed[0].unit) if weight else {"grams": 0.0, "amount": 0.0, "unit": "gram", "said": "none"}
+        if weight:
+            unit = weighed[0].unit
+            found[name] = on_the_scale(weight, unit) | {"worth_usd": prices.worth(weight, unit, prices.a_unit(codes[name], unit)) / 100}
+        else:
+            found[name] = {"grams": 0.0, "amount": 0.0, "unit": "gram", "said": "none", "worth_usd": 0.0}
     return found
 
 

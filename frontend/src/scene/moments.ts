@@ -36,7 +36,12 @@ export type Moment =
   | "gate-open" // A shutter hits its stop as it opens. `at`: which gate, from 0.
   | "gate-passed" // The roll goes through a gate. `at`: which one.
   | "gate-shut" // A shutter falls shut, softly.
-  | "gate-refused"; // The red shutter slams. The hardest sound in the hall.
+  | "gate-refused" // The red shutter slams. The hardest sound in the hall.
+  // The balance, while metal is traded (metals/works.ts).
+  | "metal-set" // A piece of gold or silver, or some grains, lands in the left pan.
+  | "weight-set" // A brass weight lands in the right pan. `at`: how many milligrams it has.
+  | "beam-level" // The beam has come to rest, and is level.
+  | "metal-over"; // The metal is set down on the marble, on the caller's side or the banker's.
 export type Told = { moment: Moment; at: number; strength: number };
 
 const listening = new Map<Moment | "*", Set<(told: Told) => void>>();
