@@ -2,7 +2,7 @@
 
     python tools/hall_pictures.py FOLDER
 
-FOLDER holds first-wide.jpg and first-phone.jpg, and in layers/ the call's layers as PNG, with their places in layers.json.
+FOLDER holds first-wide.jpg (2880 px wide or more) and first-phone.jpg (1290), and in layers/ the call's layers as PNG, with their places in layers.json.
 Needs Pillow 11.3 or later, which writes AVIF."""
 
 import json
@@ -29,9 +29,12 @@ def sized(picture: Image.Image, width: int) -> Image.Image:
 
 
 OUT.mkdir(exist_ok=True)
-for name, width, quality in (("first-wide", 1760, 45), ("first-phone", 720, 39)):
+for name, width, quality, large, low in (("first-wide", 1760, 45, 2880, 40), ("first-phone", 720, 33, 1290, 36)):
     first = Image.open(FROM / f"{name}.jpg").convert("RGB")
-    save(sized(first, width), name, quality, 62 if "wide" in name else 50)
+    save(sized(first, width), name, quality, 62 if "wide" in name else 44)
+    # For a screen that shows two or three dots where others show one (src/hall/first.ts).
+    sized(first, large).save(OUT / f"{name}-large.avif", quality=low, speed=2)
+    print(f"{name}-large {(OUT / f'{name}-large.avif').stat().st_size:,}")
     sized(first, 32).save(SOFT / f"soft-{name.split('-')[1]}.webp", quality=60, method=6)
 
 # In layers/ too: the clocks' pendulums. Their cases are part of the pictures, and src/hall/Clocks.tsx draws the hands.
@@ -55,6 +58,7 @@ for name in ("dollars", "rate", "pesos"):
     print(f"sun-{name:8} at {places[f'mask-{name}']['at']}", f"webp {(OUT / f'sun-{name}.webp').stat().st_size:,}")
 
 NAMES = {"capsule": "capsule-usdt"}
+UNUSED = ("pan-left-gold", "pan-left-silver", "weights-small", "capsule-gold", "capsule-silver")  # Nothing in the page shows them.
 
 
 def cut_outs(folder: str, wanted) -> None:
@@ -63,7 +67,7 @@ def cut_outs(folder: str, wanted) -> None:
     out.mkdir(exist_ok=True)
     total = 0
     for path in sorted(LAYERS.glob("*.png")):
-        if not wanted(path.stem):
+        if not wanted(path.stem) or path.stem.startswith(UNUSED):
             continue
         thing, name = Image.open(path), NAMES.get(path.stem, path.stem)
         thing.save(out / f"{name}.avif", quality=50, speed=2)
@@ -78,7 +82,7 @@ cut_outs("tube", lambda name: name.startswith(TUBE))
 cut_outs("balance", lambda name: name.startswith(BALANCE))
 # Where they go, for src/hall/Tube.tsx and Balance.tsx: other renders need no other code.
 (FRONTEND / "hall/places.json").write_text(json.dumps({
-    "at": {NAMES.get(name, name): one["at"] for name, one in sorted(places.items()) if (name.startswith(TUBE + BALANCE) or name.endswith("-right")) and not name.endswith("-sun")},
+    "at": {NAMES.get(name, name): one["at"] for name, one in sorted(places.items()) if (name.startswith(TUBE + BALANCE) or name.endswith("-right")) and not name.endswith("-sun") and not name.startswith(UNUSED)},
     "gates": [y for _, y in points["gates"]],
     "way": points["capsule_up"],  # x, y, turn, size and how much of the way is done, from the foot of the tube to its end.
     "drawn": points["capsule_waits_at"],  # Where on it the capsule was when its picture was made.
