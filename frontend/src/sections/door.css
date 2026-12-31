@@ -61,7 +61,7 @@
 
 .foot {
   position: relative;
-  background: #03050d;
+  background: #050706;
 }
 
 .door-stage {
@@ -97,7 +97,7 @@
   position: absolute;
   inset: 0;
   clip-path: inset(var(--above) var(--beside) calc((1 - var(--open)) * 7svh) round var(--round) var(--round) 0 0);
-  background: linear-gradient(#01040c, #04091a 45%);
+  background: linear-gradient(#040605, #0a120e 45%);
 }
 
 /* The picture fills the window from below, and its night goes on above it. */
@@ -120,19 +120,30 @@
   mask: linear-gradient(transparent, #000 24%);
 }
 
+/* The same picture in pieces (arch.ts), over the part of it where the blocks are. */
+.foot-scene canvas {
+  position: absolute;
+  left: 7.8125%;
+  top: 23.8095%;
+  width: 89.2857%;
+  height: 47.4206%;
+  opacity: 0;
+}
+
 .foot-scene i {
+  --near: 0; /* How near the cursor is, from 0 to 1. */
   position: absolute;
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 240, 214, 0.95), rgba(255, 164, 58, 0.5) 30%, rgba(255, 140, 40, 0.13) 62%, transparent);
+  background: radial-gradient(closest-side, rgb(var(--core) / 0.95), rgb(var(--glow) / 0.5) 30%, rgb(var(--glow) / 0.13) 62%, transparent);
   mix-blend-mode: screen;
   opacity: 0;
 }
 
 /* The light goes over from joint to joint, once, and stays on behind itself. */
 .crossed .foot-scene i {
-  opacity: 0.5;
+  opacity: calc(0.42 + 0.5 * var(--near));
   animation: over 1.5s ease-out calc(0.5s + var(--i) * 0.19s) backwards;
 }
 
@@ -229,7 +240,7 @@
   }
 
   .outside {
-    background: linear-gradient(#01040c, #050b1d 60%);
+    background: linear-gradient(#040605, #0b140f 60%);
   }
 
   .farewell {

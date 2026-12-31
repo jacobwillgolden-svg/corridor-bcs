@@ -17,7 +17,7 @@ const MOST = {
   "the page below the call": 25_000,
 };
 
-const SCENES = /Counter|dark-|lit-|three|\.glb|block-|cells-|scene-|deepPicture|bridge-(back|depth|mask)/;
+const SCENES = /Counter|dark-|lit-|three|\.glb|block-|cells-|scene-|deepPicture|bridge-(back|depth|mask|blocks)|arch-/;
 const EXTRAS = /\.(avif|webp|woff2|glb)$/;
 
 test("the page stays light", async () => {

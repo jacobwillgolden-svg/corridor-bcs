@@ -19,7 +19,7 @@ export type Calm = { x: number; y: number; width: number; height: number; streng
 /** `mouth` is where a voice comes out of the field. */
 export type FieldLook = { lines: Line[]; waves?: [Waves, Waves]; mouth?: readonly [x: number, y: number]; width: number; height: number };
 
-const CELL = 5; // The skin is worked out every 5 px.
+export const CELL = 5; // The skin is worked out every 5 px.
 const FAST = 250; // How fast a wave runs, in px a second. A quicker stroke has its crest ahead of it.
 const STIFF = 230; // Pulls the skin back at once, so that nothing moves far from the cursor.
 const LOSS = 3.4;
@@ -108,7 +108,7 @@ function laidOut(lines: Line[]): { corners: Float32Array; order: Uint32Array } {
 }
 
 /** The skin itself: how high it stands in each cell, and how fast it is rising. */
-function skinOf(width: number, height: number) {
+export function skinOf(width: number, height: number) {
   const cols = Math.ceil(width / CELL) + 1, rows = Math.ceil(height / CELL) + 1;
   const up = new Float32Array(cols * rows), speed = new Float32Array(cols * rows);
   return {
