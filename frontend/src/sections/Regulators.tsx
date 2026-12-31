@@ -4,6 +4,7 @@ import { CHECKED, PLACES, type Place } from "../regulators";
 import { usePhone, useReveal } from "../ui/motion";
 import { curly } from "./curly";
 import "./drawers.css";
+import { LibraryGlobe } from "./LibraryGlobe";
 
 /** As in a card index, from A to Z. */
 const DRAWERS = [...PLACES].sort((a, b) => a.place.localeCompare(b.place, "en"));
@@ -45,7 +46,7 @@ function Card({ place }: { place: Place }) {
 
 /** A wall of drawers, one for each country. The one that is picked slides out, and its card lies in front of it. A phone has one large drawer,
  *  with the list in its label. */
-export function Regulators() {
+export function Regulators({ still }: { still: boolean }) {
   const [iso, setIso] = useState("ISR");
   const { ref, seen } = useReveal<HTMLDivElement>(0.3);
   const place = PLACES.find((one) => one.iso === iso) ?? PLACES[0];
@@ -58,6 +59,7 @@ export function Regulators() {
           {PLACES.length} drawers, one for each place, with who watches over payments there. The teller sends to the {SENDS_TO} that have a brass
           knob. Checked on {CHECKED}. This is information, not legal advice.
         </p>
+        <LibraryGlobe iso={iso} still={still} onPick={setIso} />
       </div>
 
       <div className={`cabinet${seen ? " seen" : ""}`} ref={ref}>

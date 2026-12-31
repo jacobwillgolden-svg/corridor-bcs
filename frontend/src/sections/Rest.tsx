@@ -20,7 +20,7 @@ export function Rest({ lines, decisions, maybeMoved, onCall, still, onTry }: Res
       <Slips onTry={onTry} />
       <Gates still={rests} />
       <CallLedger lines={lines} decisions={decisions} maybeMoved={maybeMoved} onCall={onCall} still={rests} />
-      <Regulators />
+      <Regulators still={rests} />
       <Footer still={rests} />
     </div>
   );

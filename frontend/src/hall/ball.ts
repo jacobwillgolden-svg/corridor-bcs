@@ -28,8 +28,10 @@ export function globe(canvas: HTMLCanvasElement, ball: Ball, map: ImageData, lig
     down[n] = Math.acos(Math.max(-1, Math.min(1, dot(at, ball.north) / Math.hypot(...at)))) / Math.PI;
   }
   const { data: land, width: w, height: h } = map;
+  let facing = 0;
   const turnTo = (longitude: number) => {
-    const turned = longitude / 360 + 1.5;
+    const turned = (((longitude / 360) % 1) + 1) % 1 + 0.5;
+    facing = longitude;
     for (let n = 0, k = 0; n < many; n++, k += 4) {
       const alpha = light.data[k + 3];
       if (!alpha) continue;
@@ -50,5 +52,11 @@ export function globe(canvas: HTMLCanvasElement, ball: Ball, map: ImageData, lig
     const deep = dot(from, ball.ahead);
     return [ball.centre[0] + (ball.focus * dot(from, ball.right)) / deep, ball.centre[1] - (ball.focus * dot(from, ball.up)) / deep];
   };
-  return { turnTo, seen };
+  /** What lies there in the picture, as the globe is turned now: degrees east and north, or null beside it. */
+  const where = (x: number, y: number): [east: number, north: number] | null => {
+    const column = Math.floor((x - left) / step), n = Math.floor((y - top) / step) * width + column;
+    if (column < 0 || column >= width || !(light.data[n * 4 + 3] > 127)) return null;
+    return [((((across[n] * 360 + facing + 180) % 360) + 360) % 360) - 180, 90 - down[n] * 180];
+  };
+  return { turnTo, seen, where };
 }
