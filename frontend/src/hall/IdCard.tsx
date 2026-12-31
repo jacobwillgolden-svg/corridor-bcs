@@ -79,12 +79,13 @@ function IdCard({ who, where, phone, still, onPush, kind, tone, lying, pair }: P
   }, [where, phone]);
 
   show.current = (x, y, out) => {
+    if (!place.current) return; // The call ended while it swayed back.
     const turn = Math.max(-1, Math.min(1, 2 * x + 0.7 * y)), level = (at: number) => seenAt(LEVEL, turn, at).toFixed(3);
     field.current?.set({ turn });
-    place.current!.style.setProperty("--turn", turn.toFixed(3));
+    place.current.style.setProperty("--turn", turn.toFixed(3));
     if (kind === "identity") {
-      place.current!.style.setProperty("--level", level(FACE.x + FACE.width / 2));
-      place.current!.style.setProperty("--ghost", level(GHOST.x + GHOST.wide / 2));
+      place.current.style.setProperty("--level", level(FACE.x + FACE.width / 2));
+      place.current.style.setProperty("--ghost", level(GHOST.x + GHOST.wide / 2));
     }
     const [spot, up] = outOf(lies[where], size, lying, stays ? 0 : out), now = lay(spot, stays ? undefined : [x * tilts, y * tilts], up);
     parts().forEach(([part], i) => (part.style.transform = now[i]));
