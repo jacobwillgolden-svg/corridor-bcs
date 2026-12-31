@@ -10,8 +10,6 @@ import { asTransfer as metalAsTransfer, isMetal, useMetals } from "../metals/doo
 import { linesToSay, type Line } from "./lines";
 import type { Said } from "./spoken";
 
-/** What lies on the counter as soon as it's said. That's no step of his, so it stands in no list. */
-export const isNoStep = ({ type }: Said) => type === "metal" || type === "currency";
 /** A step of a trade, told as the step of a transfer that it's like. */
 export const asTransfer = (event: Said): Said => moneyAsTransfer(metalAsTransfer(event));
 

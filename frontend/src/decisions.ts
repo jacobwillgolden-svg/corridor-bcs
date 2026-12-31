@@ -180,3 +180,11 @@ export function money(amount: number, currency: string): string {
   const figure = amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return currency === "USD" ? `$${figure}` : `${figure} ${currency}`;
 }
+
+/** What looked wrong, in two words. He says the rest. */
+export const SLIPS: Record<string, string> = {
+  zero: "Check the zeros",
+  twice: "Sent once today already",
+  name: "Check the name",
+  place: "Check the country",
+};

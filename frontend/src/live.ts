@@ -471,12 +471,6 @@ export function startCall(events: CallEvents, talk = true): Call {
       case "stage":
         events.stage(String(said.stage ?? ""));
         break;
-      case "tool":
-      case "read_out": // Only for the gates.
-      case "metal": // What lies on the balance.
-      case "currency": // And beside it.
-        events.tool(said);
-        break;
       case "dropped":
         events.dropped();
         break;
@@ -508,6 +502,8 @@ export function startCall(events: CallEvents, talk = true): Call {
       case "ended":
         finish(CUT_OFF.find((why) => why === said.why) ?? "over");
         break;
+      default: // A step of his, what the gates need to know, or what lies on the counter. App.tsx knows which.
+        events.tool(said);
     }
   }
 

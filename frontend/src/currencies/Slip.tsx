@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { SLIPS, type QuoteState } from "../call/QuoteCard";
-import { money } from "../decisions";
+import type { QuoteState } from "../call/QuoteCard";
+import { money, SLIPS } from "../decisions";
 import { formatArrival, formatShortDate } from "../rates";
 import { inWords, short, whole } from "./money";
 import { holdsAfter, type Held, type Rate, type Trade } from "./trade";

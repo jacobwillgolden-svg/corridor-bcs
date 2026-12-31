@@ -25,7 +25,7 @@ export function whole(said: string): string {
   return words.length > 2 ? words.slice(1).join(" ") : "";
 }
 
-const NAMES: Record<Foreign, string> = {
+export const NAMES: Record<Foreign, string> = {
   EUR: "euros", GBP: "pounds", ILS: "shekels", CHF: "Swiss francs", MXN: "Mexican pesos", COP: "Colombian pesos", INR: "Indian rupees", CAD: "Canadian dollars", AUD: "Australian dollars",
 };
 

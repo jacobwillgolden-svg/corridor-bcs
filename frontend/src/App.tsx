@@ -22,7 +22,7 @@ import { Printed } from "./note/Printed";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
 import { Below } from "./sections/Below";
-import { asTransfer, isNoStep, useHoldings } from "./holdings/holdings";
+import { asTransfer, useHoldings } from "./holdings/holdings";
 import { CARD_WORD, PIECES } from "./pieces";
 import { useEndInView } from "./ui/follow";
 import { called, fetched, isUp, onThePhone } from "./ui/room";
@@ -446,7 +446,7 @@ export default function App() {
           tool: (told) => {
             if (told.type === "read_out") return setGates((now) => afterReadOut(now, told.heard === true));
             holds.hears(told);
-            if (isNoStep(told)) return;
+            if (told.type !== "tool") return;
             const event = asTransfer(told);
             const name = String(event.name ?? "");
             const result = (event.result ?? {}) as Record<string, unknown>;

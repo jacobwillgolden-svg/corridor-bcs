@@ -1,19 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { coins, isSwap, money, type QuoteView, type ReadyView } from "../decisions";
+import { coins, isSwap, money, SLIPS, type QuoteView, type ReadyView } from "../decisions";
 import { formatArrival, formatRateLine, rateNote } from "../rates";
 import { WORDS_ON_TOP } from "../ui/follow";
 import { useCount } from "../ui/motion";
 import { RateGraph, useRates } from "./RateGraph";
 
 export type QuoteState = "open" | "ready" | "sent" | "expired" | "held";
-
-/** What looked wrong, in two words. He says the rest. */
-export const SLIPS: Record<string, string> = {
-  zero: "Check the zeros",
-  twice: "Sent once today already",
-  name: "Check the name",
-  place: "Check the country",
-};
 
 const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
 const figure = (value: number, cents = 2) => value.toLocaleString("en-US", { minimumFractionDigits: cents, maximumFractionDigits: cents });
