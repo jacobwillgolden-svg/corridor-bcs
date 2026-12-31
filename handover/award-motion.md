@@ -75,6 +75,29 @@ A new thing on the counter goes inside `data-depth="counter"` if it lies flat, o
 | `note/Printed.tsx` | The slip's wave waits until the light has landed. |
 | `README.md` | One paragraph. |
 
+### Line by line, where another session works too
+
+As a patch against `89df38a`, for these five files alone: [shared-files.patch](award-motion/shared-files.patch). It applies to `claude/marble-hall` as that is now. The scene needs
+all of it, and `frontend/src/scene/` beside it. If one of these files has changed on the other side, take the other side's version and put these in by hand:
+
+| File | Lines here | Change |
+| --- | --- | --- |
+| `App.tsx` | 604 | `speaks={callState === "speaking"}` for `<Hall>` |
+| `note/Printed.tsx` | 5, 32, 34 to 35 | The import of `once`; `wave()` runs with `once("light-lands", 2, ...)`. |
+| `hall/Hall.tsx` | 9, 44, 84 | `useLight`, and its class names on `.hall` |
+| | 27, 98 | `speaks` comes in. `<Inside>` gets `here`, `speaks` and `still` besides. |
+| | 70 | `--x` beside `--scale` |
+| | 85 to 93 | `.first-view` and `.far` round the shadow, the first picture and the clocks. After them `.near` and `.lights`, both empty. |
+| | 96 | `.call-view` round `.hall-picture` |
+| `hall/Counter.tsx` | 14 to 16 | Imports |
+| | 85 | `className="theirs"` on the other country's note |
+| | 125 to 130 | The new properties, `useShots` and `useLinger` |
+| | 136 to 156 | **The larger one.** The same layers, in four boxes with `data-depth`. The order is new: money, sun and rate now lie under the telephone and the tube. |
+| | 160 | `<GateNames>` stands outside the boxes. |
+| `hall/Tube.tsx` | all | **The larger one.** The gates and the capsule went to `scene/Way.tsx`, the names to `GateNames`. A new gate or lamp drawn in the old file has to be put into `Way.tsx`, or nobody sees it. |
+
+Nothing was changed in `call/`, in `hall/hall.css`, in the other files of `hall/` and `note/`, or in `tools/hall_pictures.py`. The small print over the waves is left alone.
+
 The hall as it stands still after a call has no trace of what was sent. The jury asks for a stamp on the slip and for the slip to stay on the counter (its point 4): the moment for it is `sent`,
 and the place is the slip's own file.
 
