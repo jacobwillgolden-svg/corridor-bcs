@@ -65,7 +65,9 @@ def _boot() -> None:
     ours.info(old_files)
     if not use_fake_model():
         tls.warm_up()
-        warm_hermes()  # Before the threads below, which import as well.
+    if not os.getenv("PYTEST_VERSION"):
+        warm_hermes()  # With our own script as well: its first caller waited longest. Before the threads below, which import as well.
+    if not use_fake_model():
         threading.Thread(target=_make_his_lines, daemon=True).start()
 
 

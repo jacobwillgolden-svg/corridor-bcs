@@ -156,3 +156,18 @@ def test_a_warm_up_that_hangs_doesnt_keep_the_server_from_starting(monkeypatch):
     hermes_runtime.warm_up(most=0.2)
     assert time.monotonic() - began < 5
     hangs.set()
+
+
+def test_the_script_is_warm_as_well(monkeypatch):
+    """Without a key Hermes answers too, and its first caller waited two seconds, or on a busy computer until his turn was given up."""
+    from app import main
+
+    warmed = []
+    monkeypatch.setattr(main.tracing, "start", lambda: None)
+    for step in ("clear_old_files", "start_fake", "startup_check"):
+        monkeypatch.setattr(main, step, lambda: "")
+    monkeypatch.setattr(main, "warm_hermes", lambda: warmed.append("Hermes"))
+    monkeypatch.setattr(main, "use_fake_model", lambda: True)
+    monkeypatch.delenv("PYTEST_VERSION", raising=False)
+    main._boot()
+    assert warmed == ["Hermes"]
