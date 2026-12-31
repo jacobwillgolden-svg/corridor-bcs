@@ -143,7 +143,6 @@ export function inBrowser(name: string, run: (open: (visit?: Visit) => Promise<P
       const pages: { close(): Promise<void> }[] = [];
       try {
         await run(async ({ size = "phone", hold, until, half = "", lose, never = false, api = {}, line, slow = 0, part = "", draws3D = false } = {}) => {
-          asked.length = 0;
           answers.clear();
           waiting.clear();
           answers.set("/api/rates/PAB", RATES);
@@ -155,6 +154,7 @@ export function inBrowser(name: string, run: (open: (visit?: Visit) => Promise<P
           pace = slow;
           const page = await browsers.get(engine)!.newPage({ viewport: SIZES[size], hasTouch: size.includes("phone") });
           pages.push(page);
+          asked.length = 0; // Only now: the last thing that the page before it asked for may have come after that one was closed.
           if (draws3D) await page.addInitScript(() => void ((window as any).draws3D = true), undefined);
           if (line) await page.addInitScript((told) => Object.defineProperty(Navigator.prototype, "connection", { value: told, configurable: true }), line);
           await page.goto(address + part, { waitUntil: "commit" });
