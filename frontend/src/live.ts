@@ -473,6 +473,7 @@ export function startCall(events: CallEvents, talk = true): Call {
         break;
       case "tool":
       case "read_out": // Only for the gates.
+      case "metal": // What lies on the balance.
         events.tool(said);
         break;
       case "dropped":

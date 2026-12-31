@@ -14,6 +14,9 @@ A free picture doesn't settle whether money may be shown. So the page keeps to t
 
 A country without a note that is clearly allowed gets a banker's draft with the sum on it: our own drawing, and beside it stands "made up".
 
+When a caller has sold gold or silver, dollar notes lie folded once in the pan of the balance (`wad-…` in `frontend/src/metals/pictures/`). They were laid flat from the pictures of the same notes, printed on one side, and are
+shown at 72% of their size against the metal.
+
 | File | Country | Note | Year | Who made the scan | Source |
 | --- | --- | --- | --- | --- | --- |
 | usd-1000-1890-back | United States | 1,000 dollars, Treasury Note | 1890 | Commons user Godot13, from the Smithsonian's National Museum of American History collection | [Commons](https://commons.wikimedia.org/wiki/File:US-$1000-TN-1890-Fr-379a.jpg) |

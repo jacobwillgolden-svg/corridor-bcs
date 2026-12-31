@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app import metals
 from app.coins import SWAP
 from app.policy import WHO_FIRST
 from app.redaction import redact
@@ -163,7 +164,7 @@ def step(name: str, result: dict[str, Any]) -> dict[str, Any]:
     if name == "prepare_transfer" and allowed and result.get("kind") == "send_coin":
         event["result"].update({key: result[key] for key in _ON_THE_NETWORK if key in result})
         event["result"]["routes"] = int(result.get("ways") or 0)
-    return event
+    return metals.on_page(name, result, event)
 
 
 def stop(why: str) -> str:
