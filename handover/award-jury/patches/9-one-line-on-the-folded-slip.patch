@@ -1,0 +1,71 @@
+diff --git a/frontend/src/hall/hall.css b/frontend/src/hall/hall.css
+index 17a69f4..ffe3bd2 100644
+--- a/frontend/src/hall/hall.css
++++ b/frontend/src/hall/hall.css
+@@ -57,2 +57,4 @@
+   mask-size: 100% 100%;
++  -webkit-mask-repeat: no-repeat; /* Or its bright last row comes again as a hairline along the upper edge. */
++  mask-repeat: no-repeat;
+   opacity: 0;
+diff --git a/frontend/src/note/Printed.tsx b/frontend/src/note/Printed.tsx
+index 05e65e7..eaf863d 100644
+--- a/frontend/src/note/Printed.tsx
++++ b/frontend/src/note/Printed.tsx
+@@ -6,2 +6,5 @@ import type { Note } from "./note";
+ 
++/** Safari has no word for it, so there it's a moment later. */
++const idle = () => new Promise<void>((done) => (window.requestIdleCallback ? window.requestIdleCallback(() => done(), { timeout: 2_000 }) : window.setTimeout(done, 300)));
++
+ /** Prints the slip as a banknote once the connection has room for it. Until then, and without it, the slip is plain green paper. */
+@@ -16,3 +19,4 @@ export function Printed({ paper, note, still, sent }: { paper: RefObject<HTMLEle
+     let gone = false;
+-    fetched(() => import("./note")).then(({ banknote }) => {
++    fetched(() => import("./note")).then(async ({ banknote }) => {
++      await idle(); // Its lines are long work, and a call has just begun.
+       if (gone || !paper.current) return;
+diff --git a/frontend/src/note/note.css b/frontend/src/note/note.css
+index a15d887..ec9ab4d 100644
+--- a/frontend/src/note/note.css
++++ b/frontend/src/note/note.css
+@@ -42,3 +42,3 @@
+ 
+-/* The lines go on under the fold. */
++/* The lines go on under the fold. The words don't: they would stand under the one line that is left. */
+ .banknote.folded .fold-line {
+@@ -47,2 +47,6 @@
+ 
++.banknote.folded > :not(.note-lines, .fold-line) {
++  opacity: 0;
++}
++
+ @media (max-width: 899px) {
+diff --git a/frontend/test/page/folded.test.ts b/frontend/test/page/folded.test.ts
+new file mode 100644
+index 0000000..c3f32d0
+--- /dev/null
++++ b/frontend/test/page/folded.test.ts
+@@ -0,0 +1,24 @@
++// From frontend/: npm run test:page
++import assert from "node:assert/strict";
++import { inBrowser, part, pause, says, settles, startCall, type Page } from "./page.ts";
++
++const READ_OUT = { type: "read_out", heard: true };
++
++/** The words that can be seen in a box, whatever a screen reader finds there. */
++const seenIn = (page: Page, box: string) =>
++  page.evaluate((box) => [...document.querySelectorAll<HTMLElement>(`${box} *`)].filter((one) => [...one.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim())
++    && !one.closest(".sr-only") && one.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((one) => one.textContent!.trim()), box);
++
++inBrowser("the line that a phone's slip folds to is the only one on it, also once the slip is printed as a banknote", async (open) => {
++  const page = await open({ draws3D: true });
++  await startCall(page);
++  await says(page, [...part(0), ...part(1), ...part(2), READ_OUT]);
++  await settles(page, () => (document.querySelector(".paper.banknote") && document.querySelector(".hall.answered .gate-names") ? "" : "the slip isn't printed, or the hall isn't here"), undefined, 12);
++  await says(page, part(3));
++  await settles(page, () => (document.querySelector(".paper.folded .fold-line") ? "" : "the slip isn't folded"));
++  await pause(700);
++  const words = await seenIn(page, ".paper.folded");
++  assert.ok(words.length > 0 && words.every((one) => /^Sent( to Maria, on its way, about \d+ minutes)?$/.test(one)), `on one line: ${words.join(" | ")}`);
++  await settles(page, () => (document.querySelector(".folded") ? "the slip is still folded" : ""), undefined, 7);
++  assert.ok((await seenIn(page, ".paper")).some((one) => /gates passed/.test(one)), "what was folded away comes back");
++});

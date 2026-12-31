@@ -17,7 +17,7 @@ The first column is the mean of three jurors who didn't know each other's marks.
 **The ten worst points** (the whole list of 35 is below):
 
 1. A price that ran out still offers a red "Yes, send it". *Patch 1 is ready.*
-2. On a phone "Sent to Elena" stood on top of "All 5 gates passed" while the money went. *Mended.*
+2. On a phone "Sent to Elena" stood on top of "All 5 gates passed" while the money went. *Patch 9 is ready.*
 3. The read-back, the one sentence that must be whole, is cut off in low windows, and so is the word "Sent" on a phone on its side.
 4. After "Sent" nothing happens, and after hanging up there's no trace of it.
 5. The page below had other light, other stone and another story. *Job 2 is on it.*
@@ -27,7 +27,10 @@ The first column is the mean of three jurors who didn't know each other's marks.
 9. Without a voice the read-back still takes eleven seconds.
 10. The start picture is stretched to more than twice its size on a phone. *Patch 6 waits for larger renders.*
 
-**For Jacob to decide:** the [icon](award-jury/pictures/22-icon.webp), and whether patches 1 to 5 go in as they are. Patch 1 is the one that a visitor notices most.
+**For whoever joins the branches:** `App.tsx`, `note/` and `hall/` are untouched here, because another session works in them. What the jury mended there lies in nine [patches](award-jury/patches/README.md), each tested. The ones
+worth having in the next version, in this order: **9, 1, 3, 2, 8**. This branch merges with `claude/award-motion` and `claude/award-below` without a conflict.
+
+**For Jacob to decide:** the [icon](award-jury/pictures/22-icon.webp), and patches 4 to 7.
 
 ## How it was judged
 
@@ -64,7 +67,7 @@ Who: **PC** = the shells on Jacob's PC (hall and call), **1** = the moving scene
 | | Place | What is wrong | What to do | Who |
 | --- | --- | --- | --- | --- |
 | 1 | The price ran out ([picture](award-jury/pictures/02-price-ran-out-still-yes.webp)) | Red lamp, red line on the slip, and beside them he still asks "Shall I send it?" over a red "Yes, send it", with "Allowed" under it. Nothing tells beforehand that the price has a time. | One button, "Get a new price", in the red one's place, and his question greyed. A thin line on the slip that gets shorter while the price holds. | Patch 1; the thin line: PC |
-| 2 | The slip on a phone, just when the money goes ([picture](award-jury/pictures/01-sent-over-gates.webp)) | For five seconds "Sent to Elena" stands on top of "All 5 gates passed", in every browser that draws the banknote. The tests don't draw it, so they didn't see it. | Mended, with a test that draws it. | **3, done** |
+| 2 | The slip on a phone, just when the money goes ([picture](award-jury/pictures/01-sent-over-gates.webp)) | For five seconds "Sent to Elena" stands on top of "All 5 gates passed", in every browser that draws the banknote. The tests don't draw it, so they didn't see it. | One line, and a test that draws the banknote. | Patch 9 |
 | 3 | Low windows ([his words](award-jury/pictures/03-read-back-cropped.webp), [on its side](award-jury/pictures/04-on-its-side-sent-cropped.webp), [low laptop](award-jury/pictures/13-low-laptop.webp)) | The read-back is the one sentence that has to be whole. It loses its first line at 375 x 667, all but its last at 844 x 390, and even at 1920 x 1080, over 250 empty pixels. On its side the slip loses its sum and the word "Sent". At 1280 x 720 the slip ends below the window. | His words get the room they need first, at the read-back always all of them. Under 780 px of height a low slip: the sum beside the name, three lines, the balances behind "Details". | PC |
 | 4 | "Sent", and hanging up ([picture](award-jury/pictures/17-sent-and-then-nothing.webp)) | The best moment is a lamp and a patch of light. After hanging up it's the start page again, with "How his voice came through: 0 of 6 whole". No trace of what was sent. | Let the hall answer: the capsule's flight seen whole, a sound, the light, a stamp on the slip. After the call the stamped slip stays on the counter: "You sent Elena $200. Call again, and try to trick him." The voice report goes to the record below. | 1 and PC |
 | 5 | The page below ([picture](award-jury/pictures/10-four-worlds.webp)) | Marble at sunset, Bitcoin paper in straw under stars, a cream sheet, white blocks under a blue moon. No brass, marble or red is left, and the light comes from somewhere else each time. | One place and one light: the counter, the ledger, the bridge in the hall's own materials, and at the end the same hall at night with the receiver on its hook. | 2 |
@@ -80,11 +83,11 @@ Who: **PC** = the shells on Jacob's PC (hall and call), **1** = the moving scene
 | 15 | Type, lines and corners | 31 sizes, 17 of them between 12.5 and 17.6 px; corners of 2, 3 and 5 px, pills and circles; engraved buttons in the call and flat ones below. | Eight sizes (12, 14, 16, 18, 22, 32, 52, 86), one corner (3 px), one line, two buttons, for all four of us. | PC sets, 2 follows |
 | 16 | Developer's words in the call | "Allowed: prepare the transfer", "Refused: prepare the transfer", "Our code Every step he asks for shows here". | A sentence each: "Code let this through: you're within your limit." | PC |
 | 17 | Lamps and gates | The globes in the hall are flat white polygons with corners, an open gate is a flat peach disc. | Round globes with a glow; glass, a lit rim and an engraved numeral on the gates. | PC renders |
-| 18 | The light on the marble ([picture](award-jury/pictures/07-webkit-frame-on-the-marble.webp)) | The green patch is square above and round below, and a dark smudge under the rate eats the notes' shadow. WebKit draws a hairline round the patch. | One window's shape that fades with the distance, no smudge. The hairline at rest is mended. | PC; **3, done** |
+| 18 | The light on the marble ([picture](award-jury/pictures/07-webkit-frame-on-the-marble.webp)) | The green patch is square above and round below, and a dark smudge under the rate eats the notes' shadow. WebKit draws a hairline round the patch. | One window's shape that fades with the distance, no smudge. | PC; patch 9 for the hairline |
 | 19 | The five checks ([picture](award-jury/pictures/11-card-over-the-cube.webp)) | A box that is mostly empty covers the best corner of the cube. | As high as its words, under the five checks. | 2 |
 | 20 | Boxes on a phone ([picture](award-jury/pictures/12-empty-boxes-on-a-phone.webp)) | The example call is a black box of 450 px with one line in it. | It grows with the talk, or shows all its lines. | 2 |
 | 21 | The tablet ([picture](award-jury/pictures/14-tablet-stretched.webp)) | A stretched phone: 600 px between "Maria gets" and what she gets. | A column of 560 px in the middle, or the computer's two columns from 700 px. | PC |
-| 22 | What a screen reader is told | His sentences, and nothing of the gates, the refusal or a price that runs out. No main part of the page to jump to. | One calm line for a screen reader at each step, and the call as the main part. | **3, done** |
+| 22 | What a screen reader is told | His sentences, and nothing of the gates, the refusal or a price that runs out. No main part of the page to jump to. | One calm line for a screen reader at each step, and the call as the main part. | Patch 8 |
 | 23 | The page without script ([picture](award-jury/pictures/15-without-script.webp)) | A smear, a red button that does nothing, and "The rest of the page is on its way" for ever. | The picture, and a plain sentence. | **3, done** |
 | 24 | The rosette on small slips ([picture](award-jury/pictures/19-rosette-over-the-balance.webp)) | It runs over "0.04 BTC" and "by ACH", and over "these two numbers" with a contrast of 3.4 to 1. | No rosette, or a paler one, on a slip without a large sum. | Patch 5 |
 | 25 | "Send" and "End call" on a phone | They look the same and stand 8 px apart, under "Yes, send it". | An arrow for the message, "End call" in the top line. | PC |
@@ -101,20 +104,17 @@ Who: **PC** = the shells on Jacob's PC (hall and call), **1** = the moving scene
 
 ## What is mended
 
-Each but the last two has a test in `frontend/test/page/award.test.ts`: those two were looked at, and not measured. The byte limits are the same as before.
+These are on this branch. Each but the last has a test in `frontend/test/page/award.test.ts`; for that one there was no screen with 120 frames. The byte limits are the same as before.
 
 | | Was | Is |
 | --- | --- | --- |
-| "Sent" on a phone's folded slip | two lines on top of each other for five seconds | one line |
 | Hyphens in Inter | as wide as a figure: "read - back" | a hyphen, in the font and in `tools/fonts.py` |
-| Without script | a smear, a dead button, "on its way" for ever | the hall, and "A call needs JavaScript, and it's switched off here." |
+| Without script | a smear, a dead button, "on its way" for ever | the hall, and one line: "A call needs JavaScript, and it's switched off here." |
 | When a part of the page fails | a black page | [the hall](award-jury/pictures/23-when-something-breaks.webp), said aloud, with "Reload" |
 | A large phone on its side (915 x 360) | "Start a call" below the edge | on the screen |
-| A screen reader | his sentences only | each gate, a price that ran out and a refusal too; the call is the main part |
 | "Details", "Code on GitHub" and "Read an example call" for a finger | 18, 20 and 43 px high | 44 px and more, looking the same |
 | A finger on a button | nothing until the page had done its work | the button darkens at once |
 | The waves on a screen with 120 frames a second | twice the work, and twice as nervous | 60 a second |
-| WebKit: a bright hairline round the light on the marble | always | gone at rest; while the light moves it's still there in WebKitGTK |
 
 **Numbers**, the same way three times each, before and after on the same machine. A phone with its processor slowed four times; "4G" is 9 Mbit/s and 100 ms there and back, "weak" 1.5 Mbit/s and 300 ms.
 
@@ -140,18 +140,19 @@ screen. The way to go is to measure the hall ahead of the call, while the start 
 
 **Frame times aren't in the table.** This machine has no graphics chip, so it spends most of each second drawing the slip's lines by hand: 520 to 740 ms, against about 15 ms for all of the page's own script and layout. Only a real phone can tell how smooth it is.
 
-All tests pass: 210 unit tests, 148 in the browser, and the server's 7,229.
+All tests pass: 210 unit tests, 146 in the browser (twice in a row), and the server's 7,229. With all nine patches in, 211 and 151 pass. One older test failed now and then, here and on the untouched base: it pressed "End call" within the half second in which the page takes that
+for a double tap. It waits now (`call.test.ts`).
 
 ## On a real iPhone, in three minutes
 
 1. **The microphone.** Tap "Start a call". The question should come right after the tap, once. Say no: does the page tell you that he can't reach your microphone, and can you go on typing?
 2. **The keyboard.** Tap "Type to him". Can you see both the box and his last sentence? Close it: does the page stand where it was?
 3. **The address bar.** Scroll the start page slowly up and down. Does the hall jump while the bar shrinks?
-4. **The yes.** Say "Yes, send it" and look at the slip and the marble. Does the slip flash plain green for a moment? Does a thin line run along with the light?
+4. **The yes.** Say "Yes, send it" and look at the slip and the marble. Does the slip flash plain green for a moment? Does a thin line run along with the light? (Patch 9 takes it away at rest only.)
 5. **On its side.** Turn the phone at the read-back. Can you read the whole sentence, and the word "Sent"? How do the bars beside the hall look?
 6. **Fingers.** Hold "Start a call" down: does it darken at once? After "Give my ID", does any button stay lit?
 7. **Low Power Mode**, for one call. Do the waves on the slip still flow, and is the phone cool after it?
-8. **VoiceOver**, for one call. Do you hear "1 of 5 gates passed" once, and does it talk over him?
+8. **VoiceOver**, for one call. With patch 8: do you hear "1 of 5 gates passed" once, and does it talk over him?
 
 ## Not judged
 

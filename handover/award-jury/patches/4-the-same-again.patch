@@ -1,5 +1,5 @@
 diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
-index 5441efc..b24e3a5 100644
+index 01b9964..7615cd0 100644
 --- a/frontend/src/App.tsx
 +++ b/frontend/src/App.tsx
 @@ -10,7 +10,7 @@ import { Waveform, type WaveHandle } from "./call/Waveform";
@@ -23,7 +23,7 @@ index 5441efc..b24e3a5 100644
    const caption = useMemo(() => {
      if (said) return { who: "Teller", text: said };
      if (heard) return { who: "You", text: heard };
-@@ -675,7 +680,7 @@ export default function App() {
+@@ -654,7 +659,7 @@ export default function App() {
                <p className="sr-only" aria-live="polite">{spoken}</p>
                {/* A new one each time, or it would stay scrolled to where the last one was. */}
                <div className={`suggest${allSaid === row ? " suggest-all" : ""}`} key={row}>

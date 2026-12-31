@@ -54,11 +54,15 @@ inBrowser("nothing in the hall moves and no wave is drawn while somebody reads f
   const seen = await moving();
   assert.ok(seen.waves > 5 && seen.waves < 40 && seen.endless >= 5, JSON.stringify(seen));
   await page.evaluate(() => document.querySelector("#regulators")!.scrollIntoView({ behavior: "instant" }));
-  await pause(300);
-  assert.deepEqual(await moving(), { waves: 0, endless: 0 });
+  /** A busy machine takes a while to tell the page what is in sight. */
+  const comesTo = async (right: (now: Awaited<ReturnType<typeof moving>>) => boolean, what: string) => {
+    let now = await moving();
+    for (let i = 0; i < 6 && !right(now); i++) now = await moving();
+    assert.ok(right(now), `${what}: ${JSON.stringify(now)}`);
+  };
+  await comesTo(({ waves, endless }) => !waves && !endless, "it goes on out of sight");
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await pause(300);
-  assert.ok((await moving()).endless >= 5, "and they go on when it's in sight again");
+  await comesTo(({ waves, endless }) => waves > 5 && endless >= 5, "it doesn't go on when it's in sight again");
 });
 
 inBrowser("on a phone a finger has 44 px for the links and buttons of the hall that stand by themselves", async (open) => {
