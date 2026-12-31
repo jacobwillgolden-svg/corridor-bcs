@@ -404,6 +404,7 @@ inBrowser("one sees that the rate is locked, and that it no longer is", async (o
   const buttons = () => page.evaluate(() => [...document.querySelectorAll(".suggest button")].map((one) => one.textContent).join(", "));
   assert.equal(await buttons(), "Get a new price, Goodbye", "there is still a yes to tap, and nothing to say yes to");
   assert.match(await page.evaluate(() => document.querySelector(".caption-text")!.textContent!), /ran out, and nothing was sent/);
+  assert.equal(await page.evaluate(() => document.querySelectorAll(".decided-allowed").length), 0, "and nothing still says yes");
   assert.equal(await page.evaluate(lock), undefined);
   await says(page, part(2));
   await settles(page, () => (document.querySelector(".quote-lock") ? "" : "the new price isn't locked"));

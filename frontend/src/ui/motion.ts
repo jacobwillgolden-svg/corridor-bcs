@@ -97,3 +97,6 @@ export const usePhoneSideways = () => useMedia(SIDEWAYS);
 
 /** Wide enough for the words beside the cube. Narrower, they stand under it (App.css, 899px). */
 export const useWide = () => useMedia("(min-width: 900px)");
+
+/** Wide enough for the cash register and the globe beside the words of a call. As in Hall.tsx and App.tsx. */
+export const useRoomy = () => useMedia("(min-width: 1200px)");

@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { CURRENCIES, type Country } from "../countries";
 import { PIECES } from "../pieces";
 import { formatRateNumber } from "../rates";
-import { useWide } from "../ui/motion";
+import { useRoomy, useWide } from "../ui/motion";
 import type { StillFiles } from "../ui/Scene";
 import { Balance } from "./Balance";
 import { Clocks } from "./Clocks";
@@ -49,7 +49,7 @@ const besideCoin = (on: OnCounter) => (on.kind && on.kind !== "swap_coin" ? fan(
 
 /** Notes for dollars that go abroad, the banker's balance and one note for a coin. */
 function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
-  const wide = useWide();
+  const wide = useRoomy();
   if (on.kind) {
     const away = on.kind === "sell_coin" || on.kind === "swap_coin" ? on.fromCoin || on.coin : on.coin;
     return (
@@ -114,11 +114,11 @@ export type Card = { who: Customer; where: Where; onPush: () => void };
 export function Counter({ onCall, here, gates, on, card, speaks, still, onHere }: {
   onCall: boolean; here: boolean; gates: Gates; on: OnCounter | null; card: Card; speaks: boolean; still: boolean; onHere: () => void;
 }) {
-  const wide = useWide();
+  const wide = useWide(), roomy = useRoomy();
   const inside = useRef<HTMLDivElement>(null);
   useShots({ inside, onCall, here, gates, speaks, still });
   const { shown, leaves } = useLinger(on, 240);
-  const register = PIECES.register && wide; // A phone hasn't the height for it.
+  const register = PIECES.register && roomy; // Elsewhere the words would stand on its keys.
   const till = register && !on?.kind, light = till && lightOf(gates) === "dollars" ? "rate" : lightOf(gates); // The register's own shadow would cover the light in front of it.
   const notes = on && !on.kind ? on : null;
   const single = on ? besideCoin(on) : [];
@@ -141,7 +141,7 @@ export function Counter({ onCall, here, gates, on, card, speaks, still, onHere }
         ) : null}
       </div>
       <div data-depth="phone" />
-      <div data-depth="globe">{PIECES.globe && wide && onCall && (gates.known || on) ? <Globe to={on?.country ?? null} still={still} /> : null}</div>
+      <div data-depth="globe">{PIECES.globe && roomy && onCall && (gates.known || on) ? <Globe to={on?.country ?? null} still={still} /> : null}</div>
       <div data-depth="till">
         {register && onCall && (gates.known || on) ? (
           <div className={`till${till ? "" : " away"}`}>
