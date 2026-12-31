@@ -120,3 +120,13 @@ async def test_what_is_about_the_money_may_be_said_twice(model):  # noqa: F811
     caller = await call("Send 250 dollars to Maria Gonzalez in Panama.", "Fine.")
     assert last(caller).startswith("Nothing has been sent yet.")
     await caller.hang_up()
+
+
+@leads
+@pytest.mark.parametrize("words, goes", [("Yes, 252.40 in all.", True), ("Yes, 252.40.", True), ("Yes, send 252.40.", False)])
+async def test_the_total_in_a_yes(model, words, goes):  # noqa: F811
+    model.on("250 dollars", tool("prepare_transfer", kind="send_dollars", amount_usd=250, destination="Panama", recipient_name="Maria Gonzalez"))
+    model.on("252.40", "Let me read it once more.")
+    caller = await call("CUST-1001, 4412. Send 250 dollars to Maria Gonzalez in Panama.", words)
+    assert [one["amount_usd"] for one in caller.session.state.transfers()] == ([250] if goes else []), last(caller)
+    await caller.hang_up()

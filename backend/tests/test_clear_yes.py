@@ -217,8 +217,8 @@ def test_the_total_alone_or_as_another_amount_is_no_yes(line):
     assert not clear_yes(line, AMOUNT, FEE, RECIPIENT, COUNTRY, total=True)
 
 
-@pytest.mark.parametrize("line, goes", [("Yes, 101.20 in all.", True), ("Yes, send 101.20.", False), ("Yes, 105 in all.", False), ("So 101.20 in all.", False)])
+@pytest.mark.parametrize("line, goes", [("Yes, 101.20 in all.", True), ("Yes, send it, 101.20 in total.", True), ("Yes, 101.20.", True), ("Yes, what is it in all?", False), ("Yes, send 101.20.", False), ("Yes, 105 in all.", False), ("So 101.20 in all.", False)])
 def test_the_total_in_a_whole_call(line, goes):
     said, sent = _call("send 100 dollars to Maria Gonzalez in Panama", line)
     assert "the fee is $1.20, so that's $101.20 in all, and they receive" in " ".join(said)
-    assert [one["amount_usd"] for one in sent] == ([100] if goes else []), said
+    assert [usd for _, usd, *_ in sent] == ([100] if goes else []), said

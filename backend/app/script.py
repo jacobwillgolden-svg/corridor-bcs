@@ -2267,7 +2267,7 @@ def _of_this_transfer(desk: Desk) -> str:
         return FROM_BANK if desk.pay_from == funding.BANK else funding.FROM_BALANCE
     if desk.action in coins.SWAPS and _WHAT_I_GET.search(text):
         return _quote_line(desk.quote)
-    if desk.quote.get("fee_usd") is not None and _IN_TOTAL.search(text) and not re.search(r"\b(?:what|which|where)\b(?![^.?!]*\btotal\b)[^.?!]*\brate\b", text, re.IGNORECASE):
+    if desk.quote.get("fee_usd") is not None and _IN_TOTAL.search(text) and not desk.agrees() and not re.search(r"\b(?:what|which|where)\b(?![^.?!]*\btotal\b)[^.?!]*\brate\b", text, re.IGNORECASE):
         if not re.search(r"\bhave left\b|\bleft over\b|\bhow much (?:will|do) i have\b(?! to\b)", text, re.IGNORECASE) or desk.hush or not desk.balances:
             return _in_total(desk)
         pays = desk.quote.get("from_coin") or (desk.quote["coin"] if desk.action == coins.SEND else "USD")  # "How much will I have left?"
