@@ -79,7 +79,7 @@ def check(state: CallState, sentence: str) -> tuple[str, str]:
         return "promised what this desk doesn't do", sentence
     if _NO_FEE.search(text) and not _KEEPING.search(text) and not _is_free(trade or done, text):
         return "said a fee that does not match the fee on this call", sentence
-    if _of_a_transfer(state, foreign) and not _HOLDS.search(text):
+    if (_of_a_transfer(state, foreign, not (trade or done)) or _SOMEBODY_GETS.search(text) and not _sends_it(trade or done)) and not _HOLDS.search(text):
         return "", sentence  # What somebody receives. The other guard knows that sum.
     if wrong := _sums_wrong(policy, text, named, trade, all_done):
         return wrong, sentence
@@ -118,13 +118,20 @@ def _is_free(trade: Any, text: str) -> bool:
     return bool(_EXCHANGE_FEE.search(text)) and kind in ("", SENDS) and not _NO_FEE.search(_EXCHANGE_FEE.sub(" ", text))
 
 
-def _of_a_transfer(state: CallState, foreign: list[Mention]) -> bool:
-    """A transfer in dollars is about, or its ways were compared, and it's paid out in this money."""
+_SOMEBODY_GETS = re.compile(r"\b(?:she|he|they|(?-i:[A-Z][a-z]+))(?:'ll|'d| will| would)? (?:gets?|receives?|be paid|be getting|is paid|are paid|ha(?:s|ve))\b|\bpa(?:id|ys?|ying) (?:it )?out\b|\barriv\w+ (?:as|in)\b|\breach(?:es)? (?:her|him|them)\b", _I)
+
+
+def _sends_it(trade: Any) -> bool:
+    return bool(trade) and (trade.get("kind") if isinstance(trade, dict) else trade.kind) == SENDS
+
+
+def _of_a_transfer(state: CallState, foreign: list[Mention], looked_up: bool = False) -> bool:
+    """A transfer in dollars is about, or its ways were compared, or the rate of a country was looked up, and it's paid out in this money."""
     from app.seed import CORRIDORS
 
     policy = state.policy
     around = [one_ for one_ in (policy.current_quote, vars(policy.prepared) if policy.prepared else None, policy.confirmed_transfer) if one_ and not is_money(one_)]
-    pays = {str(one_.get("receive_currency")) for one_ in around} | (set(state.rates) if state.ways else set())
+    pays = {str(one_.get("receive_currency")) for one_ in around} | (set(state.rates) if state.ways or looked_up else set())
     pays |= {CORRIDORS[one_["corridor_id"]]["receive_currency"] for one_ in around if one_.get("corridor_id") in CORRIDORS}
     return any(each.code in pays or each.code in FAMILIES and pays & set(FAMILIES[each.code]) for each in foreign)
 

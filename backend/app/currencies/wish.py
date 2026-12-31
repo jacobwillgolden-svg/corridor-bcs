@@ -15,7 +15,7 @@ from typing import Any
 from app import coins
 from app.currencies import EXCHANGE, SENDS, ears, words
 from app.currencies.ears import CHANGE, OTHER, SELL, Heard, Part
-from app.currencies.money import AUD, CAD, DOLLARS, FAMILIES, HELD, USD, name, one, units
+from app.currencies.money import AUD, CAD, COP, DOLLARS, FAMILIES, HELD, PESOS, USD, name, one, units
 from app.metals.desk import _LAST_QUESTION, _NO, _THE_SAME, _YES_WORD
 
 _I = re.IGNORECASE
@@ -24,6 +24,7 @@ _OFF = re.compile(r"\b(?:cancel|never ?mind|nvm|forget (?:about )?(?:it|that|the
 _TO_THEM = re.compile(r"\b(?:her|him|them|again|another|the same|more)\b", _I)
 _ONLY_A_SUM = re.compile(rf"\W*(?:(?:just|about|yes|no|ok|okay|um+|uh+|hi|hello|please)\W+)*(?:\d[\d,]*(?:\.\d+)?) {ears.MARK}(?:\W+(?:please|then|now|thanks?))*\W*", _I)
 _ANOTHER = re.compile(rf"\W*(?:(?:and|yes|yeah|ok|okay|now|then|give me|i want|i'd like)\W+)*(?:another ({ears._NUMBER})|({ears._NUMBER}) more)(?:\W+(?:please|then|now|too))*\W*", _I)
+_WHAT_THEY_GET = re.compile(r"\b(?:does|do|will|would|is|are) (?:she|he|they|it|(?-i:[A-Z][a-z]+)|my \w+) (?:get|receive|have|end up with|paid|getting)\b|\b(?:she|he|they)(?:'ll|'d| will| would) (?:get|receive|have)\b|\b(?:arrives?|comes? out)\b", _I)
 _WHAT_IS_LEFT = re.compile(r"\b(?:rest|remainder|remaining|other half|what's left)\b", _I)
 _COINS_OR_METAL = re.compile(r"\b(?:gold|silver|troy|ounces?|grams?)\b", _I)
 
@@ -109,7 +110,7 @@ class Desk:
         self.talk.append({"role": "user", "content": _as_dollars(heard.text)})
         spoke_of, self.said_last = self.said_last, tuple(each.code for each in ears.mentions(heard.text) if each.code not in (*FAMILIES, OTHER))
         self.that_one = self.recent and not (at_work or elsewhere or weighing or heard.asks or heard.also) and self._of_that_one(heard, spoke_of)
-        self.other = "" if self.that_one else "asks" if weighing and not heard.asks and not any(part.verb or part.sends or part.gives and part.gets for part in heard.parts) else self._something_else(heard, held)
+        self.other = "" if self.that_one else "asks" if weighing and not heard.asks and not any(part.verb or part.sends or part.gives and part.gets for part in heard.parts) else self._something_else(heard, held, elsewhere)
         if self.other:
             self.heard = Heard(text=heard.text)
             self.let_go = self.at_hand and self.other == "wants"
@@ -175,9 +176,11 @@ class Desk:
     def _agrees_to_the_offer(self, text: str) -> bool:
         return bool(_YES_WORD.search(text) or re.search(r"\bplease do\b|\bset (?:it|that) up\b", text, _I)) and "?" not in text and not _NO.search(text)
 
-    def _something_else(self, heard: Heard, held: dict[str, int] | None) -> str:
+    def _something_else(self, heard: Heard, held: dict[str, int] | None, elsewhere: str) -> str:
         """It's about coins, metal or a transfer in dollars, and there's no foreign money in it."""
         text = heard.text
+        if elsewhere == "dollars" and heard.asks == "rate" and _WHAT_THEY_GET.search(text) and not re.search(r"\d", text):
+            return "asks"  # "How much does she get in pesos?" That's the transfer they are talking about.
         foreign = [each for each in ears.mentions(text) if each.code not in (DOLLARS, USD)]
         if foreign and (heard.asks == "coin" or heard.wish or not _COINS_OR_METAL.search(text)):
             return ""
@@ -187,7 +190,8 @@ class Desk:
             return "wants" if coins.asked_for(text) else "asks"
         if self.at_hand and self.kind == SENDS and heard.parts and not any(part.gives or part.gets or part.loose for part in heard.parts):
             return ""  # "Send 100 then", with 200 euros to Priya on the table.
-        if any(part.sends for part in heard.parts) and not any(part.it and not part.gives and (self.last_done or self.at_hand or self.asks_what) for part in heard.parts) and not self._may_be_either(held) and not (self.recent and self._once_more(heard)):
+        which_dollars = self._may_be_either(held) and any(each.code == DOLLARS for each in ears.mentions(text))
+        if any(part.sends for part in heard.parts) and not any(part.it and not part.gives and (self.last_done or self.at_hand or self.asks_what) for part in heard.parts) and not which_dollars and not (self.recent and self._once_more(heard)):
             return "wants"
         if heard.wish and not self.at_hand and not self._begins(heard):
             return "asks"  # "Make it 300", of a transfer.
@@ -447,9 +451,10 @@ class Desk:
         by_account = there[0] if len(there) == 1 else ""
         before = [code for code in pool if code in self.named]
         by_words = before[0] if len(before) == 1 else ""
+        by_place = COP if open_ == PESOS and self.kind == SENDS and self.whom().country == "Colombia" else ""
         if held is None:
             return ""  # The account may still settle it, once he knows whose it is.
-        picks = {code for code in (by_account, by_words) if code}
+        picks = {code for code in (by_account, by_words, by_place) if code}
         return picks.pop() if len(picks) == 1 else ""
 
     def could_be(self, side: str, held: dict[str, int] | None) -> tuple[str, ...]:

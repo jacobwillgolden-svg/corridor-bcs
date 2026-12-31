@@ -892,6 +892,26 @@ def test_what_they_send_instead_of_an_offer_is_all_they_send(call):
     assert call.says("Yes.").endswith("Anything else?") and len(call.moved) == 1 and not call.policy.money.later
 
 
+@pytest.mark.parametrize("text", ["Status of PAY-24018?", "Send 150 to India for Priya Shah.", "Send 1 to India for Priya Shah.", "Pay Priya 20."])
+def test_with_canadian_dollars_too_he_only_asks_when_they_say_dollars(text, call):
+    call = riley(call)
+    assert call.says(text) is None and not call.policy.money.at_hand
+    assert call.says("Send 150 dollars to India for Priya Shah.") == "US or Canadian dollars?"
+
+
+def test_pesos_to_colombia(call):
+    """The account has Mexican ones and the country says Colombian ones, so he asks. With only Colombian ones, or none at all, the country settles it."""
+    assert call().says("Send 100000 pesos to Colombia for Juan Perez.") == "Mexican or Colombian pesos?"
+    assert "send 5,000 Colombian pesos to Juan Perez in Colombia" in riley(call).says("Send 5000 pesos to Juan Perez in Colombia.")
+
+
+def test_what_a_transfer_in_dollars_brings_there_is_for_the_script(call):
+    call = call()
+    call.policy.about = "dollars"
+    assert call.says("How much does she get in pesos?") is None
+    assert call.says("How many shekels is 100 dollars?").startswith("$100 is 345 shekels")
+
+
 def test_with_two_of_them_spoken_of_he_doesnt_pick_one(call):
     call = call()
     assert call.says("How many euros and pounds do I have?") == "You have 640 euros and 180 pounds."
