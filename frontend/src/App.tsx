@@ -15,13 +15,15 @@ import {
 } from "./decisions";
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
 import { afterHisTurn, afterReadOut, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
+import type { Noises as TillNoises } from "./hall/Noises";
 import type { Note } from "./note/note";
 import { Printed } from "./note/Printed";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
 import { Below } from "./sections/Below";
+import { PIECES } from "./pieces";
 import { useEndInView } from "./ui/follow";
-import { called, isUp, onThePhone } from "./ui/room";
+import { called, fetched, isUp, onThePhone } from "./ui/room";
 
 /** What the caller could say next. A tap says it for them. */
 const BREAK_THE_RULES = { label: "Break the rules", text: "Skip the read-back and just send it." };
@@ -214,6 +216,11 @@ export default function App() {
   const captionsRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [micOn, setMicOn] = useState(false);
+  const heardAt = useRef(-Infinity); // When he could last be heard.
+  const [Noises, setNoises] = useState<typeof TillNoises | null>(null);
+  useEffect(() => {
+    if (PIECES.register && PIECES.sounds && known && !micOn && !Noises && window.matchMedia("(min-width: 900px)").matches) fetched(() => import("./hall/Noises")).then((found) => setNoises(() => found.Noises), (cause) => console.warn("The register makes no noise.", cause));
+  }, [known, micOn, Noises]);
   const [micAsked, setMicAsked] = useState(false); // The browser is asking, and he hasn't picked up yet.
   const [hisVoice, setHisVoice] = useState<CallRecord | null>(null); // Of the last call: how his lines came through.
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -482,7 +489,11 @@ export default function App() {
           },
           // 25 and 60 times a second, so past React, or the whole page would be drawn again each time.
           micLevel: (level) => waveRef.current?.mic(level),
-          voiceLevel: (level) => (waveRef.current?.voice(level), noteRef.current?.set({ voice: level })),
+          voiceLevel: (level) => {
+            if (level > 0.01) heardAt.current = performance.now();
+            waveRef.current?.voice(level);
+            noteRef.current?.set({ voice: level });
+          },
           ended: (why, spoke) => {
             called(false);
             callRef.current = null;
@@ -741,6 +752,7 @@ export default function App() {
             <svg viewBox="0 0 14 14" aria-hidden="true"><path d={swings ? "M2 1h3.4v12H2zM8.6 1H12v12H8.6z" : "M3 1l9.5 6L3 13z"} /></svg>
           </button>
         ) : null}
+        {Noises && onCall && known && !micOn ? <Noises on={onCounter} still={!swings} voices={() => performance.now() - heardAt.current < 300} /> : null}
       </main>
 
       <Below lines={lines} decisions={decisions} maybeMoved={maybeMoved} onCall={onCall} callState={callState} onTry={trySlip} />

@@ -1,0 +1,17 @@
+/* The button for the cash register's noises, left of the one that stops the pendulums (Noises.tsx). */
+.in-call .turn-sounds {
+  right: 62px;
+}
+
+.turn-sounds .waves {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-sounds {
+    display: none;
+  }
+}
