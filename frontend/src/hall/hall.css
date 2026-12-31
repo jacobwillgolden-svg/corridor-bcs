@@ -337,8 +337,8 @@
   }
 
   .simulated {
-    /* "Your turn" and what follows it take the whole first line. */
-    top: calc(max(8px, env(safe-area-inset-top)) + 1.35rem);
+    /* Under the strip with whose turn it is. */
+    top: calc(max(4px, env(safe-area-inset-top)) + 42px);
     right: auto;
     bottom: auto;
     left: 11px;

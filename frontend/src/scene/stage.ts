@@ -40,7 +40,10 @@ const patch = async (name: string) => lay(await loaded(name), name);
 
 /** Cuts a thing out of a picture that the page has, as sharp as the picture is. It ends as a picture and not as a canvas: Safari's engine loses what is on a
  *  canvas once its layers change, and then the telephone has no shoulders. The server's rules let `blob:` in. */
-async function cut(picture: HTMLImageElement, wide: number, from: number, name: string): Promise<HTMLElement> {
+async function cut(shown: HTMLImageElement, wide: number, from: number, name: string): Promise<HTMLElement> {
+  // The file that the page chose, but by itself: beside `sizes` a browser gives a picture's size as the page shows it, and not as it is.
+  const picture = Object.assign(new Image(), { src: shown.currentSrc });
+  await picture.decode();
   const mask = await loaded(name), k = picture.naturalWidth / wide, [left, top, width, height] = AT[name];
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [Math.round(width * k), Math.round(height * k)];

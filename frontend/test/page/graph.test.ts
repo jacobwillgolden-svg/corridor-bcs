@@ -26,7 +26,7 @@ const graphThere = () => (document.querySelector(".rate-dot") ? "" : "no graph")
 /** Until the card has slid in, its line is drawn, and the window has followed it. */
 async function standsStill(page: Page) {
   await page.evaluate(async () => {
-    const moves = [...document.querySelector(".call-panel")!.getAnimations(), ...document.querySelector(".quote")!.getAnimations({ subtree: true })];
+    const moves = [...document.querySelector(".call-panel")!.getAnimations(), ...document.querySelector(".quote")!.getAnimations({ subtree: true })].filter((one) => (one as CSSAnimation).animationName !== "holds"); // The price's own time takes 90 seconds.
     await Promise.allSettled(moves.filter(({ effect }) => effect!.getComputedTiming().endTime !== Infinity).map((move) => move.finished));
   });
   const top = () => Math.round(document.querySelector(".quote")!.getBoundingClientRect().top);

@@ -17,6 +17,7 @@ import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } f
 import { afterHisTurn, afterReadOut, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
 import type { Noises as TillNoises } from "./hall/Noises";
 import type { Note } from "./note/note";
+import { Kept, type Sent } from "./note/Kept";
 import { Printed } from "./note/Printed";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
@@ -232,12 +233,18 @@ export default function App() {
   const row = offered ? "offer" : waits && quoteLife === "expired" ? "again" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
   const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row].map((one) => (one.text === "Make it 300 dollars." && quote?.amount === 300 ? { label: "Make it $200", text: "Make it 200 dollars." } : one));
   /** The last transfer once more: to whom it went, and not to whom it goes in an example. */
+  const [last, setLast] = useState<Sent | null>(null); // Its slip stays on the counter after the call.
+  const sum = !quote ? "" : quote.kind ? coins(quote.coinAmount, quote.coin) : money(quote.amount, "USD").replace(/\.00$/, "");
   const again = quoteLife === "sent" && quote && ready?.to && !swap
     ? {
-        label: `Send ${ready.to.split(/\s+/)[0]} ${quote.kind ? coins(quote.coinAmount, quote.coin) : money(quote.amount, "USD").replace(/\.00$/, "")} again`,
+        label: `Send ${ready.to.split(/\s+/)[0]} ${sum} again`,
         text: quote.kind ? `Send ${coins(quote.coinAmount, quote.coin)} to ${ready.to}.` : `Send ${quote.amount} dollars to ${ready.to} in ${quote.destination}.`,
       }
     : null;
+  const sentTo = again && ready ? ready.to.split(/\s+/)[0]! : "";
+  useEffect(() => {
+    if (sentTo) setLast({ sum, to: sentTo });
+  }, [sentTo, sum]);
   const buttons = toSay.flatMap((one) => (one.label !== "Send the same again" ? [one] : again ? [again] : []));
   const [allSaid, setAllSaid] = useState(""); // The row whose last lines a phone shows too.
   const quoteState: QuoteState =
@@ -322,6 +329,7 @@ export default function App() {
     setDecisions([]);
     setQuote(null);
     setReady(null);
+    setLast(null);
     setBalances(null);
     setBank(false);
     setOffered(false);
@@ -662,6 +670,7 @@ export default function App() {
                 nothing move without your clear yes.
               </span>
             </p>
+            {last ? <Kept sent={last} still={!swings} /> : null}
             <p className="recorded-line" id="recorded">{RECORDED}</p>
             <div className="start-row">
               <button type="button" className="primary" ref={startRef} aria-describedby="recorded" onClick={() => beginCall()}>
@@ -683,7 +692,10 @@ export default function App() {
             <div className="call-top">
               <Waveform ref={waveRef} />
               <p className={`state state-${callState}`}>{STATE_WORDS[callState]}</p>
-              <p className="live">{mode ? LINES[mode] : "Calling"}{shown?.read && shown.brief?.trim() ? ` · ${shown.brief}` : ""}</p>
+              <p className="live">{mode ? LINES[mode] : "Calling"}{shown?.read && shown.brief?.trim() ? <span className="brief"> · {shown.brief}</span> : null}</p>
+              <button type="button" className="end" onClick={endCall}>
+                End call
+              </button>
             </div>
             <div className={`call-dock${row === "yes" || row === "swap" || row === "offer" ? " reads" : ""}`}>
               <div
@@ -705,7 +717,7 @@ export default function App() {
                   const waits = !yesWaits && tapped.some((line) => line.startsWith(text)); // The ID can have a wish behind it.
                   return (
                     // What waits for his answer keeps its place, or a second tap would land on the button beside it.
-                    <button key={label} type="button" className={A_YES.test(text) && row !== "offer" ? "primary" : row === "again" && text === toSay[0].text ? "next" : undefined} aria-disabled={waits} style={!waits ? undefined : text === MY_ID ? { visibility: "hidden" } : { opacity: 0.5 }} onClick={() => sendLine(text, true)}>
+                    <button key={label} type="button" className={A_YES.test(text) && row !== "offer" ? `primary${gates.heard ? "" : " filling"}` : row === "again" && text === toSay[0].text ? "next" : undefined} aria-disabled={waits} style={!waits ? undefined : text === MY_ID ? { visibility: "hidden" } : { opacity: 0.5 }} onClick={() => sendLine(text, true)}>
                       {label}
                     </button>
                   );
@@ -729,11 +741,10 @@ export default function App() {
                   autoComplete="off"
                   maxLength={400}
                 />
-                <button type="submit">Send</button>
+                <button type="submit" className="send" aria-label="Send">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2.5M3 7.5l5-5 5 5" /></svg>
+                </button>
               </form>
-              <button type="button" className="end" onClick={endCall}>
-                End call
-              </button>
             </div>
             {noticeBox}
             <LastDecision step={newest} number={decisions.length} />

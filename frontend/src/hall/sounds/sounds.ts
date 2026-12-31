@@ -22,13 +22,13 @@ export type Sounds = {
   stop: () => void;
 };
 
-const KEPT = "corridor-sounds"; // "off" once somebody has turned them off.
+const KEPT = "corridor-sounds"; // "on" once somebody has turned them on. Until then the counter is silent.
 const LOUD = 0.5; // The loudest of them is then under his voice.
 const LOUD_BY_THE_MIC = 0.25; // On a loudspeaker with the microphone open: 6 decibels less.
 const SLICE = 0.01;
 const FADE = 0.02;
 
-const remembered = () => { try { return localStorage.getItem(KEPT) !== "off"; } catch { return true; } };
+const remembered = () => { try { return localStorage.getItem(KEPT) === "on"; } catch { return false; } };
 
 /** `files` holds the address of each sound. Make it after "Start a call", with the clerk's own context. */
 export function hallSounds(context: AudioContext, files: Partial<Record<Sound, string>>, around: Around): Sounds {
@@ -92,7 +92,7 @@ export function hallSounds(context: AudioContext, files: Partial<Record<Sound, s
     on: () => wanted,
     turn(on) {
       wanted = on;
-      try { if (on) localStorage.removeItem(KEPT); else localStorage.setItem(KEPT, "off"); } catch { /* It holds for this visit. */ }
+      try { if (on) localStorage.setItem(KEPT, "on"); else localStorage.removeItem(KEPT); } catch { /* It holds for this visit. */ }
       if (on) load(); else hush();
     },
     levelAt(time) {

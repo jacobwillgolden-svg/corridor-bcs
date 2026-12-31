@@ -3,18 +3,24 @@ import { isStill } from "./motion";
 import { fetched, line, onceFree } from "./room";
 
 /** A picture for phones and, if it isn't the same, one for wide windows, each as AVIF and as WebP. tools/stills.py makes them. */
-export type StillFiles = { phone: [avif: string, webp: string]; wide?: [avif: string, webp: string] };
+export type StillFiles = { phone: Pair; wide?: Pair; sharp?: { phone: Sharp; wide: Sharp } };
+type Pair = [avif: string, webp: string];
+/** The same picture for a screen that shows two or three dots where others show one. `widths`: of the small file and of this one. `sizes`:
+ *  how wide it stands in the window, which is more than the window where it fills the height. */
+type Sharp = { avif: string; widths: [small: number, large: number]; sizes: string };
 
 /** What stands in a scene's place until it is drawn, or instead of it. It fades in once it is there, and out when it goes `away`. */
 export function Still({ files, className = "", alt = "", away = false, onDone }: { files: StillFiles; className?: string; alt?: string; away?: boolean; onDone?: () => void }) {
   const [here, setHere] = useState(false);
   const phones = "(max-width: 899px)";
   const wide = files.wide ?? files.phone;
+  const [good] = useState(() => !!files.sharp && line() === "good"); // The large files are for whoever has the line for them. Asked once, or it would be fetched twice.
+  const avif = (small: string, sharp?: Sharp) => (sharp && good ? { srcSet: `${small} ${sharp.widths[0]}w, ${sharp.avif} ${sharp.widths[1]}w`, sizes: sharp.sizes } : { srcSet: small });
   return (
     <picture>
-      <source media={phones} type="image/avif" srcSet={files.phone[0]} />
+      <source media={phones} type="image/avif" {...avif(files.phone[0], files.sharp?.phone)} />
       <source media={phones} srcSet={files.phone[1]} />
-      <source type="image/avif" srcSet={wide[0]} />
+      <source type="image/avif" {...avif(wide[0], files.sharp?.wide)} />
       <source srcSet={wide[1]} />
       {/* Without a src of its own: Safari fetches that at once, before the picture has its say. */}
       <img className={`still ${className}${here && !away ? " here" : ""}`} alt={alt} decoding="async" onLoad={() => (setHere(true), onDone?.())} onError={onDone} />
