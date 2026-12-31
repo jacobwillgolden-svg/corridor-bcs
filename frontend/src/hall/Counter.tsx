@@ -191,7 +191,7 @@ export function Counter({ onCall, here, gates, on, card, speaks, still, onHere }
         <>
           <Folded on={on} />
           <GateNames gates={gates} />
-          {on?.own ? <p className="note-names">{on.own.names}</p> : null}
+          {on?.own ? <p className="note-names own">{on.own.names}</p> : null}
           {on && single.length ? <p className="note-names"><span /><Counted sum={on.dollars} notes={single} /></p> : null}
           {notes ? (
             <p className={`note-names${register ? " by-till" : ""}`}>

@@ -25,6 +25,11 @@
   transition: none;
 }
 
+/* The account is longer here, so a phone sees more of the counter, and a corner of the card that has been put aside. */
+.hall:has(.note-names.own) [data-depth="card"] {
+  opacity: 0;
+}
+
 .wallet + .money-held {
   margin-top: 2px;
   padding-top: 0;

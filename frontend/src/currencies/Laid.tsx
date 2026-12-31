@@ -50,7 +50,7 @@ function papers(sum: Sum | null, side: Side): At[] {
 function paperOf(sum: Sum, side: Side): string {
   if (sum.code === "USD") return dollarName(dollars(sum.amount, side));
   const home = HOMES[sum.code], note = home === "Mexico" ? undefined : OTHERS[home];
-  return note?.name ?? (PIECES.draft ? "Banker's draft, made up" : "");
+  return note ? `Old note: ${note.name}` : (PIECES.draft ? "Banker's draft, made up" : "");
 }
 
 function Name({ words, paper }: { words: (string | undefined)[]; paper: string }) {

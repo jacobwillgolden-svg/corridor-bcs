@@ -39,7 +39,7 @@ export function Slip({ trade, held, state, usd }: { trade: Trade; held: Held | n
         {sent ? <strong className="quote-done">{sends ? "Sent" : sells ? "Sold" : "Bought"}</strong> : <span className="quote-amount">{short(main.said)}</span>}
         <span className="quote-to">
           {" "}{sent ? <b>{main.said}</b> : named}
-          {sends ? <>{to ? <> to <b>{to}</b></> : null}{place ? ` in ${place}` : ""}</> : sent || !against ? null : <>{named ? ", " : ""}into <b>{against.said}</b></>}
+          {sends ? <>{to ? <> to <b>{to}</b></> : null}{place ? ` in ${place}` : ""}</> : sent || !against ? null : <>{named ? ", " : ""}into <b>{state === "expired" ? against.said.split(" ").slice(1).join(" ") || "dollars" : against.said}</b></>}
         </span>
       </p>
       {trade.slips.some((slip) => slip in SLIPS) && state === "ready" ? <p className="quote-slip">{trade.slips.flatMap((slip) => SLIPS[slip] ?? []).join(". ")}</p> : null}
