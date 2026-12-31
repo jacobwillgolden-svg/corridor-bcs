@@ -1067,7 +1067,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(rgba(9, 11, 11, 0.46), rgba(9, 11, 11, 0.62) 12%, rgba(9, 11, 11, 0.68) 40%, rgba(9, 11, 11, 0.64) 62%, transparent 78%);
+    background: var(--veil);
     opacity: 0;
     animation: unveil 0.9s ease-in-out;
   }
