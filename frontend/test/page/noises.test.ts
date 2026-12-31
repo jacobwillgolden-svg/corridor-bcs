@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { asked, inBrowser, part, pause, says, settles, startCall, type Page } from "./page.ts";
 
 const READ_OUT = { type: "read_out", heard: true };
-const mp3 = () => asked.filter((path) => path.endsWith(".mp3"));
+/** The register's own. The telephone's dial has one file as well (dial.test.ts), which comes with the first screen's extras. */
+const mp3 = () => asked.filter((path) => path.endsWith(".mp3") && !/\/dial-/.test(path));
 
 /** Counts each sound that is started. The page's own code decides which and when. */
 const listens = (page: Page) => page.evaluate(() => {
