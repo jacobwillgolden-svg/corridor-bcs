@@ -7,7 +7,7 @@
  *  `strength` runs from 0 to 1: how hard a thing lands, so how loud it would be. */
 
 export type Moment =
-  // The shots, as handover/award-motion.md has them. Each holds until the next one begins.
+  // The shots. Each holds until the next one begins.
   | "arriving" // The light begins to come up along the hall.
   | "waiting" // The hall is lit, and nobody is calling.
   | "lifting" // The button is pressed: the receiver comes off its cradle.

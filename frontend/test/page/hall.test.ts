@@ -112,7 +112,7 @@ const till = () => {
   return {
     there: !!top && !top.classList.contains("away"),
     sum: document.querySelector(".register-tabs.up")?.textContent ?? "",
-    drawer: names(".register").filter((name) => /^(bundle|three|none|\d+)-\d$/.test(name)).join(),
+    drawer: names(".register").filter((name) => /^(bundle|three|two|two-fifty|none|\d+)-\d$/.test(name)).join(),
     loose: names(".till .dealt > picture").length,
     light: [...document.querySelectorAll(".sun")].findIndex((one) => one.classList.contains("here")),
   };
@@ -131,6 +131,8 @@ inBrowser("the cash register rings up a transfer, opens only on what the sum is,
   await rings(page, { there: true, sum: "", drawer: "", loose: 0, light: -1 });
   await says(page, [quoted(20)]);
   await rings(page, { sum: "$20", drawer: "20-6", loose: 0, light: 1 }); // Its own shadow lies where the dollars' light would.
+  await says(page, [quoted(250)]);
+  await rings(page, { sum: "$250", drawer: "two-fifty-6", loose: 0 });
   await says(page, [quoted(482.5)]);
   await rings(page, { sum: "$482.50", drawer: "", loose: fan(482.5).length, light: 1 }); // No picture of the drawer is that sum, so it lies in front.
   await says(page, [...part(2), READ_OUT(true)]);
@@ -281,6 +283,7 @@ inBrowser("on a phone the slip folds while the capsule goes, comes back by itsel
   assert.match(await page.evaluate(() => document.querySelector(".fold-line")!.textContent!), /^Sent to Maria, on its way, about \d+ minutes$/);
   assert.match(await page.evaluate(() => document.querySelector(".quote-facts")!.textContent!), /2,493\.50 PAB/, "a screen reader still has it");
   await pause(600);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".paper > :not(.fold-line, .note-lines)")].filter((one) => getComputedStyle(one).opacity !== "0" && getComputedStyle(one).display !== "none").map((one) => one.className)), [], "words show through the fold");
   const inSight = await page.evaluate(() => [...document.querySelectorAll(".gate")].map((gate) => gate.querySelector("img")!.getBoundingClientRect()).every(({ top, bottom }) => bottom > 0 && top > -10 && bottom < document.querySelector(".paper")!.getBoundingClientRect().top));
   assert.ok(inSight, "a gate is hidden");
   await settles(page, back, undefined, 7);

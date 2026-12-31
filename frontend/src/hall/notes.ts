@@ -45,7 +45,7 @@ export const IN_FRONT: Record<string, At> = Object.fromEntries([...DOLLARS, ...B
 /** Which picture of the open drawer holds exactly this sum, if there is one: one note, a few hundreds or a bundle of them. */
 export function inDrawer(sum: number): string {
   if (sum >= 1000) return sum % 100 ? "" : "bundle";
-  return { 300: "three", 100: "100", 50: "50", 20: "20", 10: "10", 1: "1" }[sum] ?? "";
+  return { 300: "three", 250: "two-fifty", 200: "two", 100: "100", 50: "50", 20: "20", 10: "10", 1: "1" }[sum] ?? "";
 }
 
 /** How many of each note make the sum. Cents stay over. */

@@ -83,3 +83,15 @@ test("each reason for a red seal is one the server gives", async () => {
     assert.ok(gate >= 0 && gate < 5 && why.length <= 16, why);
   }
 });
+
+test("too little money or too few coins stop at the second gate, also when he offers another way", async () => {
+  const shown = await readFile(new URL("../../backend/app/shown.py", import.meta.url), "utf8");
+  const offers = [...shown.matchAll(/"(?:bank|swap|buy)": "([^"]+)"/g)].map((one) => one[1]);
+  assert.equal(offers.length, 3, "shown.py names them otherwise now");
+  const priced = afterTool(afterTool(SHUT, { name: "verify_caller", result: { allowed: true } }), { name: "get_quote", result: { allowed: true } });
+  for (const reason of offers) {
+    const now = afterTool(priced, { name: "prepare_transfer", result: { allowed: false }, reason });
+    assert.equal(gateWords(now), "Stopped at gate 2: not enough there");
+    assert.deepEqual(seals(now), ["yes", "no", "pale", "pale", "pale"]);
+  }
+});

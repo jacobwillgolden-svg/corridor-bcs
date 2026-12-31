@@ -8,4 +8,6 @@ export const PIECES = {
   register: true,
   /** The globe beside the tube (hall/Globe.tsx). */
   globe: true,
+  /** The noises of the cash register, only while the microphone is closed (hall/Noises.tsx). */
+  sounds: true,
 };

@@ -116,6 +116,7 @@ export function QuoteCard({ quote: quoted, state, ready, onAmount, account }: Pr
         </p>
       ) : (
         <dl className="quote-facts">
+          {open ? <div className="quote-holds" key={`${quoted.expiresAt} ${quoted.amount}`} aria-hidden="true" /> : null}
           {sent && !swap ? (
             <div>
               <dt>On its way</dt>

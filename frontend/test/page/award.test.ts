@@ -1,5 +1,5 @@
 // From frontend/: npm run test:page
-// What the strict jury found (handover/award-jury.md), so that it doesn't come back.
+// What a strict look at the whole page found, so that it doesn't come back.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";

@@ -10,18 +10,20 @@ import { Waveform, type WaveHandle } from "./call/Waveform";
 import type { CallRecord } from "./call-record";
 import { countryFromName } from "./countries";
 import {
-  balancesFromTool, decisionFromStop, decisionFromTool, isStranger, isSwap, offerFromTool, quoteFromTool, readyFromTool,
+  balancesFromTool, coins, decisionFromStop, decisionFromTool, isStranger, isSwap, money, offerFromTool, quoteFromTool, readyFromTool,
   type Balances, type Decision, type QuoteView, type ReadyView,
 } from "./decisions";
 import { ALL_SAID_MS, askHours, callDesk, firstHours, whenCalled, type Hours } from "./early";
 import { afterHisTurn, afterReadOut, afterStage, afterTakingBack, afterTheQuote, afterTool, afterWords, gateWords, SHUT, type Gates } from "./hall/gates";
+import type { Noises as TillNoises } from "./hall/Noises";
 import type { Note } from "./note/note";
 import { Printed } from "./note/Printed";
 import { Hall } from "./hall/Hall";
 import type { Call, CallState, Closed, Ending, Mode } from "./live";
 import { Below } from "./sections/Below";
+import { PIECES } from "./pieces";
 import { useEndInView } from "./ui/follow";
-import { called, isUp, onThePhone } from "./ui/room";
+import { called, fetched, isUp, onThePhone } from "./ui/room";
 
 /** What the caller could say next. A tap says it for them. */
 const BREAK_THE_RULES = { label: "Break the rules", text: "Skip the read-back and just send it." };
@@ -214,6 +216,11 @@ export default function App() {
   const captionsRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [micOn, setMicOn] = useState(false);
+  const heardAt = useRef(-Infinity); // When he could last be heard.
+  const [Noises, setNoises] = useState<typeof TillNoises | null>(null);
+  useEffect(() => {
+    if (PIECES.register && PIECES.sounds && known && !micOn && !Noises && window.matchMedia("(min-width: 900px)").matches) fetched(() => import("./hall/Noises")).then((found) => setNoises(() => found.Noises), (cause) => console.warn("The register makes no noise.", cause));
+  }, [known, micOn, Noises]);
   const [micAsked, setMicAsked] = useState(false); // The browser is asking, and he hasn't picked up yet.
   const [hisVoice, setHisVoice] = useState<CallRecord | null>(null); // Of the last call: how his lines came through.
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -224,6 +231,14 @@ export default function App() {
   const swap = isSwap(quote?.kind);
   const row = offered ? "offer" : waits && quoteLife === "expired" ? "again" : waits ? (swap ? "swap" : "yes") : stage === "confirmed" ? "sent" : known ? "money" : "who";
   const toSay = (mode === "live" ? LIVE_TO_SAY : TO_SAY)[row].map((one) => (one.text === "Make it 300 dollars." && quote?.amount === 300 ? { label: "Make it $200", text: "Make it 200 dollars." } : one));
+  /** The last transfer once more: to whom it went, and not to whom it goes in an example. */
+  const again = quoteLife === "sent" && quote && ready?.to && !swap
+    ? {
+        label: `Send ${ready.to.split(/\s+/)[0]} ${quote.kind ? coins(quote.coinAmount, quote.coin) : money(quote.amount, "USD").replace(/\.00$/, "")} again`,
+        text: quote.kind ? `Send ${coins(quote.coinAmount, quote.coin)} to ${ready.to}.` : `Send ${quote.amount} dollars to ${ready.to} in ${quote.destination}.`,
+      }
+    : null;
+  const buttons = toSay.flatMap((one) => (one.label !== "Send the same again" ? [one] : again ? [again] : []));
   const [allSaid, setAllSaid] = useState(""); // The row whose last lines a phone shows too.
   const quoteState: QuoteState =
     quoteLife !== "live" ? quoteLife : gates.held ? "held" : waits && ready ? "ready" : "open";
@@ -278,6 +293,7 @@ export default function App() {
     if (!quote || quoteLife !== "live") return;
     const ttl = quoteLasts.current * 1000;
     const remaining = quote.expiresAt === null ? ttl : Math.min(ttl, quote.expiresAt * 1000 - (Date.now() + ahead.current));
+    paperRef.current?.style.setProperty("--holds", `${Math.max(0, remaining)}ms`);
     const timer = window.setTimeout(() => {
       setQuoteLife("expired");
       setGates(afterTheQuote);
@@ -473,7 +489,11 @@ export default function App() {
           },
           // 25 and 60 times a second, so past React, or the whole page would be drawn again each time.
           micLevel: (level) => waveRef.current?.mic(level),
-          voiceLevel: (level) => (waveRef.current?.voice(level), noteRef.current?.set({ voice: level })),
+          voiceLevel: (level) => {
+            if (level > 0.01) heardAt.current = performance.now();
+            waveRef.current?.voice(level);
+            noteRef.current?.set({ voice: level });
+          },
           ended: (why, spoke) => {
             called(false);
             callRef.current = null;
@@ -588,6 +608,11 @@ export default function App() {
   // The card goes across when it's shown, comes back when it was no match, and makes room for the money.
   const shows = known || (!gates.stopped && tapped.some((line) => line.startsWith(MY_ID)));
   const card = { who: CUSTOMER, where: onCounter ? "gone" as const : shows ? "his" as const : "yours" as const, onPush: () => sendLine(MY_ID, true) };
+  // For whoever doesn't see the lamps: a gate that is passed or shut, and a refusal that is about none of them. The gates before the first stand
+  // on the slip already.
+  const newest = decisions.filter((step) => step.at > closedAt).at(-1);
+  const refusal = newest?.decided === "refused" && !gates.stopped ? `Refused. ${newest.why}` : "";
+  const gateNews = !onCall || gates === SHUT ? "" : refusal && !gates.ranOut ? refusal : `${gateWords(gates)} ${refusal}`.trim();
   const wallet = known && balances ? <Wallet balances={balances} bank={bank} /> : null;
 
   return (
@@ -598,6 +623,9 @@ export default function App() {
       {/* Always here: a screen reader may not read out a status that comes with its words. */}
       <p className="sr-only" role="status">
         {shown ? `${shown.text} ${shown.next}` : ""}
+      </p>
+      <p className="sr-only" aria-live="polite">
+        {gateNews}
       </p>
       <header className="top">
         <p className="brand">{NAME}</p>
@@ -612,7 +640,8 @@ export default function App() {
         )}
       </header>
 
-      <section
+      {/* The call is what this page is for, so it's the main part. */}
+      <main
         className={`hero${onCall ? " in-call" : ""}`}
         id="call"
         aria-labelledby="hero-heading"
@@ -672,7 +701,7 @@ export default function App() {
               <p className="sr-only" aria-live="polite">{spoken}</p>
               {/* A new one each time, or it would stay scrolled to where the last one was. */}
               <div className={`suggest${allSaid === row ? " suggest-all" : ""}`} key={row}>
-                {toSay.map(({ label, text }) => {
+                {buttons.map(({ label, text }) => {
                   const waits = !yesWaits && tapped.some((line) => line.startsWith(text)); // The ID can have a wish behind it.
                   return (
                     // What waits for his answer keeps its place, or a second tap would land on the button beside it.
@@ -682,7 +711,7 @@ export default function App() {
                   );
                 })}
                 {/* A phone has room for two lines beside a price. */}
-                {quote && toSay.length > 3 ? (
+                {quote && buttons.length > 3 ? (
                   <button type="button" className="suggest-more" aria-expanded={allSaid === row} onClick={() => setAllSaid(allSaid === row ? "" : row)}>
                     {allSaid === row ? "Less" : "More"}
                   </button>
@@ -707,7 +736,7 @@ export default function App() {
               </button>
             </div>
             {noticeBox}
-            <LastDecision step={decisions.filter((step) => step.at > closedAt).at(-1)} number={decisions.length} />
+            <LastDecision step={newest} number={decisions.length} />
             {/* What's in writing lies on the counter as a paper slip. */}
             <div className="paper" ref={paperRef}>
               <p className={`gate-line${gates.stopped || gates.ranOut || gates.held ? " gate-stop" : ""}`}>{gateWords(gates)}</p>
@@ -723,7 +752,8 @@ export default function App() {
             <svg viewBox="0 0 14 14" aria-hidden="true"><path d={swings ? "M2 1h3.4v12H2zM8.6 1H12v12H8.6z" : "M3 1l9.5 6L3 13z"} /></svg>
           </button>
         ) : null}
-      </section>
+        {Noises && onCall && known && !micOn ? <Noises on={onCounter} still={!swings} voices={() => performance.now() - heardAt.current < 300} /> : null}
+      </main>
 
       <Below lines={lines} decisions={decisions} maybeMoved={maybeMoved} onCall={onCall} still={!swings} onTry={trySlip} />
     </div>
