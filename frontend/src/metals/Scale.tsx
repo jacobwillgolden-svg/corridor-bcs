@@ -95,6 +95,7 @@ function Counter({ sun = "", shown: { works, items, place, paid } }: { sun?: "" 
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+const LEANS = 920; // Milliseconds until the camera is over the balance, as metals.css has it.
 const LIFT = 78; // How high the metal is carried on its way.
 
 /** Puts the numbers of works.ts on the page, past React: transforms and opacity, and only what has changed. */
@@ -115,7 +116,7 @@ function painter(box: HTMLElement, works: Works, come: Spring) {
   return (place: Place) => {
     const { angle } = works.beam, down = ARM * Math.sin(angle), here = Math.max(0, Math.min(1, come.value));
     for (const find of copies) {
-      set(find(".m-balance"), `translate3d(${((1 - come.value) * -230).toFixed(2)}px, ${((1 - come.value) * -34).toFixed(2)}px, 0)`, Math.min(1, here * 2.2));
+      set(find(".m-balance"), `translate3d(${((1 - come.value) * -230).toFixed(2)}px, ${((1 - come.value) * -34).toFixed(2)}px, 0)`, Math.min(1, here * 5));
       set(find(".m-beam"), `rotate(${((-angle * 180) / Math.PI).toFixed(3)}deg)`, 1);
       set(find(".m-pan.left"), `translate3d(0, ${down.toFixed(2)}px, 0)`, 1);
       set(find(".m-pan.right"), `translate3d(0, ${(-down).toFixed(2)}px, 0)`, 1);
@@ -309,6 +310,7 @@ export function Scale({ said, gates, state, still, busy }: { said: Said[]; gates
     hall.dataset.metal = "";
     if (place === WIDE) return () => void delete hall.dataset.metal;
     let was = "";
+    const there = setTimeout(() => (hall.dataset.metal = "there"), LEANS);
     const look = () => {
       const words = document.querySelector(".call-panel")?.getBoundingClientRect(), box = hall.getBoundingClientRect();
       const [, x, y, scale] = /translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([\d.]+)\)/.exec(picture.style.transform)?.map(Number) ?? [];
@@ -329,6 +331,7 @@ export function Scale({ said, gates, state, still, busy }: { said: Said[]; gates
     const words = document.querySelector(".call-panel");
     if (words) sized.observe(words);
     return () => {
+      clearTimeout(there);
       placed.disconnect();
       sized.disconnect();
       picture.style.translate = picture.style.scale = "";
@@ -396,7 +399,7 @@ export function Scale({ said, gates, state, still, busy }: { said: Said[]; gates
           ) : null}
           {here && trade.weight && trade.metal ? (
             <div className="m-names" style={{ top: place.names }}>
-              <span className="m-left" style={{ left: place.left ?? place.foot[0] + (LEFT[0] - FOOT[0]) * place.size }}>{refused || done ? (sold ? `${money(trade.total)} for you` : "") : `${trade.weight.said} of ${trade.metal}`}</span>
+              <span className="m-left" style={{ left: place.left ?? place.foot[0] + (LEFT[0] - FOOT[0]) * place.size }}>{refused || done ? (sold && heard.over ? `${money(trade.total)} for you` : "") : `${trade.weight.said} of ${trade.metal}`}</span>
               <span style={{ left: place.foot[0] + (RIGHT[0] - FOOT[0]) * place.size }}>{brass}</span>
               {heard.over && done && !sold ? <span className="m-yours" style={{ left: place.caller[0], top: place.caller[1] + 40 - place.names }}>{place.dollars ? `${trade.weight.said} of ${trade.metal}, yours` : "yours"}</span> : null}
             </div>

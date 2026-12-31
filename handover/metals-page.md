@@ -4,10 +4,11 @@
 With the price the brass weights go into the right pan one by one, until the beam is level. With "yes" the gold is set down on the caller's side; silver that is sold goes to the
 teller's side, and old dollar notes lie in the pan where it was. A slip on the same paper says it all in writing, and the account shows gold and silver with what they're worth today.
 
-Look first at [the purchase on a computer](metals-page/computer.mp4) and [on a phone](metals-page/phone.mp4), about 15 seconds each: ten grams of gold, from the first word to "Done". The rest of the moments
+Look first at [the purchase on a computer](metals-page/computer.mp4) and [on a phone](metals-page/phone.mp4), 14 seconds each: ten grams of gold, from the first word to "Done". The rest of the moments
 is in [states.jpg](metals-page/states.jpg) and [sizes.jpg](metals-page/sizes.jpg).
 
-**With `METALS` off the page is the same as before**: PROOF_SAME
+**With `METALS` off the page is the same as before**: 240 pictures of a transfer and a coin trade, at 1440 x 900, 1280 x 720, 390 x 844 and 844 x 390, taken from the joined base and from this branch at the same
+moments. None differs. Nothing of this folder is fetched either.
 
 Three things are open:
 
@@ -68,7 +69,7 @@ Everything else is in `frontend/src/metals/`, `frontend/test/metals.test.ts`, `f
 
 | File | Before | After |
 | --- | --- | --- |
-| `frontend/src/live.ts`, 474 | `case "tool":` | `case "tool":`<br>`case "metal": // What lies on the balance.` |
+| `frontend/src/live.ts`, 475 | `case "read_out": // Only for the gates.` | the same, and under it<br>`case "metal": // What lies on the balance.`<br>In this order it takes no byte more: what a call needs has 13,000 at most. |
 | `frontend/src/decisions.ts`, 140 to 143 | the end of `STEPS` | four names: `price_metal`, `quote_metal`, `prepare_metal`, `confirm_metal` |
 | `frontend/src/decisions.ts`, 158 | `moved: name === "confirm_transfer" && allowed` | `moved: /^confirm_/.test(name) && allowed` |
 | `frontend/src/scene/moments.ts`, 39 to 44 | `\| "gate-refused";` | `\| "gate-refused"` and four moments for the sounds: `metal-set`, `weight-set`, `beam-level`, `metal-over` |
@@ -77,7 +78,7 @@ Everything else is in `frontend/src/metals/`, `frontend/test/metals.test.ts`, `f
 **Two small additions on the server**, both only with `METALS=1`. Its first word is now `{"type": "metal", "doing": "nothing"}`: without it the page couldn't offer "How much is silver?" before the ID. And
 each holding in `metals` has `worth_usd`, the price of that moment (`backend/app/metals/page.py`), because the page mustn't make up a price.
 
-What the balance leans on in the hall, if somebody rebuilds that: `.hall-picture`, `[data-depth="tube"]`, `[data-depth="counter"]`, three `.sun` in the order of `SUN`, `.call-panel`, `.paper`, `.simulated`, and the pictures `balance/stand`, `beam`, `pan-left`, `pan-right`.
+What the balance leans on in the hall, if somebody rebuilds that: `.hall-picture`, `[data-depth="tube"]`, `[data-depth="counter"]`, three `.sun` in the order of `SUN`, `.call-panel`, `.paper`, `.simulated`, `.way` with `.capsule` and `.roll-shadow`, and the pictures `balance/stand`, `beam`, `pan-left`, `pan-right`.
 
 ## The renders that are needed
 
@@ -130,13 +131,41 @@ Four more that aren't in the list yet, because they belong to the hall:
 
 ## Proof
 
-PROOF
+**Where this started.** The joined base, before a line of mine:
+
+| Run | Result |
+| --- | --- |
+| Unit tests of the page | 230 of 230 |
+| Browser tests, Chromium | 179 of 181. "A link further down…" (`start.test.ts`) and "on a good line the hall's picture…" (`award.test.ts`) failed. Alone both pass, three times out of three |
+| Server, `METALS` off | 7,584 passed |
+| Server, `METALS=1` | 7,580 passed, 4 failed. Three count the teller's fixed lines, which are more with metal: `test_teller_words.py` now asks for `METALS` off by itself. The fourth, one of the random calls in `test_metals_calls.py`, failed once while pictures were being rendered beside it, and passed alone twice |
+
+**Now**, on the final code:
+
+| Run | Result |
+| --- | --- |
+| Unit tests of the page | 243 of 243, 13 of them new |
+| Browser tests, Chromium | 195 of 196, 15 of them new. "A link further down…" fails as on the base, only while other files run beside it on this small computer. Its own file passes 33 of 33 |
+| Server, `METALS` off | FIN_OFF |
+| Server, `METALS=1` | FIN_ON |
+| A call that the model leads (`AGENT_LEADS=1`), `METALS` off and on | FIN_LEAD |
+| The page's bytes | the page itself 8,519 of 9,000, a call 12,955 of 13,000, the first screen 84,594 of 90,000, the page below 21,455 of 25,000. All of this folder together, without pictures: METAL_BYTES |
+| `METALS` off, picture by picture | 240 pictures, 0 differ |
+
+What the new tests hold: the weights add up for 200 random weights, out of one box; so does the metal, and no stamp lies; the beam falls to the heavier side, swings less each time and is level only when both weigh the same; a change at five different moments; "never mind"; a refusal;
+a price that runs out, and nothing on the balance moves for 1.2 s after; sell all; stillness both ways, with two equal pictures of every state; what a screen reader hears; three phones; what is fetched when; and that the page is as before without metal.
+
+**How the picture comparison works.** `node tools/film/metals.mjs same OLD NEW` plays the same call in both builds with a clock that stands still between two frames. A pixel counts as different from 8 levels of 256 on. Each call is played twice: in motion without the waves on the slip, whose place depends on when their file came,
+and standing still with everything. A picture may be taken three times, since a file that comes a frame later moves a movement by that frame. Against itself the base passes too.
+
+**What was looked at by eye**: every state at the four sizes, and once at 1024 x 768, 900 x 1200, 1920 x 960 and 768 x 1024, plus whole calls with the real server on its script.
 
 ## What looked cheap, and was mended
 
 **First look.** Gold was ivory in the sun. The bar was a crumb in its pan. The notes for a purchase flew over the telephone. The large weights were black. "5 troy ounces" was engraved into the rosette. A long price touched the pan.
 **Second look**, with a change, a refusal and a price that ran out. A long label was cut off at the phone's edge. "Never mind" left the gold lying there. The hall swayed on a phone when the slip folded. An ounce isn't a whole number of milligrams, so the beam wasn't quite level.
-**Third look**, frame by frame. The end of the marble showed as a hard line under the balance while the slip folded. On a low phone the small print slid under the slip. The balance vanished when they hung up. With no motion wanted the page drew itself again and again, until it gave up.
+**Third look**, frame by frame. The roll for the tube slid out from under the balance, through the pan's bow: now it's seen from the foot of the tube on. When the slip grew on a phone, it covered the balance just as the weights went in. On a low phone the small print slid under the slip.
+The balance vanished when they hung up. "$209.15 for you" stood there before the notes did. With no motion wanted the page drew itself again and again, until it gave up.
 
 What still isn't good: more than a kilo of brass is a crowd in that pan, and hides the end of the beam. The rosette still runs behind the lines of the account (the jury's patch 5 mends it).
 

@@ -44,9 +44,9 @@ async function open(chromium, url, size, { still = false, film = null, folder = 
   };
   await page.goto(url, { waitUntil: "commit" });
   while (!(await page.evaluate(() => !!window.__step && !!document.querySelector(".start-row .primary")).catch(() => false))) await new Promise((done) => setTimeout(done, 5));
-  let time = 0, sum = 0;
+  let time = 0, sum = 0, rolls = false;
   const camera = {
-    phone, page, time: () => time, frames: () => sum,
+    phone, page, time: () => time, frames: () => sum, roll: () => (rolls = true),
     async go(length, { move } = {}) {
       const start = { ...hand }, first = time, end = time + length;
       while (time < end - 0.01) {
@@ -65,7 +65,7 @@ async function open(chromium, url, size, { still = false, film = null, folder = 
           [hand.x, hand.y] = [start.x + (move[0] * viewport.width - start.x) * eased, start.y + (move[1] * viewport.height - start.y) * eased];
           await page.mouse.move(hand.x, hand.y);
         }
-        if (!film) continue;
+        if (!film || !rolls) continue;
         await page.evaluate(() => window.__settle());
         film.stdin.write(await page.screenshot({ type: "jpeg", quality: 92 }));
         sum += 1;
@@ -95,35 +95,37 @@ async function open(chromium, url, size, { still = false, film = null, folder = 
 }
 
 /** Ten grams of gold, from the first word to "Done". The caller has said who they are already. */
-async function purchase({ go, until, says, press, shot }, film) {
+async function purchase({ go, until, says, press, shot, roll }, film) {
   const { buys } = await read("metals.json"), [hello, known, asks, yes] = parts(buys);
   const quick = (list) => list.filter((one) => one.type !== "turn");
   await go(400);
   await until(() => document.querySelector(".hall .first.here") && document.documentElement.dataset.up === "");
-  await go(film ? 300 : 1500);
+  await go(1500);
   await press(".start-row .primary");
   await go(200);
   await until(() => window.desk.line?.readyState === 1 && !!window.desk.line.onmessage);
-  await says(quick(hello));
+  await says(quick(hello).map((one) => (one.type === "ready" ? { ...one, mode: "live", mic: true, closed: "" } : one)));
   await until(() => document.querySelector(".hall.answered .gate-names"));
-  await go(film ? 500 : 1500);
+  await go(1500);
   await says(quick(known));
   await until(() => document.querySelector(".metal-held"));
-  await go(film ? 900 : 1500, { move: [0.6, 0.7] });
+  await go(1500, { move: [0.6, 0.7] });
   await shot("1-known");
+  roll();
+  await go(500);
   // The first word: it lies in the pan at once.
   const quote = asks.findIndex((one) => one.name === "quote_metal"), ready = asks.findIndex((one) => one.name === "prepare_metal"), says_ = asks.findIndex((one) => one.type === "agent");
   await says(asks.slice(0, quote));
   await go(500);
   await shot("2-asked-0.5s");
-  await go(film ? 900 : 1300);
+  await go(1300);
   await shot("3-asked");
   await says(asks.slice(quote, ready));
   await go(700);
   await shot("4-weights-0.7s");
   await go(300);
   await says(asks.slice(ready, says_ + 3));
-  await go(film ? 3000 : 5000);
+  await go(film ? 4200 : 5000);
   await shot("5-level");
   await says([{ type: "read_out", heard: true }, { type: "turn", n: 3 }, { type: "state", state: "listening" }]);
   await go(film ? 800 : 1200);
@@ -137,7 +139,7 @@ async function purchase({ go, until, says, press, shot }, film) {
     await go(ms);
     await shot(`8-goes-${i + 1}`);
   }
-  await go(film ? 3100 : 6000);
+  await go(film ? 3600 : 6000);
   await shot("9-done");
 }
 
