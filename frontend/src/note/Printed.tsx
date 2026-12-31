@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { useReducedMotion } from "../ui/motion";
 import { fetched } from "../ui/room";
 import { useScene } from "../ui/Scene";
+import { once } from "../scene/moments";
 import type { Note } from "./note";
 
 /** Prints the slip as a banknote once the connection has room for it. Until then, and without it, the slip is plain green paper. */
@@ -28,8 +29,10 @@ export function Printed({ paper, note, still, sent }: { paper: RefObject<HTMLEle
 
   useEffect(() => note.current?.set({ still: still || less }), [still, less, here, note]);
   useEffect(() => {
-    if (sent && !was.current) note.current?.wave();
+    const now = sent && !was.current;
     was.current = sent;
+    // It rings out as the sun lands on the other money. Without the hall, at once.
+    if (now) return once("light-lands", 2, document.querySelector("[data-deep]") ? 3500 : 0, () => note.current?.wave());
   }, [sent, note]);
   return null;
 }

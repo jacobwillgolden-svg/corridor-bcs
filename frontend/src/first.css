@@ -359,14 +359,10 @@ a:focus-visible {
   pointer-events: none;
 }
 
+/* The words are there from the first paint. What comes up is the light behind them (scene/arrive.css). */
 .hero-copy > * {
   margin: 0;
-  animation: rise 0.8s var(--out) both;
 }
-
-.hero-copy > :nth-child(2) { animation-delay: 0.28s; }
-.hero-copy > :nth-child(3) { animation-delay: 0.4s; }
-.hero-copy > :nth-child(n + 4) { animation-delay: 0.5s; }
 
 .hero-copy button,
 .hero-copy label,
@@ -381,16 +377,10 @@ a:focus-visible {
   font-weight: 500;
   letter-spacing: -0.06em;
   text-shadow: 0 2px 20px var(--ground), 0 0 12px var(--ground);
-  animation: none;
 }
 
 .hero h1 span {
   display: block;
-  animation: line-up 1s var(--out) both;
-}
-
-.hero h1 span + span {
-  animation-delay: 0.12s;
 }
 
 @keyframes rise {
@@ -398,23 +388,6 @@ a:focus-visible {
     opacity: 0;
     transform: translateY(18px);
   }
-}
-
-@keyframes line-up {
-  from {
-    opacity: 0;
-    transform: translateY(0.5em);
-    clip-path: inset(0 0 100% 0);
-  }
-  to {
-    clip-path: inset(-0.2em -0.2em -0.3em);
-  }
-}
-
-/* Somebody who has waited long enough gets no entrance. */
-.late .hero-copy > *,
-.late .hero h1 span {
-  animation: none;
 }
 
 .made-by,

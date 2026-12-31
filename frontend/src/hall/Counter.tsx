@@ -15,7 +15,9 @@ import { counted, dollarName, fan, OTHERS, type Note } from "./notes";
 import { Piece } from "./Piece";
 import places from "./places.json";
 import { DARK, LIT, LIT_TOP, SUN } from "./pictures";
-import { Tube } from "./Tube";
+import { GateNames, Tube } from "./Tube";
+import "../scene/scene.css";
+import { useLinger, useShots } from "../scene/useShots";
 
 const PHONES = "(max-width: 899px)";
 /** What the price is about. The rate goes, and the notes stay in the shade, once it has run out. */
@@ -59,7 +61,7 @@ function Money({ on, sun = false }: { on: OnCounter; sun?: boolean }) {
   return (
     <>
       {fan(on.dollars).map(({ file, at }, i) => <Piece key={`${i} ${file}`} name={`notes/${file}${lit}`} at={at} />)}
-      {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} /> : null}
+      {other ? <Piece key={other.file} name={`notes/${other.file}${lit}`} at={other.at} className="theirs" /> : null}
       {!other && on.country && PIECES.draft ? <Draft key={on.country} country={on.country} sum={on.receives.toLocaleString("en-US", { minimumFractionDigits: on.receives % 1 ? 2 : 0, maximumFractionDigits: 2 })} money={CURRENCIES[on.country]} sun={sun} /> : null}
     </>
   );
@@ -106,23 +108,44 @@ function Counted({ sum, notes }: { sum: number; notes: { file: string }[] }) {
 
 /** What a call sees of the hall: the counter in the shade and in the sun, what lies on it, and the tube. A file of its own, fetched for a call. */
 export type Card = { who: Customer; where: Where; onPush: () => void };
-export function Counter({ onCall, gates, on, card, swings, onHere }: { onCall: boolean; gates: Gates; on: OnCounter | null; card: Card; swings: boolean; onHere: () => void }) {
+export function Counter({ onCall, here, gates, on, card, speaks, still, onHere }: {
+  onCall: boolean; here: boolean; gates: Gates; on: OnCounter | null; card: Card; speaks: boolean; still: boolean; onHere: () => void;
+}) {
   const wide = useWide();
+  const inside = useRef<HTMLDivElement>(null);
+  useShots({ inside, onCall, here, gates, speaks, still });
+  const { shown, leaves } = useLinger(on, 240);
   const light = lightOf(gates);
   const notes = on && !on.kind ? on : null;
   const single = on ? besideCoin(on) : [];
   return (
     <>
-      <Layer files={DARK} onHere={onHere} />
-      <div className="hall-clocks"><Clocks where="call" /></div>
+      <div data-depth="hall" ref={inside}>
+        <Layer files={DARK} onHere={onHere} />
+        <div className="behind" />
+        <div className="hall-clocks"><Clocks where="call" /></div>
+        <div className="hush" />
+      </div>
+      <div data-depth="counter">
+        <div className="marble" />
+        {onCall ? (
+          <>
+            {shown ? <div className={`dealt${leaves ? " leaves" : ""}`}><Money on={shown} /></div> : null}
+            <Sun light={light} on={on} />
+            {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
+          </>
+        ) : null}
+      </div>
+      <div data-depth="phone" />
+      <div data-depth="card">{onCall && PIECES.card ? <IdCard {...card} phone={!wide} still={still} /> : null}</div>
+      <div data-depth="tube">
+        <div className="glass" />
+        {onCall ? <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} /> : null}
+      </div>
       {onCall ? (
         <>
-          {on ? <Money on={on} /> : null}
-          <Sun light={light} on={on} />
-          {PIECES.card ? <IdCard {...card} phone={!wide} still={!swings} /> : null}
           <Folded on={on} />
-          <Tube gates={gates} coin={on?.kind ? (on.fromCoin || on.coin) : ""} />
-          {on && on.state !== "expired" ? <Rate on={on} light={light} /> : null}
+          <GateNames gates={gates} />
           {on && single.length ? <p className="note-names"><span /><Counted sum={on.dollars} notes={single} /></p> : null}
           {notes ? (
             <p className="note-names">

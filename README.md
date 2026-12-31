@@ -258,6 +258,12 @@ in the sun, the old notes, the balance and the tube with its five gates (`fronte
 decided, and the light, the gates and the capsule follow `gates.ts`. `tools/hall_pictures.py` makes the files out of the renders. Where the
 notes come from, and what may be shown of them, is in [design/notes.md](design/notes.md).
 
+**The hall moves as one scene** (`frontend/src/scene/`). The telephone, its receiver, the tube and the marble are cut out of the same pictures in the browser,
+so the hall has depth, the receiver leaves its cradle when a call starts, and the roll of money goes from the counter up through the gates. `tube.ts`
+runs after what the server has decided and never ahead of it. Every curve and length is in `time.ts`, and `moments.ts` lists the moments that sounds and
+other things can wait for. With less motion wanted, or at a press of the page's own button, each state is there at once and stands still.
+`tools/depth_pictures.py` makes the masks, and has to run again when one of the hall's pictures changes.
+
 Five pendulum clocks stand in it, with the real time in New York, where the dollars start, and in São Paulo, London, Mumbai and Sydney,
 where they can go (`cities.ts`). Only their cases are in the picture: the page draws the hands. A button stops the pendulums, and they hang
 still for whoever has asked for less motion.

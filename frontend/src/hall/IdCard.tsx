@@ -35,7 +35,7 @@ export function IdCard({ who, where, phone, still, onPush }: { who: Customer; wh
     was.current = where;
     const rest = lay(to);
     parts().forEach(([part], i) => (part.style.transform = rest[i]));
-    if (!moved || isStill()) return;
+    if (!moved || still || isStill()) return;
     const steps = Array.from({ length: 17 }, (_, i) => lay(between(from, to, 1 - (1 - i / 16) ** 3)));
     parts().forEach(([part], i) => part.animate(steps.map((step) => ({ transform: step[i] })), { duration: PUSH_MS }));
   }, [where, phone]);
@@ -43,7 +43,7 @@ export function IdCard({ who, where, phone, still, onPush }: { who: Customer; wh
   const lean = (x: number, y: number) => {
     card.current!.style.setProperty("--across", x.toFixed(3));
     card.current!.style.setProperty("--along", y.toFixed(3));
-    if (isStill()) return;
+    if (still || isStill()) return;
     const now = lay(lies[where], [x, y]);
     parts().forEach(([part], i) => (part.style.transform = now[i]));
   };

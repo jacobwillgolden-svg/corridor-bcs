@@ -1,0 +1,109 @@
+/* The hall before its light, and how the light comes up. The build puts this into the page itself with first.css, so keep it small. */
+.view,
+.far,
+.near,
+.lights,
+.lights i {
+  position: absolute;
+  inset: 0;
+}
+
+.view,
+.far,
+.near {
+  transform-origin: 0 0;
+}
+
+/* The shape of the picture, laid over it: see .hall .first in first.css. */
+.lights {
+  --shape: 16 / 9;
+  --w: max(100%, 100svh * var(--shape));
+  inset: auto auto 0 calc((100% - var(--w)) * 0.72);
+  width: var(--w);
+  aspect-ratio: var(--shape);
+  pointer-events: none;
+}
+
+/* The vault. It clears upwards, so the chandeliers come on one behind the other, from the far end to us. */
+.lights i {
+  bottom: 40%;
+  background: linear-gradient(#050706 62%, #0507069e 80%, transparent);
+  transition: opacity 0.6s, transform 0.95s cubic-bezier(0.45, 0, 0.3, 1);
+}
+
+/* The floor and the counter, the other way. */
+.lights i + i {
+  inset: 42% 0 0;
+  background: linear-gradient(transparent, #0507069e 16%, #050706 36%);
+}
+
+/* The sun in the great window. */
+.lights i + i + i {
+  inset: 0;
+  background: radial-gradient(13% 24% at 60.4% 45%, #050706e0 45%, transparent);
+}
+
+/* The telephone, last of all. */
+.lights i + i + i + i {
+  background: radial-gradient(25% 36% at 74.5% 74%, #050706d9 60%, transparent);
+}
+
+/* Then the shades are gone. */
+.lit .lights {
+  visibility: hidden;
+  transition: visibility 0s 1.5s;
+}
+
+.lit.again .lights {
+  transition-delay: 0.5s;
+}
+
+.lit .lights i {
+  opacity: 0;
+  transform: translateY(-85%);
+  transition-delay: 0.35s, 0s;
+}
+
+.lit .lights i + i {
+  transform: translateY(85%);
+  transition-delay: 0.35s, 0.06s;
+}
+
+.lit .lights i + i + i {
+  transform: none;
+  transition-delay: 0.4s;
+}
+
+.lit .lights i + i + i + i {
+  transition-delay: 0.75s;
+}
+
+/* Somebody who has been here before doesn't have to watch it again. */
+.lit.again .lights i {
+  transition: opacity 0.45s;
+}
+
+@media (max-width: 899px) {
+  .lights {
+    --shape: 720 / 1226;
+  }
+
+  .lights i {
+    bottom: 46%;
+  }
+
+  .lights i + i + i {
+    background: radial-gradient(22% 16% at 48% 50%, #050706e0 45%, transparent);
+  }
+
+  .lights i + i + i + i {
+    background: radial-gradient(48% 24% at 48% 80%, #050706d9 60%, transparent);
+  }
+}
+
+/* Without script nobody would ever light it. */
+@media (scripting: none) {
+  .lights {
+    display: none;
+  }
+}
