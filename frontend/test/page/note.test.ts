@@ -62,3 +62,23 @@ inBrowser("on a line that is slow indeed the slip is printed once the call stand
   assert.equal(await saver.evaluate(() => document.querySelectorAll(".note-lines").length), 0);
   assert.ok(!asked.some((path) => /\/note-/.test(path)));
 });
+
+inBrowser("when the graphics card starts anew, the lines of the slip and of both cards come back", async (open) => {
+  const page = await open({ size: "wide screen", draws3D: true }), all = [".note-lines", ".id-card-place.identity canvas", ".id-card-place.bank canvas"];
+  await startCall(page);
+  await says(page, part(0));
+  await settles(page, () => (document.querySelectorAll(".id-card-place").length === 2 ? "" : "the two cards aren't there"), undefined, 15);
+  await printed(page, "before");
+  await page.evaluate(async (all) => {
+    const cards = all.map((one) => document.querySelector<HTMLCanvasElement>(one)!.getContext("webgl2")!.getExtension("WEBGL_lose_context")!);
+    for (const one of cards) one.loseContext();
+    await new Promise((done) => setTimeout(done, 300));
+    for (const one of cards) one.restoreContext();
+  }, all);
+  await settles(page, (all) => (all.some((one) => document.querySelector<HTMLCanvasElement>(one)!.getContext("webgl2")!.isContextLost()) ? "a canvas is still lost" : ""), all);
+  for (const which of all) {
+    let much = 0;
+    for (let looks = 0; looks < 3 && much <= 0.05; looks++) much = await inked(page, which); // Between two pictures a canvas can read as empty.
+    assert.ok(much > 0.05, `${which} stays empty`);
+  }
+});

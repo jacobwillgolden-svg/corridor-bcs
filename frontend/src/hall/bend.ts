@@ -1,6 +1,7 @@
 /** Paper money under a hand: the corner next to it curls up, the sheet folds softly and swings back. Each note is the picture that lies there
  *  already, laid on a mesh: only its shape, its shadow and the light on it change. One hidden canvas draws for all notes, and what it drew is
  *  copied to where the note lies, in the shade and in the sun. This file is fetched when a hand first comes near the money. */
+import { inSteps } from "../note/steps.ts";
 import { isStill } from "../ui/motion";
 import { matrixTo } from "./flat";
 
@@ -388,7 +389,7 @@ class Paper {
     const shines = this.copies.map(({ sun }) => (!sun || sun.classList.contains("here") ? 1 : 0)).join("");
     if (!this.late.length && this.energy < 0.01 && shines === this.shines && all.every((one) => one.rests)) return this.held;
     this.shines = shines; // The light of the window lies in one of three places. Only that one is drawn.
-    for (let left = dt; left > 0; left -= 0.008) for (const one of all) one.step(Math.min(left, 0.008));
+    inSteps(dt, (each) => all.forEach((one) => one.step(each)));
     this.energy *= Math.exp(-2.2 * dt);
     this.time += dt;
     this.paint();

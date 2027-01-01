@@ -2,6 +2,7 @@
  *  wake that rings out behind it, a ring where it is tapped. The waves of the banknote are the skin's contour lines, so they close into
  *  rings round the cursor. Other lines (a rosette, the ribbons on a card) are pushed aside by its slope.
  *  The lines that bend round the cursor are inspired by CorgiMix's digitalhealthnow.app. The code is our own. */
+import { handOn, inSteps, type Hand } from "./steps.ts";
 
 export type Ink = readonly [r: number, g: number, b: number, alpha: number];
 export type Line = {
@@ -125,6 +126,7 @@ function laidOut(lines: Line[]): { corners: Float32Array; order: Uint32Array } {
   return { corners, order };
 }
 
+export type Skin = ReturnType<typeof skinOf>;
 /** The skin itself: how high it stands in each cell, and how fast it is rising. */
 export function skinOf(width: number, height: number) {
   const cols = Math.ceil(width / CELL) + 1, rows = Math.ceil(height / CELL) + 1;
@@ -166,6 +168,13 @@ export function skinOf(width: number, height: number) {
   };
 }
 
+/** The hand pushes the skin along its way. A quick stroke touches each place for a moment only, so it pushes harder. */
+export function stroke(skin: Skin, hand: Hand, dt: number, share: number) {
+  const { x, y } = hand, went = hand.step(dt, share, 16), fast = Math.min(went / dt / 420, 3.2), spots = Math.max(1, Math.ceil(went / 6));
+  if (hand.press > 0.02) for (let k = 1; k <= spots; k++)
+    skin.push(x + ((hand.x - x) * k) / spots, y + ((hand.y - y) * k) / spots, TIP, (PUSH * (1 + 0.7 * fast) * hand.press * dt) / spots);
+}
+
 export type Field = {
   /** Other lines, for another size. */
   draw: (look: FieldLook) => void;
@@ -204,27 +213,36 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
     gl.uniform1i(at("calm"), 1);
     return { program, at, time: at("time"), turn: at("turn") };
   };
-  const ofLines = build(LINE_VERTEX, LINE_FRAGMENT), ofWaves = build(WAVE_VERTEX, WAVE_FRAGMENT);
-  if (!ofLines || !ofWaves) return null;
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  for (const i of [0, 1, 2, 3]) {
-    gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i, i < 3 ? 4 : 2, gl.FLOAT, false, 56, i * 16);
-  }
-  for (const i of [1, 0]) {
-    gl.activeTexture(gl.TEXTURE0 + i);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, how);
-  }
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  type Built = NonNullable<ReturnType<typeof build>>;
+  let ofLines: Built, ofWaves: Built;
+  /** All that lives on the graphics card. Once more if that has started anew. */
+  const setUp = (): boolean => {
+    const lines = build(LINE_VERTEX, LINE_FRAGMENT), waves = build(WAVE_VERTEX, WAVE_FRAGMENT);
+    if (!lines || !waves) return false;
+    [ofLines, ofWaves] = [lines, waves];
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    for (const i of [0, 1, 2, 3]) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, i < 3 ? 4 : 2, gl.FLOAT, false, 56, i * 16);
+    }
+    for (const i of [1, 0]) {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, how);
+    }
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    return true;
+  };
+  if (!setUp()) return null;
 
   let look = first, skin = skinOf(first.width, first.height);
-  let still = false, seen = true, gone = false, frame = 0, last = 0, time = 0, most = 0, calm: Calm[] = [];
+  let still = false, seen = true, gone = false, lost = false, frame = 0, last = 0, time = 0, most = 0, calm: Calm[] = [];
   let voice = 0, wanted = 0, front = Infinity, turn = 0, turns = false;
-  const hand = { x: 0, y: 0, toX: 0, toY: 0, here: false, press: 0 };
+  const hand = handOn(), sharp = () => Math.min(window.devicePixelRatio || 1, 2);
+  let dots = 0;
 
   const canBeSeen = ([middle, reach]: When) => !reach || Math.abs(turn - middle) < reach + 0.2; // The last .05 would be a two-hundredth of its ink.
   let parts: { when: When; from: number; to: number }[] = []; // Lines that come and go together.
@@ -250,32 +268,24 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
     for (const { when, from, to } of parts) if (canBeSeen(when)) gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
   };
 
-  const move = (passed: number) => {
-    const steps = Math.ceil(passed / 0.0085), dt = passed / steps;
-    for (let i = 0; i < steps; i++) {
-      const { x, y } = hand, follow = 1 - Math.exp(-dt * 26);
-      hand.x += (hand.toX - x) * follow;
-      hand.y += (hand.toY - y) * follow;
-      hand.press += ((hand.here ? 1 : 0) - hand.press) * Math.min(1, dt * 16);
-      const went = Math.hypot(hand.x - x, hand.y - y), stroke = Math.min(went / dt / 420, 3.2), spots = Math.max(1, Math.ceil(went / 6));
-      if (hand.press > 0.02) for (let k = 1; k <= spots; k++) // A quick stroke touches each place for a moment only, so it pushes harder.
-        skin.push(x + ((hand.x - x) * k) / spots, y + ((hand.y - y) * k) / spots, TIP, (PUSH * (1 + 0.7 * stroke) * hand.press * dt) / spots);
-      if (look.mouth && voice > 0.02) skin.push(look.mouth[0], look.mouth[1], 15, 15000 * voice * Math.sin(time * 38) * dt);
-      if (front < look.width + 60) skin.sweep((front += dt * 620), 15, 11000 * dt);
-      time += dt;
-      most = skin.run(dt);
-    }
-  };
+  const move = (passed: number) => inSteps(passed, (dt, share) => {
+    stroke(skin, hand, dt, share);
+    if (look.mouth && voice > 0.02) skin.push(look.mouth[0], look.mouth[1], 15, 15000 * voice * Math.sin(time * 38) * dt);
+    if (front < look.width + 60) skin.sweep((front += dt * 620), 15, 11000 * dt);
+    time += dt;
+    most = skin.run(dt);
+  });
   const busy = () => turns || hand.here || hand.press > 0.02 || most > 0.12 || voice > 0.02 || front < look.width + 60;
   const step = (now: number) => {
     frame = 0;
-    if (gone || still || !seen) return;
+    if (gone || lost || still || !seen) return;
     frame = requestAnimationFrame(step);
     if (!busy() && now - last < 31) return; // By itself it wanders so slowly that half the frames will do.
     const passed = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (passed <= 0) return;
-    voice += (wanted - voice) * Math.min(1, passed * 9);
+    if (sharp() !== dots) draw(look); // Another zoom, or the window has gone to another screen.
+    voice += (wanted - voice) * (1 - Math.exp(-passed * 9));
     if (busy()) move(passed);
     else {
       if (most) skin.flat();
@@ -285,7 +295,7 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
     paint();
   };
   const go = () => {
-    if (!frame && !gone && !still && seen) {
+    if (!frame && !gone && !lost && !still && seen) {
       last = performance.now();
       frame = requestAnimationFrame(step);
     }
@@ -304,7 +314,8 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
   };
   const draw = (next: FieldLook) => {
     look = next;
-    const { width, height } = look, dots = Math.min(window.devicePixelRatio || 1, 2);
+    const { width, height } = look;
+    dots = sharp();
     skin = skinOf(width, height);
     canvas.width = Math.round(width * dots);
     canvas.height = Math.round(height * dots);
@@ -339,14 +350,26 @@ export function waveField(canvas: HTMLCanvasElement, first: FieldLook): Field | 
     go();
   });
   watch.observe(canvas);
+  // The graphics card can start anew while the page is open. Then the lines come back, and the card isn't left bare.
+  const losing = (event: Event) => {
+    if (!gone) event.preventDefault();
+    lost = true;
+  };
+  const comes = () => {
+    lost = gone || !setUp();
+    if (lost) return;
+    draw(look);
+    go();
+  };
+  canvas.addEventListener("webglcontextlost", losing);
+  canvas.addEventListener("webglcontextrestored", comes);
   draw(first);
   go();
 
   return {
     draw,
     touch(x, y) {
-      if (!hand.here && hand.press < 0.05) [hand.x, hand.y] = [x, y]; // It presses where the cursor comes in, and doesn't fly there.
-      [hand.toX, hand.toY, hand.here] = [x, y, true];
+      hand.touch(x, y);
       go();
     },
     leave() {

@@ -1,6 +1,7 @@
 import blocksUrl from "../../../design/break/bridge-blocks.webp?url";
 import { LIGHT } from "../light";
 import { CELL, skinOf } from "../note/field";
+import { handOn, inSteps } from "../note/steps";
 import shape from "./arch.json";
 
 /** The arch of blocks at the end of the page, for the cursor or a finger. Each block is a solid thing on a spring of its own, tied to the ones
@@ -119,7 +120,7 @@ export function standArch(canvas: HTMLCanvasElement, scene: HTMLElement, room: H
     return { ...rest, x, y, out: [(by - ay) / long, -(bx - ax) / long], free: i && i < MANY - 1 ? 1 : 0.22, now: [0, 0, 0], speed: [0, 0, 0] };
   });
   const lamps = new Float32Array(LAMPS), passing = new Float32Array(LAMPS);
-  const hand = { x: 0, y: 0, toX: 0, toY: 0, here: false, press: 0 };
+  const hand = handOn();
   let still = stands, seen = true, gone = false, ready = false, frame = 0, last = 0, most = 0, passes = Infinity;
 
   const paint = () => {
@@ -150,18 +151,14 @@ export function standArch(canvas: HTMLCanvasElement, scene: HTMLElement, room: H
 
   const near = (x: number, y: number, reach: number) => Math.exp(-((hand.x - x) ** 2 + (hand.y - y) ** 2) / reach ** 2) * hand.press;
   const move = (passed: number) => {
-    const steps = Math.ceil(passed / 0.0085), dt = passed / steps;
-    most = 0;
-    for (let n = 0; n < steps; n++) {
-      const { x, y } = hand, follow = 1 - Math.exp(-dt * 26);
-      hand.x += (hand.toX - x) * follow;
-      hand.y += (hand.toY - y) * follow;
-      hand.press += ((hand.here ? 1 : 0) - hand.press) * Math.min(1, dt * 12);
+    inSteps(passed, (dt, share) => {
+      const { x, y } = hand, went = hand.step(dt, share, 12) / UNIT;
+      most = 0;
       passes += dt;
       for (let i = 0; i < LAMPS; i++) {
         const [jx, jy] = shape.joints[i], wants = near(jx, jy, 125), since = passes - 0.5 - i * 0.19;
         passing[i] = since > 0 && since < 1.2 ? Math.exp(-since * 4) * 0.8 : 0;
-        lamps[i] += (Math.max(wants, passing[i]) - lamps[i]) * Math.min(1, dt * (wants > lamps[i] ? 14 : 4));
+        lamps[i] += (Math.max(wants, passing[i]) - lamps[i]) * (1 - Math.exp(-dt * (wants > lamps[i] ? 14 : 4)));
       }
       if (!still) {
         const before = blocks.map(({ now }) => [...now]);
@@ -176,12 +173,12 @@ export function standArch(canvas: HTMLCanvasElement, scene: HTMLElement, room: H
             most = Math.max(most, Math.abs(now[k]), Math.abs(speed[k]) / 10);
           }
         });
-        const went = Math.hypot(hand.x - x, hand.y - y) / UNIT, stroke = Math.min(went / dt / 420, 3.2), spots = Math.max(1, Math.ceil(went / 6));
+        const stroke = Math.min(went / dt / 420, 3.2), spots = Math.max(1, Math.ceil(went / 6));
         if (hand.press > 0.02 && hand.x > LEFT && hand.x < RIGHT && hand.y > TOP && hand.y < BOTTOM) for (let k = 1; k <= spots; k++)
           skin.push((x + ((hand.x - x) * k) / spots - LEFT) / UNIT, (y + ((hand.y - y) * k) / spots - TOP) / UNIT, 15, (17000 * (1 + 0.7 * stroke) * hand.press * dt) / spots);
         most = Math.max(most, skin.run(dt) / 40);
       }
-    }
+    });
     most = Math.max(most, ...lamps);
   };
   const step = (now: number) => {
@@ -210,9 +207,8 @@ export function standArch(canvas: HTMLCanvasElement, scene: HTMLElement, room: H
 
   const touch = (clientX: number, clientY: number) => {
     const { left, top, width } = scene.getBoundingClientRect(), dot = shape.wide / width;
-    [hand.toX, hand.toY] = [(clientX - left) * dot, (clientY - top) * dot];
-    if (!hand.here && hand.press < 0.05) [hand.x, hand.y] = [hand.toX, hand.toY];
-    const close = hand.toX > LEFT - 80 && hand.toX < RIGHT + 80 && hand.toY > TOP - 80 && hand.toY < BOTTOM + 80;
+    const x = (clientX - left) * dot, y = (clientY - top) * dot, close = x > LEFT - 80 && x < RIGHT + 80 && y > TOP - 80 && y < BOTTOM + 80;
+    hand.touch(x, y);
     hand.here = close;
     if (close) go();
   };
