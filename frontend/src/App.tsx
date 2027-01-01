@@ -382,7 +382,7 @@ export default function App() {
       callRef.current = callDesk(
         {
           ready: (next, quoteSeconds, closed, opens, theirs) => {
-            quiet.picksUp();
+            quiet.picksUp(!closed);
             quoteLasts.current = quoteSeconds;
             ahead.current = theirs;
             setMicAsked(false);
@@ -551,6 +551,7 @@ export default function App() {
           },
         },
         !hours.closed, // Nobody is asked for a microphone he won't listen to. A live call asks once it starts.
+        quiet.rings(),
       );
       if (first) say(first, true);
     } catch {

@@ -79,10 +79,10 @@ export function whenCalled(act: () => void) {
   else waits = act;
 }
 
-/** The call that was started before the page was up, or a new one. `events` hears of all that happened on it, from its start. */
-export function callDesk(events: CallEvents, talk: boolean): Call {
+/** The call that was started before the page was up, or a new one, which may ring first. `events` hears of all that happened on it, from its start. */
+export function callDesk(events: CallEvents, talk: boolean, rung: Promise<void> | null = null): Call {
   const one = early;
-  if (!one) return startCall(events, talk);
+  if (!one) return startCall(events, talk, rung);
   early = waits = null;
   const typed: string[] = [];
   let real: Call | null = null;

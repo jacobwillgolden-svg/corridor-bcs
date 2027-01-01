@@ -8,7 +8,6 @@ export const HOLES = 10;
 const STOPS_AT = 5; // The middle of a hole, when what is in it comes against the stop.
 const SPEED = 300; // The governor's: a step in a tenth of a second.
 const STARTS = 0.025; // Seconds, until the spring has it at that speed.
-const TOOTH = STEP / 2; // A click of the ratchet for each hole, and a fainter one between them.
 const NEAR = 6; // So close to the stop, it goes there: the hand meant it.
 const FOLLOWS = (2 * Math.PI) / 0.075; // How closely the wheel goes after the hand. It has some weight.
 const FASTEST = 1300;
@@ -26,8 +25,8 @@ export const clicksAt = (angle: number) => Array.from({ length: clicks(angle) },
 
 /** What can be heard of it. `after`: seconds from the beginning of the step in which it happens. */
 export type Heard =
-  | { what: "tooth"; after: number; speed: number; faint: boolean }
-  | { what: "stop"; after: number; speed: number }
+  | { what: "winds"; after: number; lasts: number } // By itself: all of the way to the stop is known.
+  | { what: "stop"; after: number; speed: number; itself: boolean }
   | { what: "lets-go"; after: number; from: number } // And with it all of the way back.
   | { what: "home"; after: number; digit: number }; // The way back has ended: 0 to 9, or -1 if it was hardly turned.
 
@@ -81,10 +80,11 @@ export class Turn {
     else if (this.next.length < 12) this.next.push({ hole, quick });
   }
 
-  private wind(hole: number, quick = false) {
+  private wind(hole: number, quick = false, after = 0) {
     const way = travel(hole) - this.angle;
     [this.does, this.hole, this.since, this.from, this.touched] = ["by-itself", hole, 0, this.angle, false];
     [this.lasts, this.dwell] = quick ? [0.2, 0.04] : [0.19 + way * 0.00125, DWELL];
+    this.heard({ what: "winds", after, lasts: this.lasts });
   }
 
   private back(after: number) {
@@ -129,14 +129,11 @@ export class Turn {
       this.angle = Math.max(0, was + this.speed * dt);
       if (this.since > 0.14) this.rests();
     }
-    if (this.angle > was && (this.does === "held" || this.does === "by-itself" || this.does === "stands"))
-      for (let tooth = Math.floor(was / TOOTH) + 1; tooth * TOOTH <= this.angle; tooth++)
-        if (tooth * TOOTH < most - 2) this.heard({ what: "tooth", after: gone, speed: this.speed, faint: tooth % 2 === 1 });
   }
 
   /** It can't be pulled past the stop. */
   private strikes(gone: number, most: number) {
-    if (!this.touched) this.heard({ what: "stop", after: gone, speed: Math.abs(this.speed) });
+    if (!this.touched) this.heard({ what: "stop", after: gone, speed: Math.abs(this.speed), itself: this.does === "by-itself" });
     this.touched = true;
     this.angle = most;
     this.speed = this.calm || this.does !== "held" ? 0 : -this.speed * 0.1;
@@ -147,7 +144,7 @@ export class Turn {
     this.angle = 0;
     this.heard({ what: "home", after: gone, digit: this.from <= 3 ? -1 : digit ? digit % 10 : -1 });
     const next = this.next.shift();
-    if (next) return this.wind(next.hole, next.quick);
+    if (next) return this.wind(next.hole, next.quick, gone);
     if (this.calm || this.from <= 3) return this.rests();
     [this.does, this.since, this.speed] = ["settles", 0, 62];
   }

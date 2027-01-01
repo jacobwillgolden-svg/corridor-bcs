@@ -209,4 +209,5 @@ export async function startCall(page: Page, ready: Message = {}) {
   await page.click(".start-row .primary");
   await rings(page);
   await says(page, [{ type: "ready", seconds: 300, quote_seconds: 90, mode: "live", mic: true, closed: "", opens: "2026-12-26T00:00:00Z", ...ready }]);
+  await settles(page, () => (document.querySelector(".call-panel .live")?.textContent === "Calling" ? "he doesn't pick up" : "")); // After the third ring, where it rings.
 }

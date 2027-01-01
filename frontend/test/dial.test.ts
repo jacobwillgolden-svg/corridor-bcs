@@ -91,15 +91,27 @@ test("a call's short digit is over in half a second", () => {
   assert.ok(heard.find((one) => one.what === "home")!.at < 0.5);
 });
 
-test("the ratchet clicks as the hand goes, whatever the screen's own pace", () => {
-  const at = [1 / 30, 1 / 60, 1 / 144].map((frame) => {
-    const { turn, run, heard } = dialled();
-    turn.dial(7);
-    run(0.6, frame);
-    return heard.filter((one) => one.what === "tooth").map((one) => one.at);
-  });
-  assert.equal(at[0]!.length, at[1]!.length);
-  at[1]!.forEach((one, i) => assert.ok(Math.abs(one - at[0]![i]!) < 0.005 && Math.abs(one - at[2]![i]!) < 0.005));
+test("turning by itself it says at the start when it will be at the stop, whatever the screen's own pace", () => {
+  for (const frame of [1 / 30, 1 / 60, 1 / 144])
+    for (const quick of [false, true]) {
+      const { turn, run, heard } = dialled();
+      turn.dial(7, quick);
+      turn.dial(2); // And the next one, which begins in the middle of a frame.
+      run(4, frame);
+      const winds = heard.filter((one) => one.what === "winds"), stops = heard.filter((one) => one.what === "stop");
+      assert.equal(winds.length, 2);
+      assert.ok(stops.length === 2 && stops.every((one) => one.itself));
+      winds.forEach((one, i) => assert.ok(Math.abs(one.at + one.lasts - stops[i]!.at) < 0.006, `${stops[i]!.at - one.at - one.lasts}`));
+    }
+});
+
+test("a hand that reaches the stop is told from a turn by itself", () => {
+  const { turn, run, heard } = dialled();
+  turn.hold(4);
+  turn.pull(300);
+  run(0.5);
+  assert.deepEqual(heard.map((one) => one.what), ["stop"]);
+  assert.ok(heard[0]!.what === "stop" && !heard[0]!.itself);
 });
 
 test("with less motion it turns and comes back, and nothing beyond that", () => {

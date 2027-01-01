@@ -38,3 +38,32 @@ test("a call is lent a fresh context only if the dial can be heard, and none tha
   assert.equal(quiet.begins(true), null);
   quiet.ends();
 });
+
+test("the telephone rings on the call's own context, and its receiver goes down only after a call that he answered", async () => {
+  Object.assign(globalThis, { AudioContext: class {} });
+  const did: string[] = [];
+  const bell = { rings: () => (did.push("rings"), Promise.resolve()), fades: (listens: boolean) => void did.push(`fades ${listens}`), lands: () => void did.push("lands"), silent: () => void did.push("silent") };
+  const all = () => did.splice(0).join(", ");
+  quiet.heard(() => {}, bell);
+  assert.equal(quiet.rings(), null, "nobody has called");
+  quiet.begins();
+  assert.ok(quiet.rings() instanceof Promise);
+  assert.equal(all(), "silent, rings");
+  quiet.ends();
+  assert.equal(all(), "silent", "he never picked up");
+  quiet.begins();
+  quiet.rings();
+  quiet.picksUp(true);
+  quiet.mic(true);
+  quiet.mic(false);
+  quiet.ends();
+  assert.equal(all(), "silent, rings, fades true, silent, silent, lands");
+  quiet.ends();
+  assert.equal(all(), "silent", "it goes down once");
+  quiet.begins(true);
+  assert.equal(quiet.rings(), null, "a call from before the page was up doesn't ring");
+  quiet.picksUp();
+  quiet.ends();
+  assert.equal(all(), "silent, fades false, silent, lands");
+  quiet.heard(null);
+});

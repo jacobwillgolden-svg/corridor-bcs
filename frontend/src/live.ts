@@ -129,8 +129,9 @@ function micContext(): AudioContext {
   }
 }
 
-/** Start a call. Call it straight from a click, or the browser may keep it silent. */
-export function startCall(events: CallEvents, talk = true): Call {
+/** Start a call. Call it straight from a click, or the browser may keep it silent. `rung`: until then the telephone rings, and he hasn't picked up:
+ *  what the server says is kept, and no microphone is opened. */
+export function startCall(events: CallEvents, talk = true, rung: Promise<void> | null = null): Call {
   soundFor(talk ? "play-and-record" : "playback");
   const sound = audioContext();
   void sound.resume().catch(() => undefined);
@@ -139,6 +140,7 @@ export function startCall(events: CallEvents, talk = true): Call {
   let socket: Line | null = null; // Not before the microphone is settled: a phone is silent while it asks, and he would greet nobody.
 
   let over = false;
+  let kept: (() => void)[] | null = rung && [];
   let ready = false;
   let hungUp = false;
   let leaving = false; // The line is gone, and he finishes his sentence.
@@ -367,18 +369,11 @@ export function startCall(events: CallEvents, talk = true): Call {
   function finish(why: Ending) {
     if (over) return;
     over = true;
-    document.removeEventListener("visibilitychange", soundAgain);
     for (const touch of TOUCHES) document.removeEventListener(touch, soundAgain);
-    document.removeEventListener("visibilitychange", stayAwake);
-    document.removeEventListener("visibilitychange", lineThere);
-    window.clearTimeout(checking);
-    window.clearTimeout(holding);
-    window.clearTimeout(passing);
-    window.clearTimeout(heldBack);
-    window.clearTimeout(steady);
+    for (const seen of [soundAgain, stayAwake, lineThere]) document.removeEventListener("visibilitychange", seen);
+    for (const timer of [checking, holding, passing, heldBack, steady, giveUp]) window.clearTimeout(timer);
     void awake?.release().catch(() => undefined);
     sound.removeEventListener("statechange", soundChanged);
-    window.clearTimeout(giveUp);
     window.clearInterval(pings);
     window.clearInterval(pulse);
     cancelAnimationFrame(frame);
@@ -411,14 +406,15 @@ export function startCall(events: CallEvents, talk = true): Call {
   }
   mouth();
 
-  function receive(said: Record<string, unknown>) {
+  /** `at`: when it was here, which is earlier than now if it has rung meanwhile. */
+  function receive(said: Record<string, unknown>, at: number) {
     const text = String(said.text ?? "");
     switch (said.type) {
       case "ready": {
         ready = true;
         window.clearTimeout(giveUp);
         const mode = asMode(said.mode);
-        events.ready(mode, Number(said.quote_seconds) || 90, said.mic ? "" : asClosed(said.closed) || "off", String(said.opens ?? ""), said.now ? Number(said.now) * 1000 - Date.now() : 0);
+        events.ready(mode, Number(said.quote_seconds) || 90, said.mic ? "" : asClosed(said.closed) || "off", String(said.opens ?? ""), said.now ? Number(said.now) * 1000 - at : 0);
         if (said.mic) void openMic();
         else {
           void opened?.then((stream) => stream?.getTracks().forEach((track) => track.stop()));
@@ -538,32 +534,43 @@ export function startCall(events: CallEvents, talk = true): Call {
     }
   }
 
+  function comes(data: unknown, at: number) {
+    if (over) return;
+    if (data instanceof ArrayBuffer) {
+      const samples = new Int16Array(data, 0, data.byteLength >> 1);
+      if (!deaf) {
+        record.came(samples.length / OUT_RATE);
+        voice.pcm(samples);
+      }
+      silenced();
+      return;
+    }
+    let said: unknown;
+    try {
+      said = JSON.parse(String(data));
+    } catch {}
+    if (said && typeof said === "object") receive(said as Record<string, unknown>, at);
+  }
+
+  /** It has rung, and he picks up. */
+  function picksUp() {
+    kept?.forEach((one) => one());
+    kept = null;
+  }
+  void rung?.then(picksUp);
+
   function dial() {
     if (over || socket) return;
     giveUp = window.setTimeout(() => finish("start"), READY_MS);
     socket = new Line(events.line, trips(), line() !== "good", brought());
     socket.onopen = () => send({ type: "start" });
     socket.onmessage = (event) => {
-      if (over) return;
       unanswered = 0;
-      if (event.data instanceof ArrayBuffer) {
-        const samples = new Int16Array(event.data, 0, event.data.byteLength >> 1);
-        if (!deaf) {
-          record.came(samples.length / OUT_RATE);
-          voice.pcm(samples);
-        }
-        silenced();
-        return;
-      }
-      let said: unknown;
-      try {
-        said = JSON.parse(String(event.data));
-      } catch {
-        return;
-      }
-      if (said && typeof said === "object") receive(said as Record<string, unknown>);
+      const at = Date.now(), one = () => comes(event.data, at);
+      if (kept) kept.push(one);
+      else one();
     };
-    socket.onclose = () => (hungUp || !ready ? finish(hungUp ? "over" : "start") : lineLost());
+    socket.onclose = () => (picksUp(), hungUp || !ready ? finish(hungUp ? "over" : "start") : lineLost());
   }
 
   function askForMic(): Promise<MediaStream> {
